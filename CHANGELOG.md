@@ -11,8 +11,9 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
 <!-- When this is cut: Migration.md gets a section for the version, with the
      tosijs/debug and tosijs/safe retirement (#4286), the value-attribute
      change (#4254), the array-index rule (#4338) and the agent surface's
-     canonical paths (#4312) and the Color fix (#4382: derived colours
-     shift). None is on that page yet, because the page is
+     canonical paths (#4312) and the Color fixes (#4382: derived colours
+     shift; #4405: contrasting() turns white to black on saturated
+     mid-tones). None is on that page yet, because the page is
      live. SECURITY.md gets a "Disclosed in" section for the version, and its
      1.10.13 list of what is still open loses the spelling entry. -->
 
@@ -87,6 +88,20 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
   `#b61f60`. A theme built by darkening, brightening or inverting brand
   colours will shift. Unchanged: greys, colours whose lightness is a half or
   more, and colours with no channel above a half.
+- **`Color.contrasting()` chose the worse of black and white for about 15% of
+  colours** (#4405, reported by tosijs-ui). It chose black when `brightness`
+  (BT.601 luma) was above a half, which is not what contrast is measured in.
+  On `#009688` it gave white at 3.67:1 where black gives 5.72:1, and on
+  `#ff0000` white at 4.0:1 where black gives 5.25:1; on a 4,096-colour grid
+  it picked the lower ratio 613 times, and 573 of those picks failed WCAG AA
+  (4.5:1) where the other colour passes. It now picks whichever has the
+  higher WCAG contrast ratio, so `contrasting()` is never below 4.58:1 (√21)
+  against an opaque colour. The docs claimed it matched CSS
+  `contrast-color()`; that claim is gone. The relative-luminance function is
+  now shared with `auditAccessibility()`'s contrast rule, which had its own
+  copy. **Behaviour change:** text coloured with `contrasting()` on a
+  saturated mid-tone (teal, red, green) turns from white to black.
+  `brightness` itself is unchanged and still BT.601.
 - **A malformed array index could write or delete the wrong row** (#4338),
   in any app, with or without the agent surface. `rows[0x2] = x` wrote row 0,
   `rows[1abc] = x` wrote row 1, `rows[abc] = x` reported success and added a

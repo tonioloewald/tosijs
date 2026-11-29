@@ -74,7 +74,12 @@ export const BUNDLES: BundleSpec[] = [
     // (#4285) took about 290 gz out of this one. The budget follows the
     // saving down, so it cannot be spent by accident (#4022).
     // 32_250 -> 32_150, 2026-11-27: dead code deleted (#4274), about 100 gz.
-    budget: 32_150,
+    // 32_150 -> 32_750, 2026-11-29, owner approved: `Color.contrasting()`
+    // picks black or white by WCAG contrast, not luma (#4405), +100 gz here.
+    // The audit's copy of the luminance math that it now shares is in the
+    // agent bundles only, so this one pays for the function and saves
+    // nothing. Restored to the ~1.6 kB spare module.js carries.
+    budget: 32_750,
     probe: 'load',
     stage: 'main',
   },
@@ -241,7 +246,9 @@ export const BUNDLES: BundleSpec[] = [
     // (#4285) took about 300 gz out of this one. The budget follows the
     // saving down, so it cannot be spent by accident (#4022).
     // 29_750 -> 29_650, 2026-11-27: dead code deleted (#4274), about 100 gz.
-    budget: 29_650,
+    // 29_650 -> 30_150, 2026-11-29, owner approved: WCAG `contrasting()`
+    // (#4405), +105 gz; back to ~1.6 kB spare.
+    budget: 30_150,
     probe: 'import',
     stage: 'alt',
   },
@@ -254,7 +261,10 @@ export const BUNDLES: BundleSpec[] = [
     // anchor rows and track the scroll 1:1 (#3302, #3230) cost over a kilobyte gz in
     // every bundle that carries list binding. Owner approved the raise
     // (2026-10-15: "a price worth paying"), after a trimming pass.
-    budget: 20_000,
+    // 20_000 -> 20_550, 2026-11-29, owner approved: WCAG `contrasting()`
+    // (#4405), +102 gz (`Color` is part of the DOM-free layer); back to
+    // ~1.6 kB spare.
+    budget: 20_550,
     probe: 'import',
     stage: 'alt',
   },

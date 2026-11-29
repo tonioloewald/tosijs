@@ -1,4 +1,5 @@
 import { CSSSystemColor } from './css-system-color';
+export declare const relativeLuminance: (r: number, g: number, b: number) => number;
 declare class HslColor {
     h: number;
     s: number;

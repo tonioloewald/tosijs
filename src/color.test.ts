@@ -1,5 +1,5 @@
 import { test, expect, describe } from 'bun:test'
-import { Color } from './color'
+import { Color, relativeLuminance } from './color'
 
 describe('Color constructor', () => {
   test('creates color with rgb values', () => {
@@ -228,17 +228,52 @@ describe('Color transformations', () => {
     expect(transparent.r).toBe(255)
   })
 
-  test('contrasting returns black or white based on brightness', () => {
-    const dark = new Color(30, 30, 30)
-    const light = new Color(220, 220, 220)
+  test('contrasting returns black or white', () => {
+    expect(new Color(30, 30, 30).contrasting().html).toBe('#ffffff')
+    expect(new Color(220, 220, 220).contrasting().html).toBe('#000000')
+  })
 
-    // Dark colors should get white contrast
-    const contrastForDark = dark.contrasting()
-    expect(contrastForDark.brightness).toBeGreaterThan(0.5)
+  test('contrasting picks whichever of black and white contrasts more (#4405)', () => {
+    // Both picked white by BT.601 luma, at 3.67:1 and 4.0:1, where black
+    // gives 5.72:1 and 5.25:1.
+    expect(Color.fromCss('#009688').contrasting().html).toBe('#000000')
+    expect(Color.fromCss('#ff0000').contrasting().html).toBe('#000000')
+  })
 
-    // Light colors should get black contrast
-    const contrastForLight = light.contrasting()
-    expect(contrastForLight.brightness).toBeLessThan(0.5)
+  test('contrasting() is never below √21 (4.58:1) against an opaque colour (#4405)', () => {
+    const ratio = (a: Color, b: Color): number => {
+      const la = relativeLuminance(a.r, a.g, a.b)
+      const lb = relativeLuminance(b.r, b.g, b.b)
+      return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
+    }
+    let lowest = Infinity
+    let at = ''
+    for (let r = 0; r < 256; r += 15) {
+      for (let g = 0; g < 256; g += 15) {
+        for (let b = 0; b < 256; b += 15) {
+          const c = new Color(r, g, b)
+          const measured = ratio(c, c.contrasting())
+          if (measured < lowest) {
+            lowest = measured
+            at = c.html
+          }
+        }
+      }
+    }
+    expect({ at, lowest: lowest >= Math.sqrt(21) - 1e-9 }).toEqual({
+      at,
+      lowest: true,
+    })
+  })
+
+  test('relativeLuminance is WCAG 2.x relative luminance (#4405)', () => {
+    expect(relativeLuminance(255, 255, 255)).toBeCloseTo(1, 10)
+    expect(relativeLuminance(0, 0, 0)).toBe(0)
+    // #767676 is the usual "just passes 4.5:1 on white" grey
+    expect(relativeLuminance(0x76, 0x76, 0x76)).toBeCloseTo(0.181, 3)
+    // green dominates, blue barely counts
+    expect(relativeLuminance(0, 255, 0)).toBeCloseTo(0.7152, 4)
+    expect(relativeLuminance(0, 0, 255)).toBeCloseTo(0.0722, 4)
   })
 
   test('contrasting with amount parameter', () => {

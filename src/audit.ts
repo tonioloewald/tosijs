@@ -54,7 +54,7 @@ the element — or hand the pair to `schematicSVG`'s `flags` to *draw* them.
 > **EXPERIMENTAL.** Ships with the agent surface; rules and shapes may change.
 */
 import { AgentDescription, AgentWiringRecord } from './agent'
-import { Color } from './color'
+import { Color, relativeLuminance } from './color'
 // ONE implementation of "can I act here" and "is this big enough", shared with
 // the renderer that draws the same map (tosijs-floorplan#4). Importing them is
 // the whole point — a local copy is what drifted last time.
@@ -109,15 +109,12 @@ const SEMANTIC_TAGS = new Set([
   'option',
 ])
 
-// relative luminance per WCAG 2.x, via tosijs's own Color parser
+// relative luminance per WCAG 2.x, via tosijs's own Color parser and the same
+// function `Color.contrasting()` chooses by (#4405)
 const luminance = (css: string): number | null => {
   try {
     const { r, g, b } = Color.fromCss(css)
-    const channel = (v: number): number => {
-      const c = v / 255
-      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-    }
-    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+    return relativeLuminance(r, g, b)
   } catch (_e) {
     return null
   }

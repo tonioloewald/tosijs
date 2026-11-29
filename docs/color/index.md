@@ -157,15 +157,23 @@ In each case `amount` is from 0 to 1, and `degrees` is an angle in degrees.
 - `mix(otherColor: Color, amount)` — produces a mix of the two colors in HSL-space
 - `colorMix(otherColor: Color, amount)` — uses `color-mix(in hsl...)` to blend the colors
 - `blend(otherColor: Color, amount)` — produces a blend of the two colors in RGB-space (usually icky)
-- `contrasting(amount = 1)` — produces a **contrasting color** by blending the color with black (if its
-  `brightness` is > 0.5) or white by `amount`. The new color will always have opacity 1.
-  `contrasting()` produce nearly identical results to `contrast-color()`.
+- `contrasting(amount = 1)` — produces a **contrasting color** by blending the color by `amount`
+  toward black or white, whichever has the higher
+  [WCAG contrast ratio](https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio) against it. The new
+  color will always have opacity 1. At `amount = 1` the result is black or white, and its
+  contrast with an opaque base color is never below 4.58:1 (√21), so it meets WCAG AA for
+  body text.
 
 > **Note** the captions in the example above are colored using `contrasting()` and thus
-> should always be readable. In general, a base color will produce the worst results when
-> its `brightness` is around 0.5, much as is the case with the new and experimental CSS
+> should always be readable. The worst case is a base color whose relative luminance is
+> about 0.18, such as the grey `#767676`, where black and white contrast with it about
+> equally. The CSS
 > [contrast-color()](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/contrast-color)
-> function.
+> function also answers with black or white.
+>
+> Through 1.10.13 `contrasting()` chose by `brightness` (BT.601 luma) instead, and picked
+> the worse of the two for about 15% of colors: white on `#009688`, at 3.67:1 where black
+> gives 5.72:1.
 >
 > **Also note** that highly translucent colors might produce disappointing `.contrasting()`
 > results since it's the blended color you need to worry about.

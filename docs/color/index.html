@@ -14,7 +14,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="../doc-system.css?v=4365ccea8c59" data-tosi-doc-system />
+  <link rel="stylesheet" href="../doc-system.css?v=ae66c06fbc30" data-tosi-doc-system />
   <title>Color — tosijs</title>
   <meta name="description" content="The Color class: parse CSS colors, do color math (brighten, saturate, blend, mix), convert between HSL and RGB, generate contrasting colors." />
   <link rel="canonical" href="https://tosijs.net/color/" />
@@ -30,7 +30,7 @@
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="../docs.json?v=441ed936f320" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="../docs.json?v=b60104bd7f91" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="color.ts">
 <h1 id="color">Color</h1>
 <p><code>tosijs</code> includes a lightweight, powerful <code>Color</code> class for manipulating colors.
@@ -179,16 +179,23 @@ preview.append(
 <li><code>mix(otherColor: Color, amount)</code> — produces a mix of the two colors in HSL-space</li>
 <li><code>colorMix(otherColor: Color, amount)</code> — uses <code>color-mix(in hsl...)</code> to blend the colors</li>
 <li><code>blend(otherColor: Color, amount)</code> — produces a blend of the two colors in RGB-space (usually icky)</li>
-<li><code>contrasting(amount = 1)</code> — produces a <strong>contrasting color</strong> by blending the color with black (if its
-<code>brightness</code> is &gt; 0.5) or white by <code>amount</code>. The new color will always have opacity 1.
-<code>contrasting()</code> produce nearly identical results to <code>contrast-color()</code>.</li>
+<li><code>contrasting(amount = 1)</code> — produces a <strong>contrasting color</strong> by blending the color by <code>amount</code>
+toward black or white, whichever has the higher
+<a href="https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio">WCAG contrast ratio</a> against it. The new
+color will always have opacity 1. At <code>amount = 1</code> the result is black or white, and its
+contrast with an opaque base color is never below 4.58:1 (√21), so it meets WCAG AA for
+body text.</li>
 </ul>
 <blockquote>
 <p><strong>Note</strong> the captions in the example above are colored using <code>contrasting()</code> and thus
-should always be readable. In general, a base color will produce the worst results when
-its <code>brightness</code> is around 0.5, much as is the case with the new and experimental CSS
+should always be readable. The worst case is a base color whose relative luminance is
+about 0.18, such as the grey <code>#767676</code>, where black and white contrast with it about
+equally. The CSS
 <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/contrast-color">contrast-color()</a>
-function.</p>
+function also answers with black or white.</p>
+<p>Through 1.10.13 <code>contrasting()</code> chose by <code>brightness</code> (BT.601 luma) instead, and picked
+the worse of the two for about 15% of colors: white on <code>#009688</code>, at 3.67:1 where black
+gives 5.72:1.</p>
 <p><strong>Also note</strong> that highly translucent colors might produce disappointing <code>.contrasting()</code>
 results since it&#39;s the blended color you need to worry about.</p>
 </blockquote>
@@ -321,6 +328,6 @@ computations in rgb.</p>
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="../iife.js?v=4365ccea8c59"></script>
+  <script src="../iife.js?v=ae66c06fbc30"></script>
 </body>
 </html>
