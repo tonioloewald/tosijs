@@ -738,6 +738,27 @@ SessionStart hook runs `virta brief`, and each message runs `virta brief --chang
 in `TODO.md` would be imported as a task). Asks of another project on the board are tasks in
 THAT project; GitHub issues remain for external reporters and repos not on the board.
 
+**Hand features and fixes to the owner as a test checklist, not the review lane**
+(owner, 2026-12-03; rollout #4679; `../tosijs-coding-practices/practices/testing.md`, "Hand
+features and fixes to a person as a test checklist"). Where a change has something a person
+can see on the doc site, run your own tests and look in a browser first, then post the list
+with `tosijs-checklist post <file.json>` and wait with `tosijs-checklist wait` (exit 0 all
+passed, 1 one failed, 2 timed out). The bin comes with tosijs-ui (1.19 or later); the dev
+server (`bun start`, or `BROWSER=none bun start` to open no browser) shows the badge on
+every page, and so does `bun run tunnel` for a phone.
+
+- One item per visible promise, worded so 👍 means it works, with the page as `url` and the
+  actions as `steps`. For a fix, the item is the reproduction.
+- A 👎 is a failing test: read the comment, fix it, post the item again. A timeout is not a
+  pass. Paste `tosijs-checklist status` into the card when you close it.
+- **Posting a list replaces the last one AND its answers.** Collect the answers before you
+  post the next list, or merge the open items into it.
+- Changes with nothing to see (a refactor, a build change, a pure-logic fix pinned by its
+  test) get no item: say so on the card and hand it over for review as before. Decisions
+  are `kind:question` cards, not items.
+- The list and answers live in a per-project temp folder, not the repo, so nothing in
+  `src/` or `docs/` changes.
+
 - `DECISIONS.md` — settled design decisions and why; read before re-proposing one
 - `reviews/TODO-archive-2026-09-26.md` — the pre-board backlog, verbatim: evidence,
   measurements, review ledgers. Read it before re-deriving anything.
