@@ -1,18 +1,15 @@
-# tosijs v1.10.13
+# tosijs
 
-Create and update the DOM, and manage state, simply and expressively, using a path-observer model. No JSX, no virtual DOM, zero dependencies. Sizes per entry point are in the README.
+> Create and update the DOM, and manage state, simply and expressively, using a path-observer model. No JSX, no virtual DOM, zero dependencies. Sizes per entry point are in the README.
 
-- Docs: https://tosijs.net
+Version 1.10.13.
+
+- Docs: https://tosijs.net/
 - Source: https://github.com/tonioloewald/tosijs
 - npm: https://www.npmjs.com/package/tosijs
 
-## Documentation
-
-Full documentation, with live code examples, is at the links below.
-
-Pages below are also available as plain markdown: append `index.md` to the URL
-(for example `/start-here/index.md`).
-Prefer that if you only need the text. A page marked noindex has no markdown copy.
+Each link below is the page's markdown. Drop `index.md` from it for the HTML page, where the examples run.
+The whole corpus, as one markdown file: https://tosijs.net/llms-full.txt
 
 Live examples run inline on the shared page by default (not sandboxed):
 each has its own `preview` element, but they share one tosijs module, so
@@ -21,99 +18,76 @@ deliberate (it shows tosi isolation and lets you drive demos via the global
 singleton). Namespace example state with unique top-level keys so examples
 don't clobber each other; the `iframe` attribute isolates DOM/CSS, not state.
 
-## Pages
+## Docs
 
-- https://tosijs.net/audit/ — Accessibility Audit
-  EXPERIMENTAL accessibility audit over the agent surface's own map — anonymous affordances, unnameable actions, missing roles, WCAG contrast, target size.
-- https://tosijs.net/agent/ — Agent API Reference
-  EXPERIMENTAL agent interface: expose a tosijs app's state, wiring, and actions to AI agents (and test harnesses) as a described, observable, path-addressed surface.
-- https://tosijs.net/Angular/ — Angular and tosijs
-  Use tosijs state in Angular with tosiSignal — a real, writable Angular signal bound to a path, zoneless-first, no NgRx/RxJS boilerplate — and treat Angular as an off-ramp.
-- https://tosijs.net/list-binding/ — Array Bindings
-  List bindings: surgical updates via id-paths, virtualized rendering for million-row lists, sticky headers, filtering, and grids.
-- https://tosijs.net/binding-to-the-dom/ — Binding to the DOM
-  How tosijs keeps the page in step with state: implicit bindings (a proxy as a property or child), explicit bindings (bindValue and friends), array bindings, and custom bindings. An overview with links to the detail.
-- https://tosijs.net/declarative-binding/ — Bindings in Markup
-  enableDeclarativeBinding(): opt-in, closed by default — bind HTML with data-tosi-* attributes and no script, against an explicit list of what markup may read, write and call.
-- https://tosijs.net/blueprint-loader/ — Blueprints
-  Dynamically load tosijs components as zero-dependency blueprints from CDN URLs, letting consumers choose tag names and avoid name collisions.
-- https://tosijs.net/Building-Apps/ — Building Apps
-  How to think about building applications with tosijs: state in a proxy, UI built with live bindings, list bindings for collections. The full guide; new readers should take the ten-minute Start Here tutorial first.
-- https://tosijs.net/building-the-dom/ — Building the DOM
-  How tosijs builds user interfaces: element creators that return real DOM elements, CSS written as objects, and web components for the pieces worth naming. An overview with links to the detail.
-- https://tosijs.net/bindings/ — Built-in Bindings
-  The built-in collection of common bindings: value (two-way), text, enabled, disabled, list — plus how to write your own.
-- https://tosijs.net/color/ — Color
-  The Color class: parse CSS colors, do color math (brighten, saturate, blend, mix), convert between HSL and RGB, generate contrasting colors.
-- https://tosijs.net/contract/ — Contract Harness
-  EXPERIMENTAL contract harness: exercise an agent surface's declared contract — schema examples must be accepted, counterexamples refused — through the real surface.
-- https://tosijs.net/contract-check/ — Contract Validation
-  shared zero-dependency contract validation: the structural JSON-Schema subset (type/enum/const) plus the pluggable full-schema validator, used by component value contracts and inline element contracts alike.
-- https://tosijs.net/share/ — Cross-Tab State
-  share() synchronizes tosijs state across browser tabs and windows using BroadcastChannel and IndexedDB.
-- https://tosijs.net/css/ — CSS
-  Utilities for writing CSS as JS objects, generating stylesheets, and working with CSS variables and themes via css(), vars, and varDefault().
-- https://tosijs.net/bind/ — Custom Bindings and Events
-  bind() syncs application state to DOM elements via path-based observers. Plus on() for event handlers and touchElement() for forced updates.
-- https://tosijs.net/development/ — Development
-  Working on tosijs itself: installing, the dev server, tests, the build, and where tasks and conventions live.
-- https://tosijs.net/elements/ — Element Creators
-  The elements proxy: build DOM elements with live bindings and event handlers in plain JS, no JSX or transpilation required.
-- https://tosijs.net/entry-points/ — Entry Points
-  Which tosijs import to use: the full library, the slim tosijs/core, the DOM-free tosijs/state, the agent surface, or a script tag. An overview with links to the detail.
-- https://tosijs.net/form-validation/ — Form Validation
-  Form validation for tosijs form-associated custom elements via ElementInternals: validity, validation messages, and constraint helpers.
-- https://tosijs.net/headless-embodiment/ — Headless Embodiment
-  The inversion: server-side rendering of an MCP — a tosijs app running as its abstract self, vending UI on demand (elementsSSR, live).
-- https://tosijs.net/hot-reload/ — Hot Reload
-  hotReload() picks parts of app state that survive a page refresh. A debugging aid; not tested or intended for production.
-- https://tosijs.net/managing-state/ — Managing State
-  How tosijs handles application state: plain objects registered with tosi(), addressed by path through the observer proxy, with observers for everything that is not a DOM element. An overview with links to the detail.
-- https://tosijs.net/metadata/ — Metadata
-  Proxy accessor helpers: tosiAccessor(), the TOSI_ACCESSOR symbol, and tosiPath()/tosiValue() for inspecting boxed proxies safely.
-- https://tosijs.net/more-math/ — More Math
-  Math utilities missing from the standard Math object: clamp, lerp, and the radians/degrees conversion constants.
-- https://tosijs.net/sync/ — Network Sync
-  sync() synchronizes tosijs state across the network in real-time via a pluggable transport (websocket, fetch, or your own).
-- https://tosijs.net/one-user-interface/ — One User Interface
-  One source of truth for state, UI — and AI. tosijs apps expose a described, observable, path-addressed surface to agents and test harnesses: the same interface humans use, minus the pixels.
-- https://tosijs.net/path-listener/ — Path Listener
-  The path-based observer engine behind tosijs: touch(), observe(), unobserve(), and updates() for direct interaction with the observer system.
-- https://tosijs.net/plan-and-prior-art/ — Plan & Prior Art
-  Phases 0–5, open questions, and the prior-art survey: WebMCP, the window, and the unclaimed tosijs delta.
-- https://tosijs.net/React/ — React and tosijs
-  Use tosijs state in React with the useTosi hook (useState-shaped, works outside React), render web components via reactWebComponents, and treat React as an off-ramp.
-- https://tosijs.net/schematic/ — schematic (EXPERIMENTAL)
-  EXPERIMENTAL schematic renderer: draw an agent-surface description as SVG — the app's affordance map at its true geometry, DOM-free.
-- https://tosijs.net/start-here/ — Start Here
-  A ten-minute tutorial on the two foundations of tosijs: the observer proxy that tosi() returns, and the element creators in elements. One small example, then what each line of it does.
-- https://tosijs.net/agent-surface/ — The Agent Surface
-  enableAgentInterface(): the protocol-neutral surface, push-and-drain observation, exposure tiers (schema-first), authoring-time declarations, and ComponentMap.
-- https://tosijs.net/derived-surface/ — The Derived Surface
-  The wiring diagram tosijs already records, the metadata harvest from element sugar, and describe() assembling the affordance graph — live.
-- https://tosijs.net/xin/ — The Observer Proxy
-  How the tosi observer proxy works: an object wrapped in a proxy that surgically updates bound DOM elements when its properties change.
-- https://tosijs.net/throttle/ — Throttle & Debounce
-  Rate-limiting helpers: throttle() runs at most once per interval; debounce() delays calls until activity stops.
-- https://tosijs.net/ — tosijs
-  tosijs lets you create and update the DOM, and manage state, simply and expressively, using a path-observer model. Small enough to read in an afternoon, with a DOM-free state layer. Proxy-based observers, no JSX, no virtual DOM, no build magic.
-- https://tosijs.net/history/ — tosijs history
-  The lineage behind tosijs — b8rjs → xinjs → tosijs: what changed, why, and how to migrate.
-- https://tosijs.net/index-agent/ — tosijs/agent
-  tosijs/agent — the agent surface, the schematic renderer, the contract harnesses and the accessibility audit, in one opt-in subpath.
-- https://tosijs.net/index-core/ — tosijs/core (slim entry)
-  tosijs/core — the slim entry: everything except the blueprint loader and the multi-window leaves, for consumers who choose minimalism.
-- https://tosijs.net/index-state/ — tosijs/state (DOM-free)
-  tosijs/state — the DOM-free state layer: observable path-addressed state importable anywhere, including plain Node.
-- https://tosijs.net/trust-and-transports/ — Trust & Transports
-  The honest section — constraint bypass, capability scoping, secrets, prompt injection, audit — and the three transport distances.
-- https://tosijs.net/Migration/ — Upgrading and Migration
-  Upgrading tosijs: the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename.
-- https://tosijs.net/utilities/ — Utilities
-  Lightweight helper libraries used internally by tosijs and exposed for general use: more-math, throttle and debounce.
-- https://tosijs.net/component/ — Web Components
-  The Component base class for building custom elements with tosijs: light-DOM by default, automatic slot composition, form association. Declare attributes with withAttributes() so they are typed on this — since 1.10.0 Component has no index signature, so an undeclared this.foo is a type error. static initAttributes is not deprecated (withAttributes sets it, and it adds attributes to an existing class); see Migration.
-- https://tosijs.net/webmcp/ — WebMCP
-  EXPERIMENTAL WebMCP adapter: generate the browser-agent tool set from the agent surface — the tools write themselves from wiring the app already records.
-- https://tosijs.net/bind-vs-observe/ — Why bind, and when to use observe
-  Why bind — and when observe is the right tool. The rule: observe for reactions that touch no DOM; bind for everything else.
+- [tosijs](https://tosijs.net/index.md): tosijs lets you create and update the DOM, and manage state, simply and expressively, using a path-observer model. Small enough to read in an afternoon, with a DOM-free state layer. Proxy-based observers, no JSX, no virtual DOM, no build magic.
+- [Start Here](https://tosijs.net/start-here/index.md): A ten-minute tutorial on the two foundations of tosijs: the observer proxy that tosi() returns, and the element creators in elements. One small example, then what each line of it does.
+- [Building Apps](https://tosijs.net/Building-Apps/index.md): How to think about building applications with tosijs: state in a proxy, UI built with live bindings, list bindings for collections. The full guide; new readers should take the ten-minute Start Here tutorial first.
+
+## Managing State
+
+- [Managing State](https://tosijs.net/managing-state/index.md): How tosijs handles application state: plain objects registered with tosi(), addressed by path through the observer proxy, with observers for everything that is not a DOM element. An overview with links to the detail.
+- [The Observer Proxy](https://tosijs.net/xin/index.md): How the tosi observer proxy works: an object wrapped in a proxy that surgically updates bound DOM elements when its properties change.
+- [Path Listener](https://tosijs.net/path-listener/index.md): The path-based observer engine behind tosijs: touch(), observe(), unobserve(), and updates() for direct interaction with the observer system.
+- [Metadata](https://tosijs.net/metadata/index.md): Proxy accessor helpers: tosiAccessor(), the TOSI_ACCESSOR symbol, and tosiPath()/tosiValue() for inspecting boxed proxies safely.
+- [Hot Reload](https://tosijs.net/hot-reload/index.md): hotReload() picks parts of app state that survive a page refresh. A debugging aid; not tested or intended for production.
+- [Cross-Tab State](https://tosijs.net/share/index.md): share() synchronizes tosijs state across browser tabs and windows using BroadcastChannel and IndexedDB.
+- [Network Sync](https://tosijs.net/sync/index.md): sync() synchronizes tosijs state across the network in real-time via a pluggable transport (websocket, fetch, or your own).
+
+## Building the DOM
+
+- [Building the DOM](https://tosijs.net/building-the-dom/index.md): How tosijs builds user interfaces: element creators that return real DOM elements, CSS written as objects, and web components for the pieces worth naming. An overview with links to the detail.
+- [Element Creators](https://tosijs.net/elements/index.md): The elements proxy: build DOM elements with live bindings and event handlers in plain JS, no JSX or transpilation required.
+- [CSS](https://tosijs.net/css/index.md): Utilities for writing CSS as JS objects, generating stylesheets, and working with CSS variables and themes via css(), vars, and varDefault().
+- [Color](https://tosijs.net/color/index.md): The Color class: parse CSS colors, do color math (brighten, saturate, blend, mix), convert between HSL and RGB, generate contrasting colors.
+- [Web Components](https://tosijs.net/component/index.md): The Component base class for building custom elements with tosijs: light-DOM by default, automatic slot composition, form association. Declare attributes with withAttributes() so they are typed on this — since 1.10.0 Component has no index signature, so an undeclared this.foo is a type error. static initAttributes is not deprecated (withAttributes sets it, and it adds attributes to an existing class); see Migration.
+- [Blueprints](https://tosijs.net/blueprint-loader/index.md): Dynamically load tosijs components as zero-dependency blueprints from CDN URLs, letting consumers choose tag names and avoid name collisions.
+- [Form Validation](https://tosijs.net/form-validation/index.md): Form validation for tosijs form-associated custom elements via ElementInternals: validity, validation messages, and constraint helpers.
+
+## Binding to the DOM
+
+- [Binding to the DOM](https://tosijs.net/binding-to-the-dom/index.md): How tosijs keeps the page in step with state: implicit bindings (a proxy as a property or child), explicit bindings (bindValue and friends), array bindings, and custom bindings. An overview with links to the detail.
+- [Why bind, and when to use observe](https://tosijs.net/bind-vs-observe/index.md): Why bind — and when observe is the right tool. The rule: observe for reactions that touch no DOM; bind for everything else.
+- [Custom Bindings and Events](https://tosijs.net/bind/index.md): bind() syncs application state to DOM elements via path-based observers. Plus on() for event handlers and touchElement() for forced updates.
+- [Built-in Bindings](https://tosijs.net/bindings/index.md): The built-in collection of common bindings: value (two-way), text, enabled, disabled, list — plus how to write your own.
+- [Array Bindings](https://tosijs.net/list-binding/index.md): List bindings: surgical updates via id-paths, virtualized rendering for million-row lists, sticky headers, filtering, and grids.
+- [Bindings in Markup](https://tosijs.net/declarative-binding/index.md): enableDeclarativeBinding(): opt-in, closed by default — bind HTML with data-tosi-* attributes and no script, against an explicit list of what markup may read, write and call.
+
+## Entry Points
+
+- [Entry Points](https://tosijs.net/entry-points/index.md): Which tosijs import to use: the full library, the slim tosijs/core, the DOM-free tosijs/state, the agent surface, or a script tag. An overview with links to the detail.
+- [tosijs/core (slim entry)](https://tosijs.net/index-core/index.md): tosijs/core — the slim entry: everything except the blueprint loader and the multi-window leaves, for consumers who choose minimalism.
+- [tosijs/state (DOM-free)](https://tosijs.net/index-state/index.md): tosijs/state — the DOM-free state layer: observable path-addressed state importable anywhere, including plain Node.
+
+## Utilities
+
+- [Utilities](https://tosijs.net/utilities/index.md): Lightweight helper libraries used internally by tosijs and exposed for general use: more-math, throttle and debounce.
+- [More Math](https://tosijs.net/more-math/index.md): Math utilities missing from the standard Math object: clamp, lerp, and the radians/degrees conversion constants.
+- [Throttle & Debounce](https://tosijs.net/throttle/index.md): Rate-limiting helpers: throttle() runs at most once per interval; debounce() delays calls until activity stops.
+
+## Docs
+
+- [React and tosijs](https://tosijs.net/React/index.md): Use tosijs state in React with the useTosi hook (useState-shaped, works outside React), render web components via reactWebComponents, and treat React as an off-ramp.
+- [Angular and tosijs](https://tosijs.net/Angular/index.md): Use tosijs state in Angular with tosiSignal — a real, writable Angular signal bound to a path, zoneless-first, no NgRx/RxJS boilerplate — and treat Angular as an off-ramp.
+
+## One User Interface
+
+- [One User Interface](https://tosijs.net/one-user-interface/index.md): One source of truth for state, UI — and AI. tosijs apps expose a described, observable, path-addressed surface to agents and test harnesses: the same interface humans use, minus the pixels.
+- [The Derived Surface](https://tosijs.net/derived-surface/index.md): The wiring diagram tosijs already records, the metadata harvest from element sugar, and describe() assembling the affordance graph — live.
+- [The Agent Surface](https://tosijs.net/agent-surface/index.md): enableAgentInterface(): the protocol-neutral surface, push-and-drain observation, exposure tiers (schema-first), authoring-time declarations, and ComponentMap.
+- [Trust & Transports](https://tosijs.net/trust-and-transports/index.md): The honest section — constraint bypass, capability scoping, secrets, prompt injection, audit — and the three transport distances.
+- [Headless Embodiment](https://tosijs.net/headless-embodiment/index.md): The inversion: server-side rendering of an MCP — a tosijs app running as its abstract self, vending UI on demand (elementsSSR, live).
+- [Plan & Prior Art](https://tosijs.net/plan-and-prior-art/index.md): Phases 0–5, open questions, and the prior-art survey: WebMCP, the window, and the unclaimed tosijs delta.
+- [Accessibility Audit](https://tosijs.net/audit/index.md): EXPERIMENTAL accessibility audit over the agent surface's own map — anonymous affordances, unnameable actions, missing roles, WCAG contrast, target size.
+- [Agent API Reference](https://tosijs.net/agent/index.md): EXPERIMENTAL agent interface: expose a tosijs app's state, wiring, and actions to AI agents (and test harnesses) as a described, observable, path-addressed surface.
+- [Contract Harness](https://tosijs.net/contract/index.md): EXPERIMENTAL contract harness: exercise an agent surface's declared contract — schema examples must be accepted, counterexamples refused — through the real surface.
+- [Contract Validation](https://tosijs.net/contract-check/index.md): shared zero-dependency contract validation: the structural JSON-Schema subset (type/enum/const) plus the pluggable full-schema validator, used by component value contracts and inline element contracts alike.
+- [schematic (EXPERIMENTAL)](https://tosijs.net/schematic/index.md): EXPERIMENTAL schematic renderer: draw an agent-surface description as SVG — the app's affordance map at its true geometry, DOM-free.
+- [tosijs/agent](https://tosijs.net/index-agent/index.md): tosijs/agent — the agent surface, the schematic renderer, the contract harnesses and the accessibility audit, in one opt-in subpath.
+- [WebMCP](https://tosijs.net/webmcp/index.md): EXPERIMENTAL WebMCP adapter: generate the browser-agent tool set from the agent surface — the tools write themselves from wiring the app already records.
+
+## Docs
+
+- [Upgrading and Migration](https://tosijs.net/Migration/index.md): Upgrading tosijs: the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename.
+- [Development](https://tosijs.net/development/index.md): Working on tosijs itself: installing, the dev server, tests, the build, and where tasks and conventions live.
+- [tosijs history](https://tosijs.net/history/index.md): The lineage behind tosijs — b8rjs → xinjs → tosijs: what changed, why, and how to migrate.

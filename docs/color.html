@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    document.documentElement.classList.add('tosi-js')
+    document.addEventListener('click', function (e) {
+      if (customElements.get('tosi-doc-system')) return
+      var b = e.target.closest && e.target.closest('.doc-nav .nav-toggle')
+      if (!b) return
+      var open = b.closest('.nav-branch').classList.toggle('-open')
+      b.setAttribute('aria-expanded', String(open))
+    })
+    try {
+      var p = JSON.parse(localStorage.getItem('tosi-doc-system-prefs') || '{}')
+      var t = p.theme || 'system'
+      if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
+        document.documentElement.classList.add('darkmode')
+      if (p.highContrast) document.documentElement.classList.add('high-contrast')
+      if (p.style && /^[a-z-]+$/.test(p.style))
+        document.documentElement.classList.add('tosi-style-' + p.style)
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="doc-system.css?v=5412b281ef60" data-tosi-doc-system />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
+  <title>Color — tosijs</title>
+  <meta name="description" content="The Color class: parse CSS colors, do color math (brighten, saturate, blend, mix), convert between HSL and RGB, generate contrasting colors." />
+  <link rel="canonical" href="https://tosijs.net/color/" />
+  <link rel="alternate" type="text/markdown" href="index.md" title="Color — tosijs (markdown)" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="tosijs" />
+  <meta property="og:title" content="Color — tosijs" />
+  <meta property="og:description" content="The Color class: parse CSS colors, do color math (brighten, saturate, blend, mix), convert between HSL and RGB, generate contrasting colors." />
+  <meta property="og:url" content="https://tosijs.net/color/" />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Color","description":"The Color class: parse CSS colors, do color math (brighten, saturate, blend, mix), convert between HSL and RGB, generate contrasting colors.","url":"https://tosijs.net/color/","inLanguage":"en","dateModified":"2026-11-29T15:43:17+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Building the DOM","item":"https://tosijs.net/building-the-dom/"},{"@type":"ListItem","position":2,"name":"CSS","item":"https://tosijs.net/css/"},{"@type":"ListItem","position":3,"name":"Color","item":"https://tosijs.net/color/"}]}</script>
+  <link rel="icon" href="favicon.svg" />
+<script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
+</head>
+<body>
+  <tosi-doc-system docs="docs.json?v=b60104bd7f91" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <article class="doc-content" data-doc="color.ts">
+<h1 id="color">Color</h1>
+<p><code>tosijs</code> includes a lightweight, powerful <code>Color</code> class for manipulating colors.
+I hope at some point CSS will provide sufficiently capable native color calculations
+so that this will no longer be needed. Some of these methods have begun to appear,
+and are approaching wide implementation.</p>
+<h2 id="color-1">Color</h2>
+<p>The most straightforward methods for creating a <code>Color</code> instance are to use the
+<code>Color()</code> constructor to create an <code>rgb</code> or <code>rgba</code> representation, or using the
+<code>Color.fromCss()</code> to create a <code>Color</code> from any CSS (s)rgb representation,
+e.g.</p>
+<pre><code>new Color(255, 255, 0)               // yellow
+new Color(0, 128, 0, 0.5)            // translucent dark green
+Color.fromCss(&#39;#000&#39;)                // black
+Color.fromCss(&#39;hsl(90deg 100% 50%)&#39;)  // chartreuse
+Color.fromCss(&#39;color(srgb 1 0 0.5)&#39;)  // rose
+</code></pre>
+<p>Note that <code>Color.fromCss()</code> is not compatible with non-srgb color spaces. The new CSS
+color functions produce color specifications of the form <code>color(&lt;space&gt; ....)</code> and
+<code>Color.fromCss()</code> will handle <code>color(srgb ...)</code> correctly (this is so it can parse the
+output of <code>color-mix(in hsl ...)</code> but not other <a href="https://developer.mozilla.org/en-US/blog/css-color-module-level-4/#whats_new_in_css_colors_module_level_4">color spaces</a>.</p>
+<h2 id="manipulating-colors">Manipulating Colors</h2>
+<pre><code class="language-js">import { elements, Color } from &#39;tosijs&#39;
+
+const { label, span, div, input, button } = elements
+
+const swatches = div({ class: &#39;swatches&#39; })
+function makeSwatch(text) {
+  const color = Color.fromCss(colorInput.value)
+  const adjustedColor = eval(&#39;color.&#39; + text)
+  swatches.style.setProperty(&#39;--original&#39;, color)
+  swatches.append(
+    div(
+      text,
+      {
+        class: &#39;swatch&#39;,
+        title: `${adjustedColor.html} ${adjustedColor.hsla}`,
+        style: {
+          _adjusted: adjustedColor,
+          _text: adjustedColor.contrasting()
+        }
+      }
+    )
+  )
+}
+
+const colorInput = input({
+  type: &#39;color&#39;,
+  value: &#39;#000&#39;,
+  onInput: update
+})
+const red = Color.fromCss(&#39;#f00&#39;)
+const gray = Color.fromCss(&#39;#888&#39;)
+const teal = Color.fromCss(&#39;teal&#39;)
+const aliceblue = Color.fromCss(&#39;aliceblue&#39;)
+
+function update() {
+  swatches.textContent = &#39;&#39;
+  makeSwatch(&#39;brighten(-0.5)&#39;)
+  makeSwatch(&#39;brighten(0.5)&#39;)
+  makeSwatch(&#39;saturate(0.25)&#39;)
+  makeSwatch(&#39;saturate(0.5)&#39;)
+  makeSwatch(&#39;desaturate(0.5)&#39;)
+  makeSwatch(&#39;desaturate(0.75)&#39;)
+  makeSwatch(&#39;contrasting()&#39;)
+  makeSwatch(&#39;contrasting(0.05)&#39;)
+  makeSwatch(&#39;contrasting(0.25)&#39;)
+  makeSwatch(&#39;contrasting(0.45)&#39;)
+  makeSwatch(&#39;inverseLuminance&#39;)
+  makeSwatch(&#39;mono&#39;)
+  makeSwatch(&#39;rotate(-330)&#39;)
+  makeSwatch(&#39;rotate(60)&#39;)
+  makeSwatch(&#39;rotate(-270)&#39;)
+  makeSwatch(&#39;rotate(120)&#39;)
+  makeSwatch(&#39;rotate(-210)&#39;)
+  makeSwatch(&#39;rotate(180)&#39;)
+  makeSwatch(&#39;rotate(-150)&#39;)
+  makeSwatch(&#39;rotate(240)&#39;)
+  makeSwatch(&#39;rotate(-90)&#39;)
+  makeSwatch(&#39;rotate(300)&#39;)
+  makeSwatch(&#39;rotate(-30)&#39;)
+  makeSwatch(&#39;opacity(0.1)&#39;)
+  makeSwatch(&#39;opacity(0.5)&#39;)
+  makeSwatch(&#39;opacity(0.75)&#39;)
+  makeSwatch(&#39;rotate(-90).opacity(0.75)&#39;)
+  makeSwatch(&#39;brighten(0.5).desaturate(0.5)&#39;)
+  makeSwatch(&#39;blend(Color.black, 0.5)&#39;)
+  makeSwatch(&#39;mix(Color.white, 0.4)&#39;)
+  makeSwatch(&#39;blend(gray, 0.4)&#39;)
+  makeSwatch(&#39;mix(red, 0.25)&#39;)
+  makeSwatch(&#39;mix(red, 0.5)&#39;)
+  makeSwatch(&#39;mix(red, 0.75)&#39;)
+  makeSwatch(&#39;mix(teal, 0.25)&#39;)
+  makeSwatch(&#39;mix(teal, 0.5)&#39;)
+  makeSwatch(&#39;mix(teal, 0.75)&#39;)
+  makeSwatch(&#39;colorMix(aliceblue, 0.25)&#39;)
+  makeSwatch(&#39;colorMix(aliceblue, 0.5)&#39;)
+  makeSwatch(&#39;colorMix(aliceblue, 0.75)&#39;)
+}
+
+function randomColor() {
+  colorInput.value = Color.fromHsl(Math.random() * 360, Math.random(), Math.random() * 0.5 + 0.25)
+  update()
+}
+
+randomColor()
+
+preview.append(
+  label(
+    span(&#39;base color&#39;),
+    colorInput
+  ),
+  button(
+    &#39;Random(ish) Color&#39;,
+    {
+      onClick: randomColor
+    }
+  ),
+  swatches
+)
+</code></pre>
+<pre><code class="language-css">.preview .swatches {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  flex-wrap: wrap;
+  font-size: 80%;
+}
+.preview .swatch {
+  display: inline-block;
+  padding: 2px 6px;
+  color: var(--text);
+  background: var(--adjusted);
+  border: 2px solid var(--original);
+}
+</code></pre>
+<p>Each of these methods creates a new color instance based on the existing color(s).</p>
+<p>In each case <code>amount</code> is from 0 to 1, and <code>degrees</code> is an angle in degrees.</p>
+<ul>
+<li><code>brighten(amount: number)</code></li>
+<li><code>darken(amount: number)</code></li>
+<li><code>saturate(amount: number)</code></li>
+<li><code>desaturate(amount: number)</code></li>
+<li><code>rotate(angle: number)</code></li>
+<li><code>opacity(amount: number)</code> — this just creates a color with that opacity (it doesn&#39;t adjust it)</li>
+<li><code>mix(otherColor: Color, amount)</code> — produces a mix of the two colors in HSL-space</li>
+<li><code>colorMix(otherColor: Color, amount)</code> — uses <code>color-mix(in hsl...)</code> to blend the colors</li>
+<li><code>blend(otherColor: Color, amount)</code> — produces a blend of the two colors in RGB-space (usually icky)</li>
+<li><code>contrasting(amount = 1)</code> — produces a <strong>contrasting color</strong> by blending the color by <code>amount</code>
+toward black or white, whichever has the higher
+<a href="https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio">WCAG contrast ratio</a> against it. The new
+color will always have opacity 1. At <code>amount = 1</code> the result is black or white, and its
+contrast with an opaque base color is never below 4.58:1 (√21), so it meets WCAG AA for
+body text.</li>
+</ul>
+<blockquote>
+<p><strong>Note</strong> the captions in the example above are colored using <code>contrasting()</code> and thus
+should always be readable. The worst case is a base color whose relative luminance is
+about 0.18, such as the grey <code>#767676</code>, where black and white contrast with it about
+equally. The CSS
+<a href="https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/contrast-color">contrast-color()</a>
+function also answers with black or white.</p>
+<p>Through 1.10.13 <code>contrasting()</code> chose by <code>brightness</code> (BT.601 luma) instead, and picked
+the worse of the two for about 15% of colors: white on <code>#009688</code>, at 3.67:1 where black
+gives 5.72:1.</p>
+<p><strong>Also note</strong> that highly translucent colors might produce disappointing <code>.contrasting()</code>
+results since it&#39;s the blended color you need to worry about.</p>
+</blockquote>
+<p>Where-ever possible, unless otherwise indicated, all of these operations are performed in HSL-space.
+HSL space is not great! For example, <code>desaturate</code> essentially blends you with medium gray (<code>#888</code>)
+rather than a BT.601 <code>brightness</code> value where &quot;yellow&quot; is really bright and &quot;blue&quot; is really dark.</p>
+<p>If you want to desaturate colors more nicely, you can try blending them with their own <code>mono</code>.</p>
+<h2 id="static-methods">Static Methods</h2>
+<p>These are alternatives to the standard <code>Color(r, g, b, a = 1)</code> constructor.</p>
+<p><code>Color.fromVar(cssVariableName: string, element = document.body): Color</code> evaluates
+the color at the specified element and then returns a <code>Color</code> instance with that
+value. It will accept both bare variable names (<code>--foo-bar</code>) and wrapped (<code>var(--foo-bar)</code>).</p>
+<p><code>Color.fromCss(cssColor: string): Color</code> produces a <code>Color</code> instance from any
+css color definition the browser can handle.</p>
+<p><code>Color.fromHsl(h: number, s: number, l: number, a = 1)</code> produces a <code>Color</code>
+instance from HSL/HSLA values. The HSL values are cached internally and
+used for internal calculations to reduce precision problems that occur
+when converting HSL to RGB and back. It&#39;s nowhere near as sophisticated as
+the models used by (say) Adobe or Apple, but it&#39;s less bad than doing all
+computations in rgb.</p>
+<h2 id="static-properties">Static Properties</h2>
+<ul>
+<li><code>black</code>, <code>white</code> — handy constants</li>
+</ul>
+<h2 id="properties">Properties</h2>
+<ul>
+<li><code>r</code>, <code>g</code>, <code>b</code> are numbers from 0 to 255.</li>
+<li><code>a</code> is a number from 0 to 1</li>
+</ul>
+<h2 id="properties-read-only">Properties (read-only)</h2>
+<ul>
+<li><code>html</code> — the color in HTML <code>#rrggbb[aa]</code> format</li>
+<li><code>inverse</code> — the photonegative of the color (light is dark, orange is blue)</li>
+<li><code>opaque</code> - the color, but guaranteed opaque</li>
+<li><code>inverseLuminance</code> — inverts luminance but keeps hue, great for &quot;dark mode&quot;</li>
+<li><code>rgb</code> and <code>rgba</code> — the color in <code>rgb(...)</code> and <code>rgba(...)</code> formats.</li>
+<li><code>hsl</code> and <code>hsla</code> — the color in <code>hsl(...)</code> and <code>hsla(...)</code> formats.</li>
+<li><code>RGBA</code> and <code>ARGB</code> — return the values as arrays of numbers from 0 to 1 for use with
+<a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API">WebGL</a> (for example).</li>
+<li><code>brightness</code> — this is the brightness of the color based on <a href="https://www.itu.int/rec/R-REC-BT.601">BT.601</a></li>
+<li><code>mono</code> — this produces a <code>Color</code> instance that a greyscale version (based on <code>brightness</code>)</li>
+</ul>
+<h2 id="utilities">Utilities</h2>
+<ul>
+<li><code>swatch()</code> emits the color into the console with a swatch and returns the color for chaining.</li>
+<li><code>toString()</code> emits the <code>html</code> property</li>
+</ul>
+
+  </article>
+  <nav class="doc-nav" aria-label="Documentation">
+  <ul>
+    <li><a class="doc-link" href="./">tosijs</a></li>
+    <li><a class="doc-link" href="start-here/">Start Here</a></li>
+    <li><a class="doc-link" href="Building-Apps/">Building Apps</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-managing-state" aria-label="Managing State"></button><a class="doc-link" href="managing-state/">Managing State</a></div>
+    <ul id="tosi-nav-managing-state">
+      <li><a class="doc-link" href="xin/">The Observer Proxy</a></li>
+      <li><a class="doc-link" href="path-listener/">Path Listener</a></li>
+      <li><a class="doc-link" href="metadata/">Metadata</a></li>
+      <li><a class="doc-link" href="hot-reload/">Hot Reload</a></li>
+      <li><a class="doc-link" href="share/">Cross-Tab State</a></li>
+      <li><a class="doc-link" href="sync/">Network Sync</a></li>
+    </ul></li>
+    <li class="nav-branch -open"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="true" aria-controls="tosi-nav-building-the-dom" aria-label="Building the DOM"></button><a class="doc-link" href="building-the-dom/">Building the DOM</a></div>
+    <ul id="tosi-nav-building-the-dom">
+      <li><a class="doc-link" href="elements/">Element Creators</a></li>
+      <li class="nav-branch -open"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="true" aria-controls="tosi-nav-css" aria-label="CSS"></button><a class="doc-link" href="css/">CSS</a></div>
+      <ul id="tosi-nav-css">
+        <li><a class="doc-link current" href="color/" aria-current="page">Color</a></li>
+      </ul></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-component" aria-label="Web Components"></button><a class="doc-link" href="component/">Web Components</a></div>
+      <ul id="tosi-nav-component">
+        <li><a class="doc-link" href="blueprint-loader/">Blueprints</a></li>
+        <li><a class="doc-link" href="form-validation/">Form Validation</a></li>
+      </ul></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-binding-to-the-dom" aria-label="Binding to the DOM"></button><a class="doc-link" href="binding-to-the-dom/">Binding to the DOM</a></div>
+    <ul id="tosi-nav-binding-to-the-dom">
+      <li><a class="doc-link" href="bind-vs-observe/">Why bind, and when to use observe</a></li>
+      <li><a class="doc-link" href="bind/">Custom Bindings and Events</a></li>
+      <li><a class="doc-link" href="bindings/">Built-in Bindings</a></li>
+      <li><a class="doc-link" href="list-binding/">Array Bindings</a></li>
+      <li><a class="doc-link" href="declarative-binding/">Bindings in Markup</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-entry-points" aria-label="Entry Points"></button><a class="doc-link" href="entry-points/">Entry Points</a></div>
+    <ul id="tosi-nav-entry-points">
+      <li><a class="doc-link" href="index-core/">tosijs/core (slim entry)</a></li>
+      <li><a class="doc-link" href="index-state/">tosijs/state (DOM-free)</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-utilities" aria-label="Utilities"></button><a class="doc-link" href="utilities/">Utilities</a></div>
+    <ul id="tosi-nav-utilities">
+      <li><a class="doc-link" href="more-math/">More Math</a></li>
+      <li><a class="doc-link" href="throttle/">Throttle &amp; Debounce</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="React/">React and tosijs</a></li>
+    <li><a class="doc-link" href="Angular/">Angular and tosijs</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-one-user-interface" aria-label="One User Interface"></button><a class="doc-link" href="one-user-interface/">One User Interface</a></div>
+    <ul id="tosi-nav-one-user-interface">
+      <li><a class="doc-link" href="derived-surface/">The Derived Surface</a></li>
+      <li><a class="doc-link" href="agent-surface/">The Agent Surface</a></li>
+      <li><a class="doc-link" href="trust-and-transports/">Trust &amp; Transports</a></li>
+      <li><a class="doc-link" href="headless-embodiment/">Headless Embodiment</a></li>
+      <li><a class="doc-link" href="plan-and-prior-art/">Plan &amp; Prior Art</a></li>
+      <li><a class="doc-link" href="audit/">Accessibility Audit</a></li>
+      <li><a class="doc-link" href="agent/">Agent API Reference</a></li>
+      <li><a class="doc-link" href="contract/">Contract Harness</a></li>
+      <li><a class="doc-link" href="contract-check/">Contract Validation</a></li>
+      <li><a class="doc-link" href="schematic/">schematic (EXPERIMENTAL)</a></li>
+      <li><a class="doc-link" href="index-agent/">tosijs/agent</a></li>
+      <li><a class="doc-link" href="webmcp/">WebMCP</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="Migration/">Upgrading and Migration</a></li>
+    <li><a class="doc-link" href="development/">Development</a></li>
+    <li><a class="doc-link" href="history/">tosijs history</a></li>
+  </ul>
+  </nav>
+  <ul class="doc-navbar">
+    <li><a href="https://ui.tosijs.net" data-icon="tosi">tosijs-ui</a></li>
+    <li><a href="https://discord.com/invite/ramJ9rgky5" data-icon="discord">discord</a></li>
+    <li><a href="https://loewald.com" data-icon="blog">blog</a></li>
+    <li><a href="https://github.com/tonioloewald/tosijs" data-icon="github">github</a></li>
+    <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
+  </ul>
+  </tosi-doc-system>
+  <script src="iife.js?v=5412b281ef60"></script>
+</body>
+</html>

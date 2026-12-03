@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <base href="/" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    document.documentElement.classList.add('tosi-js')
+    document.addEventListener('click', function (e) {
+      if (customElements.get('tosi-doc-system')) return
+      var b = e.target.closest && e.target.closest('.doc-nav .nav-toggle')
+      if (!b) return
+      var open = b.closest('.nav-branch').classList.toggle('-open')
+      b.setAttribute('aria-expanded', String(open))
+    })
+    try {
+      var p = JSON.parse(localStorage.getItem('tosi-doc-system-prefs') || '{}')
+      var t = p.theme || 'system'
+      if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
+        document.documentElement.classList.add('darkmode')
+      if (p.highContrast) document.documentElement.classList.add('high-contrast')
+      if (p.style && /^[a-z-]+$/.test(p.style))
+        document.documentElement.classList.add('tosi-style-' + p.style)
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="doc-system.css?v=5412b281ef60" data-tosi-doc-system />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
+  <title>Page not found — tosijs</title>
+  <meta name="robots" content="noindex" />
+  <meta name="description" content="tosijs lets you create and update the DOM, and manage state, simply and expressively, using a path-observer model. Small enough to read in an afternoon, with a DOM-free state layer. Proxy-based observers, no JSX, no virtual DOM, no build magic." />
+  <link rel="alternate" type="text/markdown" href="index.md" title="tosijs (markdown)" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="tosijs" />
+  <meta property="og:title" content="tosijs" />
+  <meta property="og:description" content="tosijs lets you create and update the DOM, and manage state, simply and expressively, using a path-observer model. Small enough to read in an afternoon, with a DOM-free state layer. Proxy-based observers, no JSX, no virtual DOM, no build magic." />
+  <meta property="og:url" content="https://tosijs.net/" />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"tosijs","url":"https://tosijs.net/","description":"tosijs lets you create and update the DOM, and manage state, simply and expressively, using a path-observer model. Small enough to read in an afternoon, with a DOM-free state layer. Proxy-based observers, no JSX, no virtual DOM, no build magic.","inLanguage":"en","dateModified":"2026-11-29T15:43:17+02:00"}</script>
+  <link rel="icon" href="favicon.svg" />
+<script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
+</head>
+<body>
+  <tosi-doc-system docs="docs.json?v=b60104bd7f91" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <article class="doc-content" data-doc="README.md">
+<p class="doc-not-found" role="status">404: there's nothing at <code id="not-found-path">this address</code>.<span id="not-found-closest"></span> Here's the home page instead.</p>
+<h1 id="tosijs">tosijs</h1>
+<!--{ "pin": "top", "order": 1, "description": "tosijs lets you create and update the DOM, and manage state, simply and expressively, using a path-observer model. Small enough to read in an afternoon, with a DOM-free state layer. Proxy-based observers, no JSX, no virtual DOM, no build magic." }-->
+
+<p><a href="https://tosijs.net">tosijs.net</a> | <a href="https://ui.tosijs.net">tosijs-ui</a> | <a href="https://github.com/tonioloewald/tosijs">github</a> | <a href="https://www.npmjs.com/package/tosijs">npm</a> | <a href="https://www.jsdelivr.com/package/npm/tosijs">cdn</a> | <a href="https://react.tosijs.net">react-tosijs</a> | <a href="https://discord.gg/ramJ9rgky5">discord</a></p>
+<!-- lazy: third-party badge servers must not block the page load event
+     (badge.fury.io latency was intermittently timing out the browser-lane
+     tests — and any visitor's load — via the rendered home page) -->
+
+<p><a href="https://www.npmjs.com/package/tosijs"><img loading="lazy" alt="tosijs is on NPM" src="https://badge.fury.io/js/tosijs.svg"></a>
+<a href="https://bundlejs.com/?q=tosijs&badge="><img loading="lazy" alt="tosijs bundle size" src="https://deno.bundlejs.com/?q=tosijs&badge="></a>
+<a href="https://www.jsdelivr.com/package/npm/tosijs"><img loading="lazy" alt="tosijs on jsdelivr" src="https://data.jsdelivr.com/v1/package/npm/tosijs/badge"></a></p>
+<div style="text-align: center; margin: 20px">
+  <tosi-lottie style="display: inline-block; width: 280px; height: 280px; background: #da1167; border-radius: 40px" src="/tosi.json">
+    <img style="width: 280px" alt="tosijs logo" src="https://tosijs.net/favicon.svg">
+  </tosi-lottie>
+</div>
+
+<p><code>tosijs</code> keeps the state of a web app in plain objects and wires it to real DOM elements.
+Change the state and the elements bound to it update, with no virtual DOM, no JSX and no
+build step. It is small enough to read in an afternoon.</p>
+<pre><code>npm install tosijs      # or: bun add tosijs
+</code></pre>
+<pre><code>import { tosi, elements } from &#39;tosijs&#39;
+
+const { app } = tosi({ app: { name: &#39;world&#39; } })
+const { h1, input } = elements
+
+document.body.append(
+  h1(&#39;Hello, &#39;, app.name),
+  input({ bindValue: app.name })
+)
+</code></pre>
+<p>No build step at all? The same code runs from a CDN in a module script:</p>
+<pre><code>&lt;script type=&quot;module&quot;&gt;
+  import { tosi, elements } from &#39;https://cdn.jsdelivr.net/npm/tosijs/dist/module.js&#39;
+  // …
+&lt;/script&gt;
+</code></pre>
+<p><strong>New here? <a href="https://tosijs.net/start-here/">Start Here</a></strong> is a ten-minute tutorial on the
+two tools everything else is built on: the observer proxy and element creators. <a href="https://tosijs.net/Building-Apps/">Building Apps</a>
+is the full guide.</p>
+<h2 id="principles">Principles</h2>
+<p>A web page is a set of visible things (<strong>elements</strong>) on a screen, showing information
+(<strong>data</strong>). An app differs from a static page in one way: the data can change.
+<code>tosijs</code> is built on three principles that follow from that:</p>
+<ol>
+<li><strong>The browser is incredible. Let it do what it does best.</strong> HTML, the DOM, CSS, real
+events and standard <code>&lt;input&gt;</code>s with their native accessibility are the platform, not
+something to re-implement.</li>
+<li><strong>Elements are the user interface.</strong> Creating them, fine-tuning them and updating
+them should be insanely easy. That is what
+<a href="https://tosijs.net/elements/">element creators</a> are for.</li>
+<li><strong>State is why the app exists.</strong> Maintaining it, updating it from what the user does
+and from what happens elsewhere, and showing every change to the user quickly and
+accurately should be insanely easy. That is what the
+<a href="https://tosijs.net/xin/">observer proxy</a> is for.</li>
+</ol>
+<p>And one about you: <strong>what you already know about the browser is leveraged, not set
+aside.</strong> The more you know about what goes on behind the scenes, the better you will be
+with <code>tosijs</code>; the less you know, the less you will have to learn that is not universally
+true and useful. There is no framework-shaped replacement for the platform to learn, and
+re-learn at every major version.</p>
+<h2 id="better-apps-with-less-code">Better apps with less code</h2>
+<p>Less code to <strong>write, read, run, debug, and maintain</strong> — which, as a bonus in the
+age of AI assistants, also means <strong>fewer tokens</strong> to generate and reason about.
+What the principles buy you:</p>
+<ul>
+<li><strong>O(~1) DOM updates, even for big lists.</strong> A state change surgically updates exactly
+the bound nodes — no virtual DOM, no diffing, no re-render-the-world. And because
+virtual list bindings are built in, a 100,000-row list only ever renders (and
+updates) the handful of rows actually on screen. (Give the list <code>virtual</code> and a
+container that scrolls; an unvirtualized list of more than 10 items warns. See
+<a href="https://tosijs.net/list-binding/">Array Bindings</a>.)</li>
+<li><strong>No JSX, no transpilation, no build step required.</strong> Pure JS/TS in, native DOM
+nodes out — works in plain JavaScript or TypeScript.</li>
+<li><strong>No lock-in.</strong> State is a plain observable object graph, not a framework you
+marry; bind it to vanilla DOM, web-components, React, or Angular.</li>
+<li><strong>Zero runtime dependencies.</strong><!-- sizes:start --><!-- generated by `bun run build` — do not hand-edit -->
+~30 kB gzipped from a script tag, ~28 kB for <code>tosijs/core</code>, ~19 kB for the
+DOM-free <code>tosijs/state</code>; the full ESM entry is ~49 kB.<!-- sizes:end -->
+The agent surface is opt-in and shakes away if you never import it. It costs<!--agentmarginal-->~19.1 kB<!--/agentmarginal--> — the marginal measurement,
+the same ESM bundle built with and without it — including the schematic
+renderer, the accessibility audit and the contract harnesses. (The gap
+between <code>tosijs</code> and <code>tosijs/core</code> is a larger<!--agentgz-->~21.3 kB<!--/agentgz-->, because `core` also drops blueprints,
+share/sync and hotReload.) Both figures are measured by the build.
+<a href="#entry-points">Entry points</a> has the detail.</li>
+</ul>
+<p>On top of that you get the conveniences you&#39;d actually want: most binding code
+eliminated, web-components you can build in pure JS more compactly than JSX, and
+CSS handled with variables and real <code>Color</code> math.</p>
+<pre><code class="language-js">import { elements, tosi, touch, deleteListItem } from &#39;tosijs&#39;
+
+const todo = {
+  list: [],
+  addItem(reminder) {
+    if (reminder.trim()) {
+      todo.list.push({ id: Math.random(), reminder })
+    }
+  },
+}
+
+todo.addItem(&#39;wash the cat&#39;)
+todo.addItem(&#39;buy milk&#39;)
+
+const { readmeTodoDemo } = tosi({ readmeTodoDemo: todo })
+
+const { h4, ul, label, input } = elements
+preview.append(
+  h4(&#39;To Do List&#39;),
+  ul(
+    ...readmeTodoDemo.list.tosi.listBinding(
+      ({ li, button }, item) =&gt;
+        li(
+          item.reminder,
+          button(&#39;Done!&#39;, {
+            style: {
+              marginLeft: 10,
+            },
+            onClick(event) {
+              // deleteListItem resolves the row from any child node — pass the
+              // button and it walks up to find its list item automatically
+              deleteListItem(event.target)
+            },
+          })
+        ),
+      { idPath: &#39;id&#39; }
+    )
+  ),
+  label(
+    &#39;Reminder&#39;,
+    input({
+      placeholder: &#39;enter a reminder&#39;,
+      onKeydown(event) {
+        if (event.key === &#39;Enter&#39;) {
+          event.preventDefault()
+          readmeTodoDemo.addItem(event.target.value)
+          event.target.value = &#39;&#39;
+          // addItem() pushed onto the original array, not through the proxy,
+          // so tell tosijs it changed (a write through the proxy needs no touch)
+          touch(readmeTodoDemo)
+        }
+      },
+    })
+  )
+)
+</code></pre>
+<p>In general, <code>tosijs</code> is able to accomplish the same or better compactness, expressiveness,
+and simplicity as you get with highly-refined React-centric toolchains, but without transpilation,
+domain-specific-languages, or other tricks that provide &quot;convenience&quot; at the cost of becoming locked-in
+to React, a specific state-management system (which permeates your business logic), and usually a specific UI framework.</p>
+<p><code>tosijs</code> lets you work with pure HTML and web-components as cleanly—more cleanly—and efficiently than
+React toolchains let you work with JSX.</p>
+<pre><code>export default function App() {
+  return (
+    &lt;div className=&quot;App&quot;&gt;
+      &lt;h1&gt;Hello React&lt;/h1&gt;
+      &lt;h2&gt;Start editing to see some magic happen!&lt;/h2&gt;
+    &lt;/div&gt;
+  );
+}
+</code></pre>
+<p>Becomes:</p>
+<pre><code>const { div, h1, h2 } = elements // exported from tosijs
+export const App = () =&gt; div(
+  { class: &#39;App&#39; },
+  h1(&#39;Hello tosijs&#39;),
+  h2(&#39;Start editing to see some magic happen!&#39;)
+)
+</code></pre>
+<p>Except this reusable component outputs native DOM nodes. No transpilation, spooky magic at a distance,
+or virtual DOM required. And it all works just as well with web-components. This is what you get when
+you run App() in the console:</p>
+<pre><code>▼ &lt;div class=&quot;App&quot;&gt;
+    &lt;h1&gt;Hello tosijs&lt;/h1&gt;
+    &lt;h2&gt;Start editing to see some magic happen!&lt;/h2&gt;
+  &lt;/div&gt;
+</code></pre>
+<p>The ▼ is there to show that&#39;s <strong>DOM nodes</strong>, not HTML.</p>
+<p><code>tosijs</code> lets you lean into web-standards and native browser functionality while writing less code that&#39;s
+easier to run, debug, deploy, and maintain. Bind data direct to standard input elements—without having
+to fight their basic behavior—and now you&#39;re using <em>native</em> functionality with <em>deep accessibility</em> support
+as opposed to whatever the folks who wrote the library you&#39;re using have gotten around to implementing.</p>
+<blockquote>
+<p><strong>Aside</strong>: <code>tosijs</code> will also probably work perfectly well with <code>Angular</code>, <code>Vue</code>, et al, but I haven&#39;t
+bothered digging into it and don&#39;t want to deal with <code>ngZone</code> stuff unless someone is paying
+me.</p>
+</blockquote>
+<p>If you want to build your own <code>web-components</code> versus use something off-the-rack like
+<a href="https://shoelace.style">Shoelace</a>, <code>tosijs</code> offers a <code>Component</code> base class that, along with
+its <code>elements</code> and <code>css</code> libraries allows you to implement component views in pure Javascript
+more compactly than with <code>jsx</code> (and without a virtual DOM).</p>
+<pre><code>import { Component, elements } from &#39;tosijs&#39;
+
+const { h1, slot } = elements
+export class MyComponent extends Component {
+  static shadowStyleSpec = {
+    h1: {
+      color: &#39;blue&#39;
+    }
+  }
+  content = [ h1(&#39;hello world&#39;), slot() ]
+}
+</code></pre>
+<p>Give a component attributes with <code>withAttributes()</code> — <code>class MyCard extends withAttributes({ caption: &#39;&#39; }) {}</code> — so they are typed on <code>this</code>. Since 1.10.0
+<code>Component</code> has no index signature, so an undeclared <code>this.caption</code> is a type
+error rather than a silent <code>any</code>. <code>static initAttributes</code> is not deprecated; see
+<a href="https://tosijs.net/Migration/">Migration</a> for both forms.</p>
+<p>The difference is that <code>web-components</code> are drop-in replacements for standard HTML elements
+and interoperate happily with one-another and other libraries, load asynchronously,
+and are natively supported by all modern browsers.</p>
+<h2 id="entry-points">Entry points</h2>
+<table>
+<thead>
+<tr>
+<th>import</th>
+<th>what you get</th>
+<th>gz</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>tosijs</code></td>
+<td>everything, agent surface included — bundlers shake what you don&#39;t import</td>
+<td><!--gz:module.js-->~49 kB<!--/gz--></td>
+</tr>
+<tr>
+<td><code>tosijs/agent</code></td>
+<td>the agent surface, schematic renderer, audit and contract harnesses (<strong>same file</strong>, narrower types) — <strong>EXPERIMENTAL</strong></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>tosijs/core</code></td>
+<td>no blueprint loader, no <code>share</code>/<code>sync</code>/<code>hotReload</code>, no agent surface</td>
+<td><!--gz:core.js-->~28 kB<!--/gz--></td>
+</tr>
+<tr>
+<td><code>tosijs/state</code></td>
+<td>the <strong>DOM-free</strong> state layer: <code>tosi</code>, <code>observe</code>, <code>touch</code>, paths</td>
+<td><!--gz:state.js-->~19 kB<!--/gz--></td>
+</tr>
+<tr>
+<td><code>&lt;script src=…&gt;</code> (IIFE)</td>
+<td>registers <code>&lt;tosi-blueprint&gt;</code> so components load <strong>from markup</strong>; it sets no global, so for the API in a page use a module script (above)</td>
+<td><!--gz:index.js-->~30 kB<!--/gz--></td>
+</tr>
+</tbody></table>
+<p><code>tosijs/agent</code> resolves to the same file as <code>tosijs</code> <strong>on purpose</strong>: a
+separately-bundled agent surface would carry its own copy of the state
+registry and describe an empty app. One runtime copy, always.</p>
+<p><code>tosijs/core</code> is opt-in rather than automatic because blueprints hydrate
+from <em>markup</em>, so no import statement protects them — shaking the
+registration would fail silently. Slim core is present, so it can speak: in
+dev it warns if the page contains blueprint elements it cannot hydrate.</p>
+<!-- as-of: 2026-10-13 | the +13.7% consumer-app comparison against 1.7.9, which needs the two-app harness to re-measure -->
+<p><strong>The agent surface shakes away, but not back to 1.7.x:</strong> when 1.8.0 shipped, an identical
+consumer app that never touched the agent surface measured <strong>+2.9 kB gzipped
+(+13.7%) against 1.7.9</strong>, because the contract seam, the path-segment guard
+and the binding bookkeeping sit on the ordinary path. That figure is a
+1.8.0-era measurement and has not been re-taken. If size matters more to you
+than the features, <code>tosijs/core</code> is the smaller door.</p>
+<h2 id="scaffolding">Scaffolding</h2>
+<pre><code>bunx tosijs create app my-app              # a runnable app (bun index.html)
+bunx tosijs create component my-widget     # a component — blueprint form (default)
+bunx tosijs create component my-widget --bare  # …plain class form
+bunx tosijs create blueprint my-widget     # a publishable blueprint package
+</code></pre>
+<p>Everything scaffolded is <strong>agent-ready</strong>: components are born with a
+<code>contract</code> (description, value schema, parts map, and a declared test), so
+they self-describe on the agent surface and pass <code>exerciseComponent()</code> from
+their first minute. The blueprint form is the default because blueprints
+are consumable <strong>directly from markup</strong> — no build step on the consumer&#39;s
+side:</p>
+<pre><code>&lt;tosi-blueprint tag=&quot;my-widget&quot; src=&quot;https://cdn.jsdelivr.net/npm/my-widget/dist/index.js&quot;&gt;&lt;/tosi-blueprint&gt;
+&lt;my-widget&gt;&lt;/my-widget&gt;
+</code></pre>
+<h2 id="an-ecosystem-with-tosijs-at-its-heart">An ecosystem with <code>tosijs</code> at its heart</h2>
+<p><code>tosijs</code> is the observable core a whole family of tools is built on. Each is useful
+on its own; together they let you build almost anything without leaving web
+standards behind.</p>
+<table>
+<thead>
+<tr>
+<th>Project</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>tosijs</strong></td>
+<td>This library — the path-based <em>observant</em> state core everything else is built on.</td>
+</tr>
+<tr>
+<td><strong><a href="https://ui.tosijs.net">tosijs-ui</a></strong></td>
+<td><em>Just enough</em> extra web-components to build any interface — it complements the native elements that already work rather than replacing them. Also ships the documentation-site system that renders these very docs: literate programming with live, editable examples pulled straight from Markdown and source comments.</td>
+</tr>
+<tr>
+<td><strong><a href="https://tjs-platform.web.app">tjs-lang</a></strong></td>
+<td>TypeScript that <em>really</em> transpiles in the browser (no server, no &quot;just strip the types&quot; fake) — and a better JavaScript: types that survive to runtime as contracts, safety boundaries, inline tests, and a gas-metered VM for genuinely <strong>safe <code>eval</code></strong> (ship the logic, not a container to run it in).</td>
+</tr>
+<tr>
+<td><strong><a href="https://react.tosijs.net">react-tosijs</a></strong></td>
+<td>Dramatically simplify state management in React apps, integrate React with other frameworks or web-components, or give yourself an off-ramp from React.</td>
+</tr>
+<tr>
+<td><strong><a href="https://angular.tosijs.net">ngx-tosijs</a></strong></td>
+<td>The same for Angular (signals, zoneless-first).</td>
+</tr>
+<tr>
+<td><strong><a href="https://github.com/tonioloewald/tosijs-schema">tosijs-schema</a></strong></td>
+<td>Foundational, slightly bleeding-edge plumbing: a <em>type-by-example</em> JSON-Schema engine with arguably the strongest performance / flexibility / architecture story of any JSON-Schema implementation — and increasingly so as it grows computed predicates. Most people won&#39;t need to think about it; the rest of the stack leans on it.</td>
+</tr>
+<tr>
+<td><strong><a href="https://product.tosijs.net">tosijs-product</a></strong></td>
+<td>Cinematic, scroll-linked product pages (Lottie, video, 3D, maps) authored in plain HTML.</td>
+</tr>
+<tr>
+<td><strong><a href="https://3d.tosijs.net">tosijs-3d</a></strong></td>
+<td>Declarative 3D / VR / XR as web components, built on Babylon.js (WIP).</td>
+</tr>
+</tbody></table>
+<h2 id="what-tosijs-does">What <code>tosijs</code> does</h2>
+<h3 id="observe-object-state">Observe Object State</h3>
+<p><code>tosijs</code> tracks the state of objects you assign to it using <code>paths</code> allowing economical
+and direct updates to application state.</p>
+<pre><code>import { tosi, observe } from &#39;tosijs&#39;
+
+const { app } = tosi({
+  app: {
+    prefs: {
+      darkmode: false
+    },
+    docs: [
+      {
+        id: 1234,
+        title: &#39;title&#39;,
+        body: &#39;markdown goes here&#39;
+      }
+    ]
+  }
+})
+
+observe(&#39;app.prefs.darkmode&#39;, () =&gt; {
+  document.body.classList.toggle(&#39;dark-mode&#39;, app.prefs.darkmode.value)
+})
+
+observe(&#39;app.docs&#39;, () =&gt; {
+  // render docs
+})
+</code></pre>
+<blockquote>
+<h4 id="what-does-tosi-do-and-what-is-a-boxedproxy">What does <code>tosi</code> do, and what is a <code>BoxedProxy</code>?</h4>
+<p><code>tosi</code> registers your object into <code>tosijs</code>&#39;s central state tree and hands it
+back to you as a <code>BoxedProxy</code>.</p>
+<p>A <code>BoxedProxy</code> is an <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Proxy">ES Proxy</a>
+wrapped around an <code>object</code> (which in Javascript means anything
+that has a <code>constructor</code> which in particular includes <code>Array</code>s, <code>class</code> instances, <code>function</code>s
+and so on, but not &quot;scalars&quot; like <code>number</code>s, <code>string</code>s, <code>boolean</code>s, <code>null</code>, and <code>undefined</code>)</p>
+<p>All you need to know about a <code>BoxedProxy</code> is that it&#39;s a Proxy wrapped around your original
+object that allows you to interact with the object normally, but which allows <code>tosijs</code> to
+<strong>observe</strong> changes made to the wrapped object and tell interested parties about the changes.</p>
+<p>If you want the original object back you can use <code>.value</code> on any proxy to unwrap it.</p>
+</blockquote>
+<h3 id="no-tax-no-packaging">No Tax, No Packaging</h3>
+<p><code>tosijs</code> does not modify the stuff you hand over to it… it just wraps objects
+with a <code>Proxy</code>, and when you make changes through the returned proxy, <code>tosijs</code>
+notifies any interested observers.</p>
+<pre><code>import { tosi, observe } from &#39;tosijs&#39;
+const { foo } = tosi({
+  foo: {
+    bar: 17
+  }
+})
+
+observe(&#39;foo.bar&#39;, (path) =&gt; {
+  console.log(&#39;foo.bar was changed to&#39;, foo.bar.value)
+})
+
+foo.bar = 17        // does not trigger the observer
+foo.bar = Math.PI   // triggers the observer
+</code></pre>
+<h3 id="paths-are-like-javascript">Paths are like JavaScript</h3>
+<p>A proxy behaves just like the JavaScript <code>Object</code> it wraps — <code>tosijs</code> doesn&#39;t
+copy or replace your object, so what you put in is what you get out (call
+<code>.value</code> to unwrap a scalar):</p>
+<pre><code>import { tosi } from &#39;tosijs&#39;
+
+const original = { bar: &#39;baz&#39; }
+const { foo } = tosi({ foo: original })
+
+// read through the proxy; .value unwraps the scalar
+foo.bar.value === &#39;baz&#39;
+
+// really, it&#39;s just the original object
+foo.bar = &#39;lurman&#39;
+original.bar === &#39;lurman&#39; // true
+
+// seriously, it&#39;s just the original object
+original.bar = &#39;luhrman&#39;
+foo.bar.value === &#39;luhrman&#39; // true
+</code></pre>
+<h3 id="but-better">…but better!</h3>
+<p>It&#39;s very common to deal with arrays of objects that have unique id values,
+so <code>tosijs</code> supports the idea of id-paths</p>
+<pre><code>import { tosi, boxed } from &#39;tosijs&#39;
+
+const { app } = tosi({
+  app: {
+    list: [
+      {
+        id: &#39;1234abcd&#39;,
+        text: &#39;hello world&#39;
+      },
+      {
+        id: &#39;5678efgh&#39;,
+        text: &#39;so long, redux&#39;
+      }
+    ]
+  }
+})
+
+console.log(app.list[0].text.value)                     // hello world
+console.log(app.list[&#39;id=5678efgh&#39;].text.value)         // so long, redux
+console.log(boxed[&#39;app.list[id=1234abcd]&#39;].text.value)  // hello world
+</code></pre>
+<h3 id="telling-tosijs-about-changes-using-touch">Telling <code>tosijs</code> about changes using <code>touch()</code></h3>
+<p>Sometimes you will modify an object behind <code>tosijs</code>&#39;s back (e.g. for efficiency).
+When you want to trigger updates, simply touch the path.</p>
+<pre><code>import { tosi, boxed, observe, touch } from &#39;tosijs&#39;
+
+const raw = { bar: 17 }
+const { foo } = tosi({ foo: raw })
+observe(&#39;foo.bar&#39;, (path) =&gt; console.log(path, &#39;-&gt;&#39;, boxed[path].value))
+foo.bar = -2                  // console will show: foo.bar -&gt; -2
+
+raw.bar = 100                 // nothing happens (changed behind tosijs&#39;s back)
+touch(&#39;foo.bar&#39;)              // console will show: foo.bar -&gt; 100
+</code></pre>
+<p>Every <code>BoxedProxy</code> also has a <code>.touch()</code> method:</p>
+<pre><code>app.user.name.touch()     // force update for a scalar
+app.items[2].touch()      // force update for a list item
+</code></pre>
+<p>For list items with <code>idPath</code>, <code>.touch()</code> automatically synthesizes the
+equivalent id-path touch, so DOM bindings update correctly.</p>
+<h3 id="list-operations">List Operations</h3>
+<p>Proxied arrays have <code>listFind</code>, <code>listUpdate</code>, and <code>listRemove</code> methods
+for common list operations:</p>
+<pre><code>// Find — returns proxied item (mutations trigger observers)
+const item = app.items.tosi.listFind((item) =&gt; item.id, &#39;abc&#39;)
+
+// Find by DOM element (in click handlers)
+const item = app.items.tosi.listFind(clickedElement)
+
+// Upsert — update in place or push if not found
+app.items.tosi.listUpdate((item) =&gt; item.id, { id: &#39;abc&#39;, name: &#39;New&#39; })
+
+// Remove — returns true if found
+app.items.tosi.listRemove((item) =&gt; item.id, &#39;abc&#39;)
+</code></pre>
+<p><code>listUpdate</code> preserves object identity — it mutates the existing object
+property by property, so only changed properties fire observers and DOM
+elements are reused (no teardown/recreation).</p>
+<h3 id="css">CSS</h3>
+<p><code>tosijs</code> includes utilities for working with css.</p>
+<pre><code>import { css, vars } from &#39;tosijs&#39;
+</code></pre>
+<p>The <code>vars</code> proxy converts camelCase properties into css variable references:</p>
+<pre><code>vars.fooBar // emits &#39;var(--foo-bar)&#39;
+`calc(${vars.width} + 2 * ${vars.spacing})` // emits &#39;calc(var(--width) + 2 * var(--spacing))&#39;
+</code></pre>
+<p><code>css()</code> processes an object, rendering it as CSS:</p>
+<pre><code>css({
+  &#39;.container&#39;: {
+    position: &#39;relative&#39;
+  }
+}) // emits .container { position: relative; }
+</code></pre>
+<p>CSS variables can be declared using <code>_</code> and <code>__</code> prefixes in <code>css()</code> objects:</p>
+<pre><code>css({
+  &#39;:root&#39;: {
+    _textFont: &#39;sans-serif&#39;,   // emits --text-font: sans-serif
+    _color: &#39;#111&#39;,            // emits --color: #111
+  }
+})
+</code></pre>
+<h2 id="color">Color</h2>
+<p><code>tosijs</code> includes a powerful <code>Color</code> class for manipulating colors.</p>
+<pre><code>import { Color } from &#39;tosijs&#39;
+const translucentBlue = new Color(0, 0, 255, 0.5) // r, g, b, a parameters
+const postItBackground = Color.fromCss(&#39;#e7e79d&#39;)
+const darkGrey = Color.fromHsl(0, 0, 0.2)
+</code></pre>
+<p>The color objects have computed properties for rendering the color in different ways,
+making adjustments, blending colors, and so forth.</p>
+<p>Use <code>invertLuminance()</code> to generate dark-mode equivalents of color values.</p>
+<h2 id="hot-reload">Hot Reload</h2>
+<p><code>hotReload()</code> lets you pick parts of your app&#39;s state that survive a page
+refresh. It was written as a debugging aid, and keeps what it saves in
+<code>localStorage</code>, so read <a href="https://tosijs.net/hot-reload/">Hot Reload</a> for what it
+keeps, what it cannot, and why not to use it for anything serious.</p>
+<h2 id="development">Development</h2>
+<p>Working on <code>tosijs</code> itself? See <a href="https://tosijs.net/development/">Development</a>.</p>
+<h2 id="license">License</h2>
+<p><a href="./LICENSE">Apache-2.0</a> as of 1.8.0 (BSD-3-Clause through 1.7.x) — the
+change adds an explicit patent grant and a patent-retaliation clause. If you
+<strong>redistribute</strong> a build containing tosijs, Apache-2.0 §4(d) asks you to carry
+the <a href="./NOTICE"><code>NOTICE</code></a> text in your attribution notices; BSD-3 had no such
+requirement. Hosting an app you built with it is unaffected.</p>
+<h2 id="history--credits">History &amp; credits</h2>
+<p><code>tosijs</code> descends from <strong>b8rjs → xinjs → tosijs</strong> — see <a href="/history/">tosijs history</a>
+for the full lineage. <strong>Upgrading?</strong> See <a href="/Migration/">Migration</a> — 1.8.0
+removes the deprecations that named it, keeps the rest working with warnings,
+and relicenses to Apache-2.0. Developed with <a href="https://bun.sh/">bun</a>; logo animation by
+<a href="https://pro.fiverr.com/freelancers/anicoremotion">@anicoremotion</a>.</p>
+
+  </article>
+  <nav class="doc-nav" aria-label="Documentation">
+  <ul>
+    <li><a class="doc-link current" href="./" aria-current="page">tosijs</a></li>
+    <li><a class="doc-link" href="start-here/">Start Here</a></li>
+    <li><a class="doc-link" href="Building-Apps/">Building Apps</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-managing-state" aria-label="Managing State"></button><a class="doc-link" href="managing-state/">Managing State</a></div>
+    <ul id="tosi-nav-managing-state">
+      <li><a class="doc-link" href="xin/">The Observer Proxy</a></li>
+      <li><a class="doc-link" href="path-listener/">Path Listener</a></li>
+      <li><a class="doc-link" href="metadata/">Metadata</a></li>
+      <li><a class="doc-link" href="hot-reload/">Hot Reload</a></li>
+      <li><a class="doc-link" href="share/">Cross-Tab State</a></li>
+      <li><a class="doc-link" href="sync/">Network Sync</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-building-the-dom" aria-label="Building the DOM"></button><a class="doc-link" href="building-the-dom/">Building the DOM</a></div>
+    <ul id="tosi-nav-building-the-dom">
+      <li><a class="doc-link" href="elements/">Element Creators</a></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-css" aria-label="CSS"></button><a class="doc-link" href="css/">CSS</a></div>
+      <ul id="tosi-nav-css">
+        <li><a class="doc-link" href="color/">Color</a></li>
+      </ul></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-component" aria-label="Web Components"></button><a class="doc-link" href="component/">Web Components</a></div>
+      <ul id="tosi-nav-component">
+        <li><a class="doc-link" href="blueprint-loader/">Blueprints</a></li>
+        <li><a class="doc-link" href="form-validation/">Form Validation</a></li>
+      </ul></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-binding-to-the-dom" aria-label="Binding to the DOM"></button><a class="doc-link" href="binding-to-the-dom/">Binding to the DOM</a></div>
+    <ul id="tosi-nav-binding-to-the-dom">
+      <li><a class="doc-link" href="bind-vs-observe/">Why bind, and when to use observe</a></li>
+      <li><a class="doc-link" href="bind/">Custom Bindings and Events</a></li>
+      <li><a class="doc-link" href="bindings/">Built-in Bindings</a></li>
+      <li><a class="doc-link" href="list-binding/">Array Bindings</a></li>
+      <li><a class="doc-link" href="declarative-binding/">Bindings in Markup</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-entry-points" aria-label="Entry Points"></button><a class="doc-link" href="entry-points/">Entry Points</a></div>
+    <ul id="tosi-nav-entry-points">
+      <li><a class="doc-link" href="index-core/">tosijs/core (slim entry)</a></li>
+      <li><a class="doc-link" href="index-state/">tosijs/state (DOM-free)</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-utilities" aria-label="Utilities"></button><a class="doc-link" href="utilities/">Utilities</a></div>
+    <ul id="tosi-nav-utilities">
+      <li><a class="doc-link" href="more-math/">More Math</a></li>
+      <li><a class="doc-link" href="throttle/">Throttle &amp; Debounce</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="React/">React and tosijs</a></li>
+    <li><a class="doc-link" href="Angular/">Angular and tosijs</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-one-user-interface" aria-label="One User Interface"></button><a class="doc-link" href="one-user-interface/">One User Interface</a></div>
+    <ul id="tosi-nav-one-user-interface">
+      <li><a class="doc-link" href="derived-surface/">The Derived Surface</a></li>
+      <li><a class="doc-link" href="agent-surface/">The Agent Surface</a></li>
+      <li><a class="doc-link" href="trust-and-transports/">Trust &amp; Transports</a></li>
+      <li><a class="doc-link" href="headless-embodiment/">Headless Embodiment</a></li>
+      <li><a class="doc-link" href="plan-and-prior-art/">Plan &amp; Prior Art</a></li>
+      <li><a class="doc-link" href="audit/">Accessibility Audit</a></li>
+      <li><a class="doc-link" href="agent/">Agent API Reference</a></li>
+      <li><a class="doc-link" href="contract/">Contract Harness</a></li>
+      <li><a class="doc-link" href="contract-check/">Contract Validation</a></li>
+      <li><a class="doc-link" href="schematic/">schematic (EXPERIMENTAL)</a></li>
+      <li><a class="doc-link" href="index-agent/">tosijs/agent</a></li>
+      <li><a class="doc-link" href="webmcp/">WebMCP</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="Migration/">Upgrading and Migration</a></li>
+    <li><a class="doc-link" href="development/">Development</a></li>
+    <li><a class="doc-link" href="history/">tosijs history</a></li>
+  </ul>
+  </nav>
+  <ul class="doc-navbar">
+    <li><a href="https://ui.tosijs.net" data-icon="tosi">tosijs-ui</a></li>
+    <li><a href="https://discord.com/invite/ramJ9rgky5" data-icon="discord">discord</a></li>
+    <li><a href="https://loewald.com" data-icon="blog">blog</a></li>
+    <li><a href="https://github.com/tonioloewald/tosijs" data-icon="github">github</a></li>
+    <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
+  </ul>
+  </tosi-doc-system>
+  <script src="iife.js?v=5412b281ef60"></script>
+<script>
+    ;(() => {
+      const slugs = ["start-here","Building-Apps","elements","derived-surface","xin","index-core","bind-vs-observe","css","bind","path-listener","agent-surface","index-state","bindings","managing-state","metadata","trust-and-transports","component","list-binding","building-the-dom","headless-embodiment","hot-reload","binding-to-the-dom","declarative-binding","share","plan-and-prior-art","sync","entry-points","utilities","audit","agent","blueprint-loader","color","contract","contract-check","form-validation","more-math","schematic","throttle","index-agent","webmcp","React","Angular","one-user-interface","Migration","development","history"]
+      const base = "/"
+      const asked = decodeURIComponent(location.pathname)
+      document.getElementById('not-found-path').textContent = asked
+      const want = asked.slice(base.length - 1).replace(/^\/+|\/+$/g, '').toLowerCase()
+      if (!want) return
+      const distance = (a, b) => {
+        const row = Array.from({ length: b.length + 1 }, (_, i) => i)
+        for (let i = 1; i <= a.length; i++) {
+          let prev = row[0]++
+          for (let j = 1; j <= b.length; j++) {
+            const next = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1))
+            prev = row[j]
+            row[j] = next
+          }
+        }
+        return row[b.length]
+      }
+      let best = '', score = Infinity
+      for (const slug of slugs) {
+        const prefix = Math.min(want.length, slug.length) >= 3 && (slug.startsWith(want) || want.startsWith(slug))
+        const d = prefix ? 0.5 : distance(want, slug)
+        if (d < score) [best, score] = [slug, d]
+      }
+      if (score > Math.max(2, want.length / 3)) return
+      const link = document.createElement('a')
+      link.href = base + best + '/'
+      link.textContent = base + best + '/'
+      document.getElementById('not-found-closest').append(' Did you mean ', link, '?')
+    })()
+  </script>
+</body>
+</html>

@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    document.documentElement.classList.add('tosi-js')
+    document.addEventListener('click', function (e) {
+      if (customElements.get('tosi-doc-system')) return
+      var b = e.target.closest && e.target.closest('.doc-nav .nav-toggle')
+      if (!b) return
+      var open = b.closest('.nav-branch').classList.toggle('-open')
+      b.setAttribute('aria-expanded', String(open))
+    })
+    try {
+      var p = JSON.parse(localStorage.getItem('tosi-doc-system-prefs') || '{}')
+      var t = p.theme || 'system'
+      if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
+        document.documentElement.classList.add('darkmode')
+      if (p.highContrast) document.documentElement.classList.add('high-contrast')
+      if (p.style && /^[a-z-]+$/.test(p.style))
+        document.documentElement.classList.add('tosi-style-' + p.style)
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="doc-system.css?v=5412b281ef60" data-tosi-doc-system />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
+  <title>Built-in Bindings — tosijs</title>
+  <meta name="description" content="The built-in collection of common bindings: value (two-way), text, enabled, disabled, list — plus how to write your own." />
+  <link rel="canonical" href="https://tosijs.net/bindings/" />
+  <link rel="alternate" type="text/markdown" href="index.md" title="Built-in Bindings — tosijs (markdown)" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="tosijs" />
+  <meta property="og:title" content="Built-in Bindings — tosijs" />
+  <meta property="og:description" content="The built-in collection of common bindings: value (two-way), text, enabled, disabled, list — plus how to write your own." />
+  <meta property="og:url" content="https://tosijs.net/bindings/" />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Built-in Bindings","description":"The built-in collection of common bindings: value (two-way), text, enabled, disabled, list — plus how to write your own.","url":"https://tosijs.net/bindings/","inLanguage":"en","dateModified":"2026-11-25T14:32:05+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Binding to the DOM","item":"https://tosijs.net/binding-to-the-dom/"},{"@type":"ListItem","position":2,"name":"Built-in Bindings","item":"https://tosijs.net/bindings/"}]}</script>
+  <link rel="icon" href="favicon.svg" />
+<script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
+</head>
+<body>
+  <tosi-doc-system docs="docs.json?v=b60104bd7f91" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <article class="doc-content" data-doc="bindings.ts">
+<h1 id="built-in-bindings-bindings">Built-in Bindings (bindings)</h1>
+<p><code>bindings</code> is simply a collection of common bindings.</p>
+<p>You can create your own bindings easily enough (and add them to <code>bindings</code> if so desired).</p>
+<p>A <code>binding</code> looks like this:</p>
+<pre><code>interface TosiBinding {
+  toDOM?: (element: HTMLElement, value: any, options?: TosiObject) =&gt; void
+  fromDOM?: (element: HTMLElement) =&gt; any
+}
+</code></pre>
+<p>The <code>fromDOM</code> function is only needed for bindings to elements that trigger <code>change</code> or <code>input</code>
+events, typically <code>&lt;input&gt;</code>, <code>&lt;textarea&gt;</code>, and <code>&lt;select&gt;</code> elements, and of course your
+own <a href="/component/">Custom Elements</a>.</p>
+<h2 id="value">value</h2>
+<p>The <code>value</code> binding syncs state with the bound element&#39;s value, in both directions. It is
+what <code>bindValue</code> uses. It is meant for form controls: <code>&lt;input&gt;</code>, <code>&lt;textarea&gt;</code>, <code>&lt;select&gt;</code>
+and components that implement <code>value</code>.</p>
+<p>It reads and writes the property that carries the control&#39;s value, which is not always
+<code>value</code>: a <strong>checkbox</strong> is bound through <code>checked</code> (a boolean), and a <strong>radio</strong> group
+through whichever radio is checked (its <code>value</code>). So <code>input({ type: &#39;checkbox&#39;, bindValue: app.done })</code> binds a boolean.</p>
+<h2 id="text">text</h2>
+<p>The <code>text</code> binding copies state to the bound element&#39;s <code>textContent</code> property.</p>
+<h2 id="enabled--disabled">enabled &amp; disabled</h2>
+<blockquote>
+<p><strong>Note:</strong> <code>bindEnabled</code> and <code>bindDisabled</code> are NOT deprecated (1.9.0
+deprecated them; 1.9.1 removed that, because the shortcut is the only form
+that accepts a path STRING — <code>disabled: &#39;path&#39;</code> sets an always-truthy string
+and permanently disables the control). Both spellings are correct. Prefer the
+plain prop with a proxy where you have one:</p>
+<pre><code>button({ disabled: proxy.flag })
+button({ disabled: proxy.items.tosi.as(list =&gt; !list.length) })
+</code></pre>
+</blockquote>
+<p>The <code>enabled</code> and <code>disabled</code> bindings allow you to make a widget&#39;s enabled status
+be determined by the truthiness of something in state, e.g.</p>
+<pre><code>import { tosi, elements } from &#39;tosijs&#39;
+
+const { myDoc } = tosi({
+    myDoc: {
+        content: &#39;&#39;,
+        unsavedChanges: false
+    }
+})
+
+document.body.append(
+    elements.textarea({
+        bindValue: myDoc.content,
+        onInput() {
+            myDoc.unsavedChanges.value = true
+        }
+    }),
+    elements.button(
+        &#39;Save Changes&#39;,
+        {
+            disabled: myDoc.unsavedChanges.tosi.as(v =&gt; !v),
+            onClick() {
+                myDoc.unsavedChanges.value = false
+            }
+        }
+    )
+)
+</code></pre>
+<h2 id="list">list</h2>
+<p>The <code>list</code> binding makes a copy of a <code>template</code> element inside the bound element
+for every item in the bound <code>Array</code>.</p>
+<p>It uses the existing <strong>single</strong> child element it finds inside the bound element
+as its <code>template</code>. If the child is a <code>&lt;template&gt;</code> (which is a good idea) then it
+expects that <code>template</code> to have a <em>single child element</em>.</p>
+<p>E.g. if you have a simple unordered list:</p>
+<pre><code>&lt;ul&gt;
+  &lt;li&gt;&lt;/li&gt;
+&lt;/ul&gt;
+</code></pre>
+<p>You can bind an array to the <code>&lt;ul&gt;</code> and it will make a copy of the <code>&lt;li&gt;</code> inside
+for each item in the source array.</p>
+<p>The <code>list</code> binding accepts as options:</p>
+<ul>
+<li><code>idPath: string</code></li>
+<li><code>virtual: { height: number, … }</code> (see <a href="/list-binding/#virtualized-lists">virtualized lists</a> for all of its options)</li>
+<li><code>nonVirtualReason: string</code> — why a long list deliberately renders every item</li>
+<li><code>filter: (items, needle) =&gt; items</code> and <code>needle</code> (a proxy or a path) — see
+<a href="/list-binding/#filter-and-needle"><code>filter</code> and <code>needle</code></a>, the way to filter or sort a bound list</li>
+<li><code>hiddenProp: symbol | string</code></li>
+<li><code>visibleProp: symbol | string</code></li>
+</ul>
+<p>There is nothing to pass for setting a row up or updating it: bind the
+template&#39;s elements to the item with relative paths (<code>^.name</code>) and each row is
+filled in, and kept current, by its bindings.</p>
+<h3 id="long-lists-virtualize-or-say-why">Long lists: virtualize, or say why</h3>
+<p>A list of <strong>more than 10 items</strong> with neither <code>virtual</code> nor <code>nonVirtualReason</code>
+logs a warning, once per list. An unvirtualized list keeps one live, bound DOM
+subtree per item and updates them all, which is the commonest way a tosijs page
+gets slow. The warning names the bound path, the item count and the element,
+and the two fixes:</p>
+<pre><code>{ virtual: { height: 32 } }                  // only the visible rows exist
+{ nonVirtualReason: &#39;fixed list of 12 months&#39; } // rendering all is deliberate
+</code></pre>
+<p>The reason does nothing at runtime except silence the warning; it is there so
+the next reader knows the choice was made, not missed. <code>settings.quiet</code>
+silences this along with tosijs&#39;s other advice.</p>
+<h3 id="virtual-list-binding">Virtual List Binding</h3>
+<p>To bind large arrays with minimal performance impact, make the list binding
+<code>virtual</code> by passing the <code>height</code> of an item, and give the bound element a
+height and <code>overflow: auto</code> so it can scroll. Only visible elements will be
+rendered. <a href="/list-binding/#virtualized-lists">Array Bindings</a> has the options,
+grids, variable-height rows and window scrolling.</p>
+<h3 id="filtered-lists-and-detail-views">Filtered Lists and Detail Views</h3>
+<p>You can <strong>filter</strong> the elements you wish to display in a bound list by using the
+<code>hiddenProp</code> (to hide elements of the list) and/or <code>visibleProp</code> (to show elements
+of the list).</p>
+<p>You can pass a <code>path</code> or a <code>symbol</code> as either the <code>hiddenProp</code> or <code>visibleProp</code>.</p>
+<p>Typically, you can use <code>hiddenProp</code> to power filters and <code>visibleProp</code> to power
+detail views. The beauty of using symbols is that it won&#39;t impact the serialized
+values of the array and different views of the array can use different selection
+and filtering criteria.</p>
+<blockquote>
+<p><strong>Note</strong> for a given list-binding, if you specify <code>hiddenProp</code> (but not <code>visibleProp</code>),
+then all items in the array will be shown <em>unless</em> <code>item[hiddenProp] === true</code>.</p>
+<p>Conversely, if you specify <code>visibleProp</code> (but not <code>hiddenProp</code>), then all items
+in the array will be ignored <em>unless</em> <code>item[visibleProp] === true</code>.</p>
+<p>If, for some reason, you specify both then an item will only be visible if
+it <code>item[visibleProp] === true</code> and <code>item[hiddenProp] !== true</code>.</p>
+</blockquote>
+<h3 id="binding-custom-elements-using-idpath">Binding custom-elements using idPath</h3>
+<p>If you list-bind a custom-element with <code>bindValue</code> implemented and providing an
+<code>idPath</code> then the list-binding will bind the array items to the value of the
+custom-element.</p>
+<h3 id="the--tosi-empty-list-class">The <code>-tosi-empty-list</code> class</h3>
+<p>The <code>list</code> binding automatically adds the class <code>-tosi-empty-list</code> to a
+container bound to an empty array, making it easier to conditionally render
+instructions or explanations when a list is empty.</p>
+<blockquote>
+<p>The class was called <code>-xin-empty-list</code> before 1.10.9. Both are set for now;
+the old name is deprecated and goes away in 2.0.</p>
+</blockquote>
+
+  </article>
+  <nav class="doc-nav" aria-label="Documentation">
+  <ul>
+    <li><a class="doc-link" href="./">tosijs</a></li>
+    <li><a class="doc-link" href="start-here/">Start Here</a></li>
+    <li><a class="doc-link" href="Building-Apps/">Building Apps</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-managing-state" aria-label="Managing State"></button><a class="doc-link" href="managing-state/">Managing State</a></div>
+    <ul id="tosi-nav-managing-state">
+      <li><a class="doc-link" href="xin/">The Observer Proxy</a></li>
+      <li><a class="doc-link" href="path-listener/">Path Listener</a></li>
+      <li><a class="doc-link" href="metadata/">Metadata</a></li>
+      <li><a class="doc-link" href="hot-reload/">Hot Reload</a></li>
+      <li><a class="doc-link" href="share/">Cross-Tab State</a></li>
+      <li><a class="doc-link" href="sync/">Network Sync</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-building-the-dom" aria-label="Building the DOM"></button><a class="doc-link" href="building-the-dom/">Building the DOM</a></div>
+    <ul id="tosi-nav-building-the-dom">
+      <li><a class="doc-link" href="elements/">Element Creators</a></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-css" aria-label="CSS"></button><a class="doc-link" href="css/">CSS</a></div>
+      <ul id="tosi-nav-css">
+        <li><a class="doc-link" href="color/">Color</a></li>
+      </ul></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-component" aria-label="Web Components"></button><a class="doc-link" href="component/">Web Components</a></div>
+      <ul id="tosi-nav-component">
+        <li><a class="doc-link" href="blueprint-loader/">Blueprints</a></li>
+        <li><a class="doc-link" href="form-validation/">Form Validation</a></li>
+      </ul></li>
+    </ul></li>
+    <li class="nav-branch -open"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="true" aria-controls="tosi-nav-binding-to-the-dom" aria-label="Binding to the DOM"></button><a class="doc-link" href="binding-to-the-dom/">Binding to the DOM</a></div>
+    <ul id="tosi-nav-binding-to-the-dom">
+      <li><a class="doc-link" href="bind-vs-observe/">Why bind, and when to use observe</a></li>
+      <li><a class="doc-link" href="bind/">Custom Bindings and Events</a></li>
+      <li><a class="doc-link current" href="bindings/" aria-current="page">Built-in Bindings</a></li>
+      <li><a class="doc-link" href="list-binding/">Array Bindings</a></li>
+      <li><a class="doc-link" href="declarative-binding/">Bindings in Markup</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-entry-points" aria-label="Entry Points"></button><a class="doc-link" href="entry-points/">Entry Points</a></div>
+    <ul id="tosi-nav-entry-points">
+      <li><a class="doc-link" href="index-core/">tosijs/core (slim entry)</a></li>
+      <li><a class="doc-link" href="index-state/">tosijs/state (DOM-free)</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-utilities" aria-label="Utilities"></button><a class="doc-link" href="utilities/">Utilities</a></div>
+    <ul id="tosi-nav-utilities">
+      <li><a class="doc-link" href="more-math/">More Math</a></li>
+      <li><a class="doc-link" href="throttle/">Throttle &amp; Debounce</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="React/">React and tosijs</a></li>
+    <li><a class="doc-link" href="Angular/">Angular and tosijs</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-one-user-interface" aria-label="One User Interface"></button><a class="doc-link" href="one-user-interface/">One User Interface</a></div>
+    <ul id="tosi-nav-one-user-interface">
+      <li><a class="doc-link" href="derived-surface/">The Derived Surface</a></li>
+      <li><a class="doc-link" href="agent-surface/">The Agent Surface</a></li>
+      <li><a class="doc-link" href="trust-and-transports/">Trust &amp; Transports</a></li>
+      <li><a class="doc-link" href="headless-embodiment/">Headless Embodiment</a></li>
+      <li><a class="doc-link" href="plan-and-prior-art/">Plan &amp; Prior Art</a></li>
+      <li><a class="doc-link" href="audit/">Accessibility Audit</a></li>
+      <li><a class="doc-link" href="agent/">Agent API Reference</a></li>
+      <li><a class="doc-link" href="contract/">Contract Harness</a></li>
+      <li><a class="doc-link" href="contract-check/">Contract Validation</a></li>
+      <li><a class="doc-link" href="schematic/">schematic (EXPERIMENTAL)</a></li>
+      <li><a class="doc-link" href="index-agent/">tosijs/agent</a></li>
+      <li><a class="doc-link" href="webmcp/">WebMCP</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="Migration/">Upgrading and Migration</a></li>
+    <li><a class="doc-link" href="development/">Development</a></li>
+    <li><a class="doc-link" href="history/">tosijs history</a></li>
+  </ul>
+  </nav>
+  <ul class="doc-navbar">
+    <li><a href="https://ui.tosijs.net" data-icon="tosi">tosijs-ui</a></li>
+    <li><a href="https://discord.com/invite/ramJ9rgky5" data-icon="discord">discord</a></li>
+    <li><a href="https://loewald.com" data-icon="blog">blog</a></li>
+    <li><a href="https://github.com/tonioloewald/tosijs" data-icon="github">github</a></li>
+    <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
+  </ul>
+  </tosi-doc-system>
+  <script src="iife.js?v=5412b281ef60"></script>
+</body>
+</html>

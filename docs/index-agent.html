@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    document.documentElement.classList.add('tosi-js')
+    document.addEventListener('click', function (e) {
+      if (customElements.get('tosi-doc-system')) return
+      var b = e.target.closest && e.target.closest('.doc-nav .nav-toggle')
+      if (!b) return
+      var open = b.closest('.nav-branch').classList.toggle('-open')
+      b.setAttribute('aria-expanded', String(open))
+    })
+    try {
+      var p = JSON.parse(localStorage.getItem('tosi-doc-system-prefs') || '{}')
+      var t = p.theme || 'system'
+      if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
+        document.documentElement.classList.add('darkmode')
+      if (p.highContrast) document.documentElement.classList.add('high-contrast')
+      if (p.style && /^[a-z-]+$/.test(p.style))
+        document.documentElement.classList.add('tosi-style-' + p.style)
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="doc-system.css?v=5412b281ef60" data-tosi-doc-system />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
+  <title>tosijs/agent</title>
+  <meta name="description" content="tosijs/agent — the agent surface, the schematic renderer, the contract harnesses and the accessibility audit, in one opt-in subpath." />
+  <link rel="canonical" href="https://tosijs.net/index-agent/" />
+  <link rel="alternate" type="text/markdown" href="index.md" title="tosijs/agent (markdown)" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="tosijs" />
+  <meta property="og:title" content="tosijs/agent" />
+  <meta property="og:description" content="tosijs/agent — the agent surface, the schematic renderer, the contract harnesses and the accessibility audit, in one opt-in subpath." />
+  <meta property="og:url" content="https://tosijs.net/index-agent/" />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"tosijs/agent","description":"tosijs/agent — the agent surface, the schematic renderer, the contract harnesses and the accessibility audit, in one opt-in subpath.","url":"https://tosijs.net/index-agent/","inLanguage":"en","dateModified":"2026-11-25T14:32:05+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"One User Interface","item":"https://tosijs.net/one-user-interface/"},{"@type":"ListItem","position":2,"name":"tosijs/agent","item":"https://tosijs.net/index-agent/"}]}</script>
+  <link rel="icon" href="favicon.svg" />
+<script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
+</head>
+<body>
+  <tosi-doc-system docs="docs.json?v=b60104bd7f91" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <article class="doc-content" data-doc="index-agent.ts">
+<h1 id="tosijsagent">tosijs/agent</h1>
+<p>Everything that describes an app to a <em>non-human</em> user, behind one door:</p>
+<pre><code>import { enableAgentInterface } from &#39;tosijs/agent&#39;
+
+// nothing is exposed until you say so
+const agent = enableAgentInterface({ expose: { roots: [&#39;app&#39;] } })
+agent.describe()                       // the affordance map
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>export</th>
+<th>what</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>enableAgentInterface</code></td>
+<td>the surface: describe / read / write / observe / call / changes / when / log</td>
+</tr>
+<tr>
+<td><code>webmcpTools</code>, <code>webmcpAdapter</code></td>
+<td>the generated WebMCP tool set (auto-registered by <code>enableAgentInterface</code> where a host exists)</td>
+</tr>
+<tr>
+<td><code>schematicSVG</code>, <code>rasterizeSVG</code>, <code>boundsOf</code></td>
+<td>the map, drawn (from <strong>tosijs-floorplan</strong>, vendored)</td>
+</tr>
+<tr>
+<td><code>schematic</code></td>
+<td>the same map as DATA (boxes, legend, <code>note</code>) instead of an SVG string</td>
+</tr>
+<tr>
+<td><code>isInteractive</code>, <code>targetSizeFinding</code>, <code>TARGET_SIZE_DEFAULT</code></td>
+<td>the shared affordance rules, over a <strong><code>SchematicRecord</code> from <code>describe()</code> — not over a DOM element</strong>. <code>isInteractive(someAnchor)</code> compiles in plain JS and is meaningless.</td>
+</tr>
+<tr>
+<td><code>auditAccessibility</code>, <code>auditFlags</code>, <code>contrastRatio</code></td>
+<td>findings over the map</td>
+</tr>
+<tr>
+<td><code>exerciseContract</code>, <code>exerciseComponent</code></td>
+<td>contracts as tests</td>
+</tr>
+</tbody></table>
+<blockquote>
+<p><strong>These ARE the audit&#39;s rules.</strong> Since tosijs-floorplan 0.5.0 there is no
+divergence and no private adjustment: the three carve-outs <code>audit.ts</code> used to
+apply (ignore producer <code>flags</code>, exempt <code>0×0</code>, treat a list-bound element
+carrying direct evidence as a control — tosijs-floorplan #7/#8/#9) are folded
+into the shared rule, and <code>auditAccessibility()</code> calls these exports raw.</p>
+<p>The one knob is <code>targetSizeFinding</code>&#39;s <code>honorProducerFlags</code>, which defaults to
+<strong><code>false</code></strong> — the lint&#39;s answer, where a producer-supplied <code>target</code>-ish flag
+does <em>not</em> stand the geometry check down. <code>schematic()</code> opts in
+(<code>honorProducerFlags: true</code>) so a drawing never double-marks a finding it has
+already painted. <strong>So the default is the AUDIT&#39;s verdict</strong>, and the renderer
+is the one that adjusts.</p>
+<p><em>(Earlier releases said the opposite here, and said it while pointing at a
+private <code>auditView</code> that no longer exists. If you are working from a cached
+copy of this page: the exports and the audit agree.)</em></p>
+</blockquote>
+<p><strong>Why a subpath and not the main entry.</strong> The agent surface is the largest
+opt-in piece of the library. Its cost is measured <em>marginally</em> — the same ESM
+bundle built from <code>index.ts</code> and from <code>index-browser.ts</code>, which is this library
+minus the agent surface by construction. An app that never describes itself
+should not carry it. Bundler users would shake it out — but the IIFE (CDN, <code>&lt;script&gt;</code>, our own
+doc pages) cannot, and that is the most-loaded artifact we publish. Keeping it
+here means the cost falls only on consumers who opt in, and the default bundle
+stays roughly where 1.7.x left it.</p>
+<blockquote>
+<p><strong>For the current number, read README</strong> — its figure is generated by
+<code>bun run build</code>, which prints both on every run. Two are worth telling apart:
+the <em>marginal</em> cost above, and the larger <code>module.js</code> − <code>core.js</code> delta,
+which is a different question because <code>core</code> also drops blueprints,
+share/sync and hotReload and so charges their bytes to the agent surface.</p>
+<p>This paragraph deliberately states no digits. Three hand-typed figures here
+said 11 kB for four releases while the truth drifted past 15, and the
+correction that replaced them was itself wrong — divided by 1000 instead of
+1024, so its own two operands did not subtract to its own answer.</p>
+</blockquote>
+<p><code>ComponentMap</code> (the <code>static contract</code> shape) is exported from <strong>both</strong>
+<code>tosijs</code> and here: declaring a contract is a component-authoring act that
+must not require importing the agent surface. It is type-only, so it costs
+nothing either way.</p>
+
+  </article>
+  <nav class="doc-nav" aria-label="Documentation">
+  <ul>
+    <li><a class="doc-link" href="./">tosijs</a></li>
+    <li><a class="doc-link" href="start-here/">Start Here</a></li>
+    <li><a class="doc-link" href="Building-Apps/">Building Apps</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-managing-state" aria-label="Managing State"></button><a class="doc-link" href="managing-state/">Managing State</a></div>
+    <ul id="tosi-nav-managing-state">
+      <li><a class="doc-link" href="xin/">The Observer Proxy</a></li>
+      <li><a class="doc-link" href="path-listener/">Path Listener</a></li>
+      <li><a class="doc-link" href="metadata/">Metadata</a></li>
+      <li><a class="doc-link" href="hot-reload/">Hot Reload</a></li>
+      <li><a class="doc-link" href="share/">Cross-Tab State</a></li>
+      <li><a class="doc-link" href="sync/">Network Sync</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-building-the-dom" aria-label="Building the DOM"></button><a class="doc-link" href="building-the-dom/">Building the DOM</a></div>
+    <ul id="tosi-nav-building-the-dom">
+      <li><a class="doc-link" href="elements/">Element Creators</a></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-css" aria-label="CSS"></button><a class="doc-link" href="css/">CSS</a></div>
+      <ul id="tosi-nav-css">
+        <li><a class="doc-link" href="color/">Color</a></li>
+      </ul></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-component" aria-label="Web Components"></button><a class="doc-link" href="component/">Web Components</a></div>
+      <ul id="tosi-nav-component">
+        <li><a class="doc-link" href="blueprint-loader/">Blueprints</a></li>
+        <li><a class="doc-link" href="form-validation/">Form Validation</a></li>
+      </ul></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-binding-to-the-dom" aria-label="Binding to the DOM"></button><a class="doc-link" href="binding-to-the-dom/">Binding to the DOM</a></div>
+    <ul id="tosi-nav-binding-to-the-dom">
+      <li><a class="doc-link" href="bind-vs-observe/">Why bind, and when to use observe</a></li>
+      <li><a class="doc-link" href="bind/">Custom Bindings and Events</a></li>
+      <li><a class="doc-link" href="bindings/">Built-in Bindings</a></li>
+      <li><a class="doc-link" href="list-binding/">Array Bindings</a></li>
+      <li><a class="doc-link" href="declarative-binding/">Bindings in Markup</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-entry-points" aria-label="Entry Points"></button><a class="doc-link" href="entry-points/">Entry Points</a></div>
+    <ul id="tosi-nav-entry-points">
+      <li><a class="doc-link" href="index-core/">tosijs/core (slim entry)</a></li>
+      <li><a class="doc-link" href="index-state/">tosijs/state (DOM-free)</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-utilities" aria-label="Utilities"></button><a class="doc-link" href="utilities/">Utilities</a></div>
+    <ul id="tosi-nav-utilities">
+      <li><a class="doc-link" href="more-math/">More Math</a></li>
+      <li><a class="doc-link" href="throttle/">Throttle &amp; Debounce</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="React/">React and tosijs</a></li>
+    <li><a class="doc-link" href="Angular/">Angular and tosijs</a></li>
+    <li class="nav-branch -open"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="true" aria-controls="tosi-nav-one-user-interface" aria-label="One User Interface"></button><a class="doc-link" href="one-user-interface/">One User Interface</a></div>
+    <ul id="tosi-nav-one-user-interface">
+      <li><a class="doc-link" href="derived-surface/">The Derived Surface</a></li>
+      <li><a class="doc-link" href="agent-surface/">The Agent Surface</a></li>
+      <li><a class="doc-link" href="trust-and-transports/">Trust &amp; Transports</a></li>
+      <li><a class="doc-link" href="headless-embodiment/">Headless Embodiment</a></li>
+      <li><a class="doc-link" href="plan-and-prior-art/">Plan &amp; Prior Art</a></li>
+      <li><a class="doc-link" href="audit/">Accessibility Audit</a></li>
+      <li><a class="doc-link" href="agent/">Agent API Reference</a></li>
+      <li><a class="doc-link" href="contract/">Contract Harness</a></li>
+      <li><a class="doc-link" href="contract-check/">Contract Validation</a></li>
+      <li><a class="doc-link" href="schematic/">schematic (EXPERIMENTAL)</a></li>
+      <li><a class="doc-link current" href="index-agent/" aria-current="page">tosijs/agent</a></li>
+      <li><a class="doc-link" href="webmcp/">WebMCP</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="Migration/">Upgrading and Migration</a></li>
+    <li><a class="doc-link" href="development/">Development</a></li>
+    <li><a class="doc-link" href="history/">tosijs history</a></li>
+  </ul>
+  </nav>
+  <ul class="doc-navbar">
+    <li><a href="https://ui.tosijs.net" data-icon="tosi">tosijs-ui</a></li>
+    <li><a href="https://discord.com/invite/ramJ9rgky5" data-icon="discord">discord</a></li>
+    <li><a href="https://loewald.com" data-icon="blog">blog</a></li>
+    <li><a href="https://github.com/tonioloewald/tosijs" data-icon="github">github</a></li>
+    <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
+  </ul>
+  </tosi-doc-system>
+  <script src="iife.js?v=5412b281ef60"></script>
+</body>
+</html>

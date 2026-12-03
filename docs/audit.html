@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    document.documentElement.classList.add('tosi-js')
+    document.addEventListener('click', function (e) {
+      if (customElements.get('tosi-doc-system')) return
+      var b = e.target.closest && e.target.closest('.doc-nav .nav-toggle')
+      if (!b) return
+      var open = b.closest('.nav-branch').classList.toggle('-open')
+      b.setAttribute('aria-expanded', String(open))
+    })
+    try {
+      var p = JSON.parse(localStorage.getItem('tosi-doc-system-prefs') || '{}')
+      var t = p.theme || 'system'
+      if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
+        document.documentElement.classList.add('darkmode')
+      if (p.highContrast) document.documentElement.classList.add('high-contrast')
+      if (p.style && /^[a-z-]+$/.test(p.style))
+        document.documentElement.classList.add('tosi-style-' + p.style)
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="doc-system.css?v=5412b281ef60" data-tosi-doc-system />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
+  <title>Accessibility Audit — tosijs</title>
+  <meta name="description" content="EXPERIMENTAL accessibility audit over the agent surface&#39;s own map — anonymous affordances, unnameable actions, missing roles, WCAG contrast, target size." />
+  <link rel="canonical" href="https://tosijs.net/audit/" />
+  <link rel="alternate" type="text/markdown" href="index.md" title="Accessibility Audit — tosijs (markdown)" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="tosijs" />
+  <meta property="og:title" content="Accessibility Audit — tosijs" />
+  <meta property="og:description" content="EXPERIMENTAL accessibility audit over the agent surface&#39;s own map — anonymous affordances, unnameable actions, missing roles, WCAG contrast, target size." />
+  <meta property="og:url" content="https://tosijs.net/audit/" />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Accessibility Audit","description":"EXPERIMENTAL accessibility audit over the agent surface's own map — anonymous affordances, unnameable actions, missing roles, WCAG contrast, target size.","url":"https://tosijs.net/audit/","inLanguage":"en","dateModified":"2026-11-29T15:43:17+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"One User Interface","item":"https://tosijs.net/one-user-interface/"},{"@type":"ListItem","position":2,"name":"Accessibility Audit","item":"https://tosijs.net/audit/"}]}</script>
+  <link rel="icon" href="favicon.svg" />
+<script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
+</head>
+<body>
+  <tosi-doc-system docs="docs.json?v=b60104bd7f91" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <article class="doc-content" data-doc="audit.ts">
+<h1 id="accessibility-audit-experimental">Accessibility Audit (EXPERIMENTAL)</h1>
+<p><code>auditAccessibility(agent.describe({ styles: true }))</code> turns the affordance
+map into findings. It is the lint the map made obvious: <strong>every element with
+handlers should have a name, a role, and enough contrast and size to use</strong> —
+and because the map is the framework&#39;s own record of its wiring, a finding
+here is a real defect, not a scraper&#39;s guess.</p>
+<pre><code>import { enableAgentInterface, auditAccessibility } from &#39;tosijs&#39;
+
+const agent = enableAgentInterface()
+const report = auditAccessibility(agent.describe({ styles: true }))
+report.failed   // 0 when clean
+report.findings // [{ rule, severity, message, record, index }]
+</code></pre>
+<p>Pure over the description — no DOM, so it runs on a map that arrived over a
+wire, in a test, or in CI. Pass <code>styles: true</code> to <code>describe()</code> or the
+contrast rule has nothing to measure and skips itself (it says so).</p>
+<h2 id="the-rules">The rules</h2>
+<table>
+<thead>
+<tr>
+<th>rule</th>
+<th>what it catches</th>
+<th>why</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>anonymous-affordance</code></td>
+<td>a wired element with no accessible name, text, or value</td>
+<td>a screen reader announces &quot;button&quot;; an agent sees <code>&lt;div&gt;</code></td>
+</tr>
+<tr>
+<td><code>unnameable-action</code></td>
+<td>a handler that is an anonymous function (<code>ƒ</code>)</td>
+<td>nothing can invoke or describe it but a click</td>
+</tr>
+<tr>
+<td><code>missing-role</code></td>
+<td>a non-semantic tag (div/span) wired to act</td>
+<td>assistive tech has no idea it is a control</td>
+</tr>
+<tr>
+<td><code>contrast</code></td>
+<td>text/background below the WCAG AA ratio</td>
+<td>measured with tosijs&#39;s own <code>Color</code>; needs <code>styles: true</code></td>
+</tr>
+<tr>
+<td><code>target-size</code></td>
+<td>interactive element below 24×24 (WCAG 2.5.8)</td>
+<td>too small to hit reliably; toggles exempt</td>
+</tr>
+<tr>
+<td><code>label-hidden-by-placeholder</code></td>
+<td>a control whose only name is its placeholder</td>
+<td>the name vanishes the moment the user types</td>
+</tr>
+</tbody></table>
+<p>Findings carry the record and its index, so a caller can jump straight to
+the element — or hand the pair to <code>schematicSVG</code>&#39;s <code>flags</code> to <em>draw</em> them.</p>
+<blockquote>
+<p><strong>The divergence is closed, and as of 1.10.2 there is no carve-out either</strong>
+(tosijs-floorplan #4, then #7/#8/#9 and #13). <code>target-size</code> and &quot;is this
+interactive&quot; were once implemented <em>twice</em> — here and in the vendored
+renderer — and had drifted into contradicting each other on real elements.
+0.4.0 shared the implementation; <strong>0.5.0 removed the need for this module to
+adjust it.</strong></p>
+<p>Three adjustments used to live here, as <code>auditView</code>: strip producer <code>flags</code>
+(a lint never drew them), exempt <code>0×0</code> (hidden is not small), and treat a
+list-bound element carrying its own evidence as a control. All three are now
+in the rule itself, so <code>auditView</code> is <strong>deleted</strong> and this module contains no
+definition of what evidence <em>is</em> — not a copy, not an adjustment, nothing.
+The audit suite passes unchanged across the deletion, which is the only
+evidence that the retirement is real rather than nominal.</p>
+<p>What this module still owns is what it uniquely knows: the accessible name,
+the contrast math, and the wording of each finding.</p>
+</blockquote>
+<blockquote>
+<p><strong>EXPERIMENTAL.</strong> Ships with the agent surface; rules and shapes may change.</p>
+</blockquote>
+
+  </article>
+  <nav class="doc-nav" aria-label="Documentation">
+  <ul>
+    <li><a class="doc-link" href="./">tosijs</a></li>
+    <li><a class="doc-link" href="start-here/">Start Here</a></li>
+    <li><a class="doc-link" href="Building-Apps/">Building Apps</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-managing-state" aria-label="Managing State"></button><a class="doc-link" href="managing-state/">Managing State</a></div>
+    <ul id="tosi-nav-managing-state">
+      <li><a class="doc-link" href="xin/">The Observer Proxy</a></li>
+      <li><a class="doc-link" href="path-listener/">Path Listener</a></li>
+      <li><a class="doc-link" href="metadata/">Metadata</a></li>
+      <li><a class="doc-link" href="hot-reload/">Hot Reload</a></li>
+      <li><a class="doc-link" href="share/">Cross-Tab State</a></li>
+      <li><a class="doc-link" href="sync/">Network Sync</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-building-the-dom" aria-label="Building the DOM"></button><a class="doc-link" href="building-the-dom/">Building the DOM</a></div>
+    <ul id="tosi-nav-building-the-dom">
+      <li><a class="doc-link" href="elements/">Element Creators</a></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-css" aria-label="CSS"></button><a class="doc-link" href="css/">CSS</a></div>
+      <ul id="tosi-nav-css">
+        <li><a class="doc-link" href="color/">Color</a></li>
+      </ul></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-component" aria-label="Web Components"></button><a class="doc-link" href="component/">Web Components</a></div>
+      <ul id="tosi-nav-component">
+        <li><a class="doc-link" href="blueprint-loader/">Blueprints</a></li>
+        <li><a class="doc-link" href="form-validation/">Form Validation</a></li>
+      </ul></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-binding-to-the-dom" aria-label="Binding to the DOM"></button><a class="doc-link" href="binding-to-the-dom/">Binding to the DOM</a></div>
+    <ul id="tosi-nav-binding-to-the-dom">
+      <li><a class="doc-link" href="bind-vs-observe/">Why bind, and when to use observe</a></li>
+      <li><a class="doc-link" href="bind/">Custom Bindings and Events</a></li>
+      <li><a class="doc-link" href="bindings/">Built-in Bindings</a></li>
+      <li><a class="doc-link" href="list-binding/">Array Bindings</a></li>
+      <li><a class="doc-link" href="declarative-binding/">Bindings in Markup</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-entry-points" aria-label="Entry Points"></button><a class="doc-link" href="entry-points/">Entry Points</a></div>
+    <ul id="tosi-nav-entry-points">
+      <li><a class="doc-link" href="index-core/">tosijs/core (slim entry)</a></li>
+      <li><a class="doc-link" href="index-state/">tosijs/state (DOM-free)</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-utilities" aria-label="Utilities"></button><a class="doc-link" href="utilities/">Utilities</a></div>
+    <ul id="tosi-nav-utilities">
+      <li><a class="doc-link" href="more-math/">More Math</a></li>
+      <li><a class="doc-link" href="throttle/">Throttle &amp; Debounce</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="React/">React and tosijs</a></li>
+    <li><a class="doc-link" href="Angular/">Angular and tosijs</a></li>
+    <li class="nav-branch -open"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="true" aria-controls="tosi-nav-one-user-interface" aria-label="One User Interface"></button><a class="doc-link" href="one-user-interface/">One User Interface</a></div>
+    <ul id="tosi-nav-one-user-interface">
+      <li><a class="doc-link" href="derived-surface/">The Derived Surface</a></li>
+      <li><a class="doc-link" href="agent-surface/">The Agent Surface</a></li>
+      <li><a class="doc-link" href="trust-and-transports/">Trust &amp; Transports</a></li>
+      <li><a class="doc-link" href="headless-embodiment/">Headless Embodiment</a></li>
+      <li><a class="doc-link" href="plan-and-prior-art/">Plan &amp; Prior Art</a></li>
+      <li><a class="doc-link current" href="audit/" aria-current="page">Accessibility Audit</a></li>
+      <li><a class="doc-link" href="agent/">Agent API Reference</a></li>
+      <li><a class="doc-link" href="contract/">Contract Harness</a></li>
+      <li><a class="doc-link" href="contract-check/">Contract Validation</a></li>
+      <li><a class="doc-link" href="schematic/">schematic (EXPERIMENTAL)</a></li>
+      <li><a class="doc-link" href="index-agent/">tosijs/agent</a></li>
+      <li><a class="doc-link" href="webmcp/">WebMCP</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="Migration/">Upgrading and Migration</a></li>
+    <li><a class="doc-link" href="development/">Development</a></li>
+    <li><a class="doc-link" href="history/">tosijs history</a></li>
+  </ul>
+  </nav>
+  <ul class="doc-navbar">
+    <li><a href="https://ui.tosijs.net" data-icon="tosi">tosijs-ui</a></li>
+    <li><a href="https://discord.com/invite/ramJ9rgky5" data-icon="discord">discord</a></li>
+    <li><a href="https://loewald.com" data-icon="blog">blog</a></li>
+    <li><a href="https://github.com/tonioloewald/tosijs" data-icon="github">github</a></li>
+    <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
+  </ul>
+  </tosi-doc-system>
+  <script src="iife.js?v=5412b281ef60"></script>
+</body>
+</html>

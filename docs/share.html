@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    document.documentElement.classList.add('tosi-js')
+    document.addEventListener('click', function (e) {
+      if (customElements.get('tosi-doc-system')) return
+      var b = e.target.closest && e.target.closest('.doc-nav .nav-toggle')
+      if (!b) return
+      var open = b.closest('.nav-branch').classList.toggle('-open')
+      b.setAttribute('aria-expanded', String(open))
+    })
+    try {
+      var p = JSON.parse(localStorage.getItem('tosi-doc-system-prefs') || '{}')
+      var t = p.theme || 'system'
+      if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
+        document.documentElement.classList.add('darkmode')
+      if (p.highContrast) document.documentElement.classList.add('high-contrast')
+      if (p.style && /^[a-z-]+$/.test(p.style))
+        document.documentElement.classList.add('tosi-style-' + p.style)
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="doc-system.css?v=5412b281ef60" data-tosi-doc-system />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
+  <title>Cross-Tab State — tosijs</title>
+  <meta name="description" content="share() synchronizes tosijs state across browser tabs and windows using BroadcastChannel and IndexedDB." />
+  <link rel="canonical" href="https://tosijs.net/share/" />
+  <link rel="alternate" type="text/markdown" href="index.md" title="Cross-Tab State — tosijs (markdown)" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="tosijs" />
+  <meta property="og:title" content="Cross-Tab State — tosijs" />
+  <meta property="og:description" content="share() synchronizes tosijs state across browser tabs and windows using BroadcastChannel and IndexedDB." />
+  <meta property="og:url" content="https://tosijs.net/share/" />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Cross-Tab State","description":"share() synchronizes tosijs state across browser tabs and windows using BroadcastChannel and IndexedDB.","url":"https://tosijs.net/share/","inLanguage":"en","dateModified":"2026-11-11T00:45:42+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Managing State","item":"https://tosijs.net/managing-state/"},{"@type":"ListItem","position":2,"name":"Cross-Tab State","item":"https://tosijs.net/share/"}]}</script>
+  <link rel="icon" href="favicon.svg" />
+<script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
+</head>
+<body>
+  <tosi-doc-system docs="docs.json?v=b60104bd7f91" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <article class="doc-content" data-doc="share.ts">
+<h1 id="cross-tab-state-share">Cross-Tab State (share)</h1>
+<p><code>share()</code> synchronizes state across browser tabs and windows. Pass it
+boxed proxies from <code>tosi()</code> and those paths will be kept in sync via
+<a href="https://developer.mozilla.org/en-US/docs/Web/API/BroadcastChannel"><code>BroadcastChannel</code></a> and persisted to
+<a href="https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API"><code>IndexedDB</code></a>.</p>
+<pre><code>import { tosi, share } from &#39;tosijs&#39;
+
+const { app } = tosi({
+  app: { user: null, settings: { theme: &#39;light&#39; } }
+})
+
+const { restored } = await share(app.user, app.settings)
+
+if (restored.length &gt; 0) {
+  // another tab had already stored state — we inherited it
+}
+</code></pre>
+<blockquote>
+<p><code>restored</code> contains the arguments whose values were overwritten from the
+store. Compare by <strong>path</strong>, not by proxy identity — boxed proxies are
+created per access, so <code>restored.includes(app.user)</code> is <code>false</code> even when
+<code>app.user</code> <em>was</em> restored. Use <code>share(&#39;app.user&#39;)</code> with string paths, or
+<code>restored.map(tosiPath)</code>, if you need to know <em>which</em> ones.</p>
+</blockquote>
+<p>The first tab to call <code>share()</code> seeds the store. Subsequent tabs
+inherit that data, overwriting their <code>tosi()</code> defaults. After setup,
+changes in any tab propagate to all others in real-time.</p>
+<h2 id="what-to-share">What to share</h2>
+<p>Share <strong>small, session-level state</strong>: user identity, preferences,
+auth tokens, UI mode, active selections, cache-invalidation keys.</p>
+<p>Don&#39;t share large datasets directly. Instead, share query metadata
+(URLs, cache keys, timestamps) and let each tab fetch or cache the
+data independently. This keeps the sync layer fast and avoids
+hitting <code>BroadcastChannel</code> or <code>IndexedDB</code> with multi-megabyte writes.</p>
+<h2 id="how-it-works">How it works</h2>
+<ul>
+<li>Changes are sent as <strong>deltas</strong> via <code>BroadcastChannel</code> — only the
+changed path and its value are transmitted, not the entire root
+object.</li>
+<li><strong>Persistence</strong> uses <code>IndexedDB</code> (async, no size limit). Full
+root-path snapshots are written on a debounced schedule for
+cold-start recovery.</li>
+</ul>
+<h2 id="api">API</h2>
+<pre><code>share(...proxiesOrPaths: (BoxedProxy | string)[]): Promise&lt;{ restored: (BoxedProxy | string)[] }&gt;
+</code></pre>
+<ul>
+<li>Accepts boxed proxies (from <code>tosi()</code>) or string paths</li>
+<li>Returns <code>{ restored }</code> — the subset of arguments whose values were
+overwritten from pre-existing stored data</li>
+<li>Idempotent: sharing the same path twice is a no-op</li>
+<li>Throws if an argument is neither a proxy nor a string</li>
+</ul>
+<p>To clear shared state (e.g. on logout), set the values to their
+empty/default state. The change will propagate to all tabs and
+persist.</p>
+<h2 id="live-demo">Live Demo</h2>
+<p>Drag the squares around, then click <strong>New Window</strong> to open a second
+copy. Drag in either window and watch the other update in real-time.</p>
+<pre><code class="language-html">&lt;div class=&quot;draggable&quot; data-key=&quot;red&quot;&gt;&lt;/div&gt;
+&lt;div class=&quot;draggable&quot; data-key=&quot;green&quot;&gt;&lt;/div&gt;
+&lt;div class=&quot;draggable&quot; data-key=&quot;blue&quot;&gt;&lt;/div&gt;
+&lt;button class=&quot;spawn&quot;&gt;New Window&lt;/button&gt;
+</code></pre>
+<pre><code class="language-css">.preview {
+  touch-action: none;
+  min-height: 200px;
+}
+
+.draggable {
+  position: absolute;
+  width: 50px;
+  height: 50px;
+  cursor: move;
+  border-radius: 6px;
+}
+
+.draggable[data-key=&quot;red&quot;]   { background: #f008; }
+.draggable[data-key=&quot;green&quot;] { background: #0f08; }
+.draggable[data-key=&quot;blue&quot;]  { background: #00f8; }
+
+.spawn {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+}
+</code></pre>
+<pre><code class="language-js">import { tosi, share } from &#39;tosijs&#39;
+import { trackDrag } from &#39;tosijs-ui&#39;
+
+const { squares } = tosi({
+  squares: {
+    red:   { x: 20,  y: 20 },
+    green: { x: 120, y: 20 },
+    blue:  { x: 220, y: 20 },
+  }
+})
+
+await share(squares)
+
+const draggables = [...preview.querySelectorAll(&#39;.draggable&#39;)]
+
+function render() {
+  for (const el of draggables) {
+    const key = el.dataset.key
+    el.style.left = squares[key].x.value + &#39;px&#39;
+    el.style.top = squares[key].y.value + &#39;px&#39;
+  }
+}
+
+render()
+squares.observe(render)
+
+function dragItem(event) {
+  const el = event.target.closest(&#39;.draggable&#39;)
+  if (!el) return
+  const key = el.dataset.key
+  const start = { ...squares[key].value }
+  trackDrag(event, (dx, dy, event) =&gt; {
+    squares[key] = { x: start.x + dx, y: start.y + dy }
+    render()
+    return event.type === &#39;mouseup&#39;
+  })
+}
+
+preview.addEventListener(&#39;mousedown&#39;, dragItem)
+preview.addEventListener(&#39;touchstart&#39;, dragItem, { passive: true })
+
+preview.querySelector(&#39;.spawn&#39;).addEventListener(&#39;click&#39;, () =&gt; {
+  window.open(location.href)
+})
+</code></pre>
+
+  </article>
+  <nav class="doc-nav" aria-label="Documentation">
+  <ul>
+    <li><a class="doc-link" href="./">tosijs</a></li>
+    <li><a class="doc-link" href="start-here/">Start Here</a></li>
+    <li><a class="doc-link" href="Building-Apps/">Building Apps</a></li>
+    <li class="nav-branch -open"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="true" aria-controls="tosi-nav-managing-state" aria-label="Managing State"></button><a class="doc-link" href="managing-state/">Managing State</a></div>
+    <ul id="tosi-nav-managing-state">
+      <li><a class="doc-link" href="xin/">The Observer Proxy</a></li>
+      <li><a class="doc-link" href="path-listener/">Path Listener</a></li>
+      <li><a class="doc-link" href="metadata/">Metadata</a></li>
+      <li><a class="doc-link" href="hot-reload/">Hot Reload</a></li>
+      <li><a class="doc-link current" href="share/" aria-current="page">Cross-Tab State</a></li>
+      <li><a class="doc-link" href="sync/">Network Sync</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-building-the-dom" aria-label="Building the DOM"></button><a class="doc-link" href="building-the-dom/">Building the DOM</a></div>
+    <ul id="tosi-nav-building-the-dom">
+      <li><a class="doc-link" href="elements/">Element Creators</a></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-css" aria-label="CSS"></button><a class="doc-link" href="css/">CSS</a></div>
+      <ul id="tosi-nav-css">
+        <li><a class="doc-link" href="color/">Color</a></li>
+      </ul></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-component" aria-label="Web Components"></button><a class="doc-link" href="component/">Web Components</a></div>
+      <ul id="tosi-nav-component">
+        <li><a class="doc-link" href="blueprint-loader/">Blueprints</a></li>
+        <li><a class="doc-link" href="form-validation/">Form Validation</a></li>
+      </ul></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-binding-to-the-dom" aria-label="Binding to the DOM"></button><a class="doc-link" href="binding-to-the-dom/">Binding to the DOM</a></div>
+    <ul id="tosi-nav-binding-to-the-dom">
+      <li><a class="doc-link" href="bind-vs-observe/">Why bind, and when to use observe</a></li>
+      <li><a class="doc-link" href="bind/">Custom Bindings and Events</a></li>
+      <li><a class="doc-link" href="bindings/">Built-in Bindings</a></li>
+      <li><a class="doc-link" href="list-binding/">Array Bindings</a></li>
+      <li><a class="doc-link" href="declarative-binding/">Bindings in Markup</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-entry-points" aria-label="Entry Points"></button><a class="doc-link" href="entry-points/">Entry Points</a></div>
+    <ul id="tosi-nav-entry-points">
+      <li><a class="doc-link" href="index-core/">tosijs/core (slim entry)</a></li>
+      <li><a class="doc-link" href="index-state/">tosijs/state (DOM-free)</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-utilities" aria-label="Utilities"></button><a class="doc-link" href="utilities/">Utilities</a></div>
+    <ul id="tosi-nav-utilities">
+      <li><a class="doc-link" href="more-math/">More Math</a></li>
+      <li><a class="doc-link" href="throttle/">Throttle &amp; Debounce</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="React/">React and tosijs</a></li>
+    <li><a class="doc-link" href="Angular/">Angular and tosijs</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-one-user-interface" aria-label="One User Interface"></button><a class="doc-link" href="one-user-interface/">One User Interface</a></div>
+    <ul id="tosi-nav-one-user-interface">
+      <li><a class="doc-link" href="derived-surface/">The Derived Surface</a></li>
+      <li><a class="doc-link" href="agent-surface/">The Agent Surface</a></li>
+      <li><a class="doc-link" href="trust-and-transports/">Trust &amp; Transports</a></li>
+      <li><a class="doc-link" href="headless-embodiment/">Headless Embodiment</a></li>
+      <li><a class="doc-link" href="plan-and-prior-art/">Plan &amp; Prior Art</a></li>
+      <li><a class="doc-link" href="audit/">Accessibility Audit</a></li>
+      <li><a class="doc-link" href="agent/">Agent API Reference</a></li>
+      <li><a class="doc-link" href="contract/">Contract Harness</a></li>
+      <li><a class="doc-link" href="contract-check/">Contract Validation</a></li>
+      <li><a class="doc-link" href="schematic/">schematic (EXPERIMENTAL)</a></li>
+      <li><a class="doc-link" href="index-agent/">tosijs/agent</a></li>
+      <li><a class="doc-link" href="webmcp/">WebMCP</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="Migration/">Upgrading and Migration</a></li>
+    <li><a class="doc-link" href="development/">Development</a></li>
+    <li><a class="doc-link" href="history/">tosijs history</a></li>
+  </ul>
+  </nav>
+  <ul class="doc-navbar">
+    <li><a href="https://ui.tosijs.net" data-icon="tosi">tosijs-ui</a></li>
+    <li><a href="https://discord.com/invite/ramJ9rgky5" data-icon="discord">discord</a></li>
+    <li><a href="https://loewald.com" data-icon="blog">blog</a></li>
+    <li><a href="https://github.com/tonioloewald/tosijs" data-icon="github">github</a></li>
+    <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
+  </ul>
+  </tosi-doc-system>
+  <script src="iife.js?v=5412b281ef60"></script>
+</body>
+</html>

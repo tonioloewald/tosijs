@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    document.documentElement.classList.add('tosi-js')
+    document.addEventListener('click', function (e) {
+      if (customElements.get('tosi-doc-system')) return
+      var b = e.target.closest && e.target.closest('.doc-nav .nav-toggle')
+      if (!b) return
+      var open = b.closest('.nav-branch').classList.toggle('-open')
+      b.setAttribute('aria-expanded', String(open))
+    })
+    try {
+      var p = JSON.parse(localStorage.getItem('tosi-doc-system-prefs') || '{}')
+      var t = p.theme || 'system'
+      if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
+        document.documentElement.classList.add('darkmode')
+      if (p.highContrast) document.documentElement.classList.add('high-contrast')
+      if (p.style && /^[a-z-]+$/.test(p.style))
+        document.documentElement.classList.add('tosi-style-' + p.style)
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="doc-system.css?v=5412b281ef60" data-tosi-doc-system />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
+  <title>CSS — tosijs</title>
+  <meta name="description" content="Utilities for writing CSS as JS objects, generating stylesheets, and working with CSS variables and themes via css(), vars, and varDefault()." />
+  <link rel="canonical" href="https://tosijs.net/css/" />
+  <link rel="alternate" type="text/markdown" href="index.md" title="CSS — tosijs (markdown)" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="tosijs" />
+  <meta property="og:title" content="CSS — tosijs" />
+  <meta property="og:description" content="Utilities for writing CSS as JS objects, generating stylesheets, and working with CSS variables and themes via css(), vars, and varDefault()." />
+  <meta property="og:url" content="https://tosijs.net/css/" />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"CSS","description":"Utilities for writing CSS as JS objects, generating stylesheets, and working with CSS variables and themes via css(), vars, and varDefault().","url":"https://tosijs.net/css/","inLanguage":"en","dateModified":"2026-11-25T14:32:05+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Building the DOM","item":"https://tosijs.net/building-the-dom/"},{"@type":"ListItem","position":2,"name":"CSS","item":"https://tosijs.net/css/"}]}</script>
+  <link rel="icon" href="favicon.svg" />
+<script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
+</head>
+<body>
+  <tosi-doc-system docs="docs.json?v=b60104bd7f91" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <article class="doc-content" data-doc="css.ts">
+<h1 id="css">CSS</h1>
+<p><code>tosijs</code> provides a collection of utilities for working with CSS rules that
+help leverage CSS variables to produce highly maintainable and lightweight
+code that is nonetheless easy to customize.</p>
+<blockquote>
+<p>The design goal of <code>css</code>, <code>vars</code>, and <code>varDefault</code> is to make working with
+CSS3 more intuitive, maintainable, easier, and expressive than using libraries
+like Tailwind.</p>
+</blockquote>
+<p>The basic goal is to be able to implement some or all of our CSS very efficiently, compactly,
+and reusably in Javascript because:</p>
+<ul>
+<li>Javascript quality tooling is really good, CSS quality tooling is terrible</li>
+<li>Having to write CSS in Javascript is <em>inevitable</em> so it might as well be consistent and painless</li>
+<li>It turns out you can get by with <em>much less</em> and generally <em>simpler</em> CSS this way</li>
+<li>You get some natural wins this way. E.g. writing two definitions of <code>body {}</code> is easy to do
+and bad in CSS. In Javascript it&#39;s simply an error!</li>
+</ul>
+<p>The <code>css</code> module attempts to implement all this the simplest and most obvious way possible,
+providing syntax sugar to help with best-practices such as <code>css-variables</code> and the use of
+<code>@media</code> queries to drive consistency, themes, and accessibility.</p>
+<h2 id="cssstylemap-tosistylemap-string">css(styleMap: TosiStyleMap): string</h2>
+<p>A function that, given a <code>TosiStyleMap</code> renders CSS code. What is a TosiStyleMap?
+It&#39;s kind of what you&#39;d expect if you wanted to represent CSS as Javascript in
+the most straightforward way possible. It allows for things like <code>@import</code>,
+<code>@keyframes</code> and so forth, but knows just enough about CSS to help with things
+like autocompletion of CSS rules (rendered as camelcase) so that, unlike me, it
+can remind you that it&#39;s <code>whiteSpace</code> and not <code>whitespace</code>.</p>
+<pre><code>import {elements, css} from &#39;tosijs&#39;
+const {style} = elements
+
+const myStyleMap = {
+  body: {
+    color: &#39;red&#39;
+  },
+  button: {
+    borderRadius: 5
+  }
+}
+
+document.head.append(style(css(myStyleMap)))
+</code></pre>
+<p>There&#39;s a convenient <code>StyleSheet()</code> function that does all this and adds an id to the
+resulting <code>&lt;style&gt;</code> element to make it easier to figure out where a given stylesheet
+came from.</p>
+<pre><code>StyleSheet(&#39;my-styles&#39;, {
+  body: {
+    color: &#39;red&#39;
+  },
+  button: {
+    borderRadius: 5
+  }
+})
+</code></pre>
+<p>…inserts the following in the <code>document.head</code>:</p>
+<pre><code>&lt;style id=&quot;my-styles&quot;&gt;
+body {
+  color: red;
+}
+button {
+  border-radius: 5px;
+}
+&lt;/style&gt;
+</code></pre>
+<p>If a bare, non-zero <strong>number</strong> is assigned to a CSS property it will have &#39;px&#39; suffixed
+to it automatically. There are <em>no bare numeric</em>ele properties in CSS except <code>0</code>.</p>
+<p>Why <code>px</code>? Well the other obvious options would be <code>rem</code> and <code>em</code> but <code>px</code> seems the
+least surprising option.</p>
+<p><code>css</code> should render nested rules, such as <code>@keyframes</code> and <code>@media</code> correctly.</p>
+<h2 id="initializing-css-variables">Initializing CSS Variables</h2>
+<p>You can initialize CSS variables using <code>_</code> or <code>__</code> prefixes on property names.
+One bar, turns the camelCase property-name into a --snake-case CSS variable
+name, while two creates a default that can be overridden.</p>
+<pre><code>StyleSheet(&#39;my-theme&#39;, {
+  &#39;:root&#39;: {
+    _fooBar: &#39;red&#39;,
+    __bazBar: &#39;10px&#39;
+  }
+})
+</code></pre>
+<p>Will produce:</p>
+<pre><code>&lt;style id=&quot;my-theme&quot;&gt;
+  :root {
+    --foo-bar: red;
+    --baz-bar: var(--baz-bar-default, 10px);
+  }
+&lt;/style&gt;
+</code></pre>
+<pre><code class="language-js">import { elements, vars } from &#39;tosijs&#39;
+const { div } = elements
+
+window.CSS.registerProperty({
+  name: &#39;--at-bar&#39;,
+  syntax: &#39;&lt;color&gt;&#39;,
+  inherits: true,
+  initialValue: &#39;green&#39;,
+})
+
+preview.append(
+  div(
+    {
+      style: {
+        _fooBar: &#39;red&#39;,
+        __bazBar: &#39;blue&#39;,
+      }
+    },
+    div(
+      {
+        style: { color: vars.fooBar },
+      },
+      &#39;fooBar&#39;
+    ),
+    div(
+      {
+        style: { color: vars.bazBar },
+      },
+      &#39;bazBar&#39;
+    ),
+    div(
+      {
+        style: { color: vars.atBar },
+      },
+      &#39;atBar&#39;
+    ),
+  )
+)
+</code></pre>
+<blockquote>
+<h3 id="property-and-cssregisterproperty-considered-harmful">@property and CSS.registerProperty() considered harmful</h3>
+<p>This [new CSS feature}(<a href="https://developer.mozilla.org/en-US/docs/Web/CSS/@property">https://developer.mozilla.org/en-US/docs/Web/CSS/@property</a>)
+is well-intentioned but ill-considered. I advise
+against using it yourself until its serious flaws are addressed. The problem
+is that if someone registers a variable you&#39;re using or you register
+a variable someone else is using then your CSS may be broken. And
+you can&#39;t re-register a variable either.</p>
+</blockquote>
+<blockquote>
+<p>This is a bit like the problem
+that tosijs Component works around with tagNames, but in practice far more
+difficult to solve. It is impossible to tell if a given instance of
+a given variable name is an intentional reuse or a new separate variable.
+No-one intentionally defines two different components with the same tag.</p>
+</blockquote>
+<h2 id="invertluminancekey-string-any--key-string-string">invertLuminance({[key: string]: any}) =&gt; {[key: string]: string}</h2>
+<p>Given a map of CSS properties (in camelCase) emit a map of those properties that
+has color values with their luminance inverted.</p>
+<pre><code>const myStyleMap = {
+  &#39;:root&#39;: cssVars,                      // includes --font-size
+  &#39;@media (prefers-color-scheme: dark)&#39;: {
+    &#39;:root&#39;: invertLuminance(cssVars)    // omits --font-size
+  },
+}
+</code></pre>
+<h2 id="vars">vars</h2>
+<p><code>vars</code> is a proxy object that will return a css variable string from
+a camelCase property, e.g.</p>
+<pre><code>vars.camelCase // &#39;var(--camel-case)&#39;
+</code></pre>
+<blockquote>
+<p><strong>it isn&#39;t called <code>var</code></strong> because that&#39;s a reserved word!</p>
+</blockquote>
+<blockquote>
+<p><strong>A name ending in digits is read as a scale.</strong> <code>vars.elevation2</code> is
+<code>calc(var(--elevation) * 0.02)</code>, not <code>var(--elevation-2)</code>, and the color
+suffixes work the same way (<code>vars.brand50b</code>; see below). Nothing warns: the
+result is valid CSS until the browser finds <code>--elevation</code> is not a number.
+To name a variable that ends in digits, put a hyphen before them:</p>
+<pre><code>vars[&#39;elevation-2&#39;] // &#39;var(--elevation-2)&#39;
+vars[&#39;h1-2&#39;]        // &#39;var(--h1-2)&#39;
+</code></pre>
+<p>Digits inside a name are fine (<code>vars.h1Size</code> is <code>var(--h1-size)</code>).</p>
+</blockquote>
+<h3 id="vardefault">varDefault</h3>
+<p><code>varDefault</code> is a proxy object just like <code>vars</code> except that it returns a
+<code>function</code> that takes a property and renders it as a css variable reference
+with a default, e.g</p>
+<pre><code>varDefault.borderColor(&#39;red&#39;) // `var(--border-color, red)`
+</code></pre>
+<h2 id="getcssvarvariable-string-atelement--documentbody-string"><code>getCssVar(variable: string, atElement = document.body): string</code></h2>
+<p><code>getCssVar()</code> obtains the css variable evaluated at the specified element
+(an element defined at <code>:root</code> can be evaluated at <code>document.body</code>). You
+can provide the name, e.g. <code>--foo-bar</code>, or &quot;wrapped&quot;, e.g. <code>var(--foo-bar)</code>.</p>
+<h3 id="syntax-sugar-for-calc">Syntax Sugar for <code>calc(...)</code></h3>
+<p>More importantly, <code>vars</code> allows you to conveniently perform calculations
+on css (dimensional) variables by a percentage:</p>
+<pre><code>vars.camelSize50    // &#39;calc(var(--camel-size) * 0.5)&#39;
+vars.camelSize_50   // &#39;calc(var(--camel-size) * -0.5)&#39;
+</code></pre>
+<h3 id="computed-colors">Computed Colors</h3>
+<blockquote>
+<h4 id="notes">Notes</h4>
+<p><code>color()</code> and <code>color-mix()</code> are <a href="https://caniuse.com/?search=color-mix">widely supported</a> (Baseline since 2023).
+See <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/color-mix">color-mix()</a> documentation.
+Where they meet your needs, I&#39;d suggest using them.</p>
+<p><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/contrast-color">contrast-color()</a> is coming in Safari 26,
+but <a href="https://caniuse.com/?search=contrast-color">currently enjoys 0% upport</a>.</p>
+<p><strong>Note</strong> although these look superficially like the <code>vars</code> syntax sugar for
+<code>calc()</code> on dimensional variables, they are in fact color calculations
+performed on colors <em>evaluated</em> on <code>document.body</code>, emitted into a dedicated
+<code>tosijs-computed-colors</code> stylesheet.</p>
+<p><strong>They ARE recomputed on theme change</strong> — every registered computed color is
+recalculated whenever an observant stylesheet regenerates (see
+<a href="#stylesheetid-string-stylespec-tosistylesheet-htmlstyleelement">StyleSheet</a>), so a derived shade
+tracks its source variable automatically. (This documentation previously said
+the opposite; it was out of date.) Verified in-browser: changing <code>--brand</code>
+from <code>#3366cc</code> to <code>#cc3366</code> moves <code>--brand_20b</code> from <code>rgba(41,82,163,1)</code> to
+<code>rgba(163,41,82,1)</code> and the DOM restyles with it.</p>
+</blockquote>
+<p>You can write:</p>
+<pre><code>const styleSpec = {
+  _lineHeight: 24,
+  _spacing: 5,
+  _buttonHeight: calc(`vars.lineHeight + vars.spacing200`)
+)
+</code></pre>
+<p>And then render this as CSS and stick it into a StyleNode and it will work.</p>
+<p>You <em>cannot</em> write:</p>
+<pre><code>const styleSpec = {
+  _background: &#39;#fafafa&#39;,
+  _blockColor: vars.background_5b
+}
+</code></pre>
+<p>Because <code>--background</code> isn&#39;t defined on <code>document.body</code> yet, so vars.background_5b
+won&#39;t be able to tell what <code>--background</code> is going to be yet. So either you need to
+do this in two stages (create a StyleNode that defines the base color <code>--background</code>
+then define the computed colors and add this) OR use a <code>Color</code> instance:</p>
+<pre><code>const background = Color.fromCss(&#39;#fafafa&#39;)
+
+const styleSpec = {
+  _background: background.html,
+  _blockColor: background.brighten(-0.05).html
+}
+</code></pre>
+<p>Until browsers support color calculations the way they support dimension arithmetic with <code>calc()</code>
+this is the miserable existence we all lead. That, or defining huge arrays of color
+values that we mostly don&#39;t use and are often not exactly what we want. You choose!</p>
+<blockquote>
+<p><strong>New</strong> color now supports CSS <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/named-color">named colors</a>,
+such as <code>black</code>, <code>red</code>, and <code>aliceblue</code>.</p>
+</blockquote>
+<p><code>vars</code> also allows you to perform color calculations on css (color)
+variables:</p>
+<h4 id="change-luminance-with-b-for-brighten-suffix">Change luminance with <code>b</code> (for brighten) suffix</h4>
+<p>The scale value is treated as a percentage and moves the brightness
+that far from its current value to 100% (if positive) or 0% (if negattive).</p>
+<pre><code>vars.textColor50b   // increases the luminance of textColor
+vars.textColor_50b  // halves the luminance of textColor
+</code></pre>
+<h4 id="change-saturation-with-s-suffix">Change saturation with <code>s</code> suffix</h4>
+<p>The scale value is treated as a percentage and moves the saturation
+that far from its current value to 100% (if positive) or 0% (if negattive).</p>
+<pre><code>vars.textColor50s   // increases the saturation of textColor
+vars.textColor_50s  // halves the saturation of textColor
+</code></pre>
+<h4 id="rotate-hue-with-h-suffix">Rotate hue with <code>h</code> suffix</h4>
+<pre><code>vars.textColor30h   // rotates the hue of textColor by 30°
+vars.textColor_90h  // rotates the hue of textColor by -90°
+</code></pre>
+<h4 id="set-opacity-with-o-suffix">Set Opacity with <code>o</code> suffix</h4>
+<p>Unlike the other modifiers, <code>o</code> simply sets the opacity of the
+resulting color to the value provided.</p>
+<pre><code>vars.textColor50o   // textColor with opacity set to 0.5
+</code></pre>
+<h2 id="more-to-follow">More to follow?</h2>
+<p>The more I use the <code>css</code> module, the more I like it and the more ideas I have
+to make it even better, but I have a very tight size/complexity target
+for <code>tosijs</code> so these new ideas really have to earn a spot. Perhaps the
+feature I have come closest to adding and then decided against was providing
+syntax-sugar for classs so that:</p>
+<pre><code>css({
+  _foo: {
+    color: &#39;red&#39;
+  }
+})
+</code></pre>
+<p>Would render:</p>
+<pre><code>.foo {
+  color: &#39;red&#39;
+}
+</code></pre>
+<p>But looking at the code I and others have written, the case for this is weak as most class
+declarations are not just bare classes. This doesn&#39;t help with declarations
+for <code>input.foo</code> or <code>.foo::after</code> or <code>.foo &gt; *</code> and now there&#39;d be things that
+look different which violates the &quot;principle of least surprise&quot;. So, no.</p>
+<h3 id="something-to-declare">Something to Declare</h3>
+<p>Where I am always looking to improve this module (and all of <code>tosijs</code>) is to
+do a better job of <strong>declaring</strong> things to improve autocomplete behavior and
+minimize casting and other Typescript antipatterns. E.g. adding a ton of
+declarations to <code>elements</code> and <code>css</code> has done wonders to reduce the need for
+stuff like <code>const nameElement = this.parts.nameField as unknown as HTMLInputElement</code>
+and prevent css property typos without adding a single byte to the size of
+the javascript payload.</p>
+<h2 id="stylesheetid-string-stylespec-tosistylesheet-htmlstyleelement">StyleSheet(id: string, styleSpec: TosiStyleSheet): HTMLStyleElement</h2>
+<p>Creates a <code>&lt;style&gt;</code> element (with the given <code>id</code>) in <code>document.head</code> and returns
+it, so you can remove or otherwise manage it later.</p>
+<p><strong>Calling it again with the same <code>id</code> updates that element in place</strong> and
+returns it, so it is safe to call on every theme change. The new spec replaces
+the old one: if the old one was a proxy, it stops driving the sheet.</p>
+<p><strong>If you pass a <code>tosi</code> proxy, the stylesheet is <em>observant</em>:</strong> change the proxy and
+the stylesheet regenerates <strong>in place</strong> — no re-rendering, no re-mounting, no
+manual plumbing. This is the intended way to build themes.</p>
+<pre><code>const { theme } = tosi({
+  theme: {
+    body: {
+      _brandColor: &#39;#3366cc&#39;,
+      _pageBg: &#39;white&#39;,
+    },
+  },
+})
+
+StyleSheet(&#39;theme&#39;, theme)
+
+// later — every rule derived from these variables updates immediately
+theme.body._brandColor = &#39;#cc3366&#39;
+</code></pre>
+<h3 id="computed-colors-recompute-too">Computed colors recompute too</h3>
+<p>Derived colors created through the <a href="#vars"><code>vars</code></a> sugar (<code>vars.brandColor50b</code>
+and friends) are <strong>registered</strong> when first referenced, and <strong>recomputed whenever
+an observant stylesheet changes</strong>. So a derived shade tracks its source variable
+without you wiring anything up: change <code>--brand-color</code> and every
+<code>--brand-colorNNb</code>/<code>s</code>/<code>h</code>/<code>o</code> derived from it is recalculated and rewritten
+(into a dedicated <code>tosijs-computed-colors</code> stylesheet).</p>
+<p>Change the brand color and <strong>everything derived from it follows</strong> — the shades,
+the borders, the hover states. Nothing here is re-rendered; one variable changes
+and the browser restyles:</p>
+<pre><code class="language-html">&lt;div class=&quot;theme-demo&quot;&gt;
+  &lt;label&gt;brand &lt;input type=&quot;color&quot; class=&quot;brand&quot; value=&quot;#3366cc&quot;&gt;&lt;/label&gt;
+  &lt;label&gt;page &lt;input type=&quot;color&quot; class=&quot;page&quot; value=&quot;#f4f4f8&quot;&gt;&lt;/label&gt;
+  &lt;div class=&quot;card&quot;&gt;
+    &lt;h4&gt;Card heading&lt;/h4&gt;
+    &lt;p&gt;Body text on a derived surface.&lt;/p&gt;
+    &lt;button class=&quot;primary&quot;&gt;Primary&lt;/button&gt;
+    &lt;button class=&quot;ghost&quot;&gt;Ghost&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+</code></pre>
+<pre><code class="language-js">import { tosi, StyleSheet, vars, elements } from &#39;tosijs&#39;
+
+const { demoTheme } = tosi({
+  demoTheme: {
+    body: {
+      _brand: &#39;#3366cc&#39;,
+      _page: &#39;#f4f4f8&#39;,
+    },
+  },
+})
+
+StyleSheet(&#39;dynamic-theme-demo&#39;, demoTheme)
+
+// every rule below is expressed in terms of the two variables above —
+// note the derived shades (brand_20b darker, brand30o alpha, page20b lighter)
+StyleSheet(&#39;dynamic-theme-demo-rules&#39;, {
+  &#39;.theme-demo&#39;: {
+    display: &#39;flex&#39;, flexDirection: &#39;column&#39;, gap: &#39;12px&#39;,
+    padding: &#39;16px&#39;, background: vars.page, borderRadius: &#39;8px&#39;,
+  },
+  &#39;.theme-demo label&#39;: { display: &#39;flex&#39;, gap: &#39;8px&#39;, alignItems: &#39;center&#39; },
+  &#39;.theme-demo .card&#39;: {
+    padding: &#39;16px&#39;, borderRadius: &#39;8px&#39;,
+    background: vars.page20b,
+    border: `2px solid ${vars.brand30o}`,
+    boxShadow: `0 2px 8px ${vars.brand30o}`,
+  },
+  &#39;.theme-demo h4&#39;: { margin: &#39;0 0 8px 0&#39;, color: vars.brand_20b },
+  &#39;.theme-demo button&#39;: {
+    padding: &#39;6px 14px&#39;, borderRadius: &#39;6px&#39;, cursor: &#39;pointer&#39;,
+    border: `1px solid ${vars.brand}`,
+  },
+  &#39;.theme-demo .primary&#39;: { background: vars.brand, color: vars.brand90b },
+  &#39;.theme-demo .ghost&#39;: { background: &#39;transparent&#39;, color: vars.brand_20b },
+})
+
+preview.querySelector(&#39;.brand&#39;).addEventListener(&#39;input&#39;, (event) =&gt; {
+  demoTheme.body._brand = event.target.value
+})
+preview.querySelector(&#39;.page&#39;).addEventListener(&#39;input&#39;, (event) =&gt; {
+  demoTheme.body._page = event.target.value
+})
+</code></pre>
+<p>This is the whole loop — proxy → stylesheet → derived colors → live DOM:</p>
+<pre><code class="language-test">const { tosi, StyleSheet, vars, elements, updates } = tosijs
+const { div } = elements
+
+test(&#39;changing a themed variable updates derived colors in the live DOM&#39;, async () =&gt; {
+  const { swatchTheme } = tosi({
+    swatchTheme: { body: { _swatchBase: &#39;#3366cc&#39; } },
+  })
+  const sheet = StyleSheet(&#39;swatch-theme-test&#39;, swatchTheme)
+
+  // referencing the derived var registers it for recomputation
+  const base = div({ style: { background: vars.swatchBase } })
+  const lighter = div({ style: { background: vars.swatchBase50b } })
+  preview.append(base, lighter)
+  await updates()
+  await waitMs(80) // let the microtask recompute + the browser restyle
+
+  const read = (el) =&gt; getComputedStyle(el).backgroundColor
+  const baseBefore = read(base)
+  const lighterBefore = read(lighter)
+
+  // the derived color resolved to a REAL color, and is not just the source
+  expect(lighterBefore).not.toBe(&#39;&#39;)
+  expect(lighterBefore).not.toBe(&#39;rgba(0, 0, 0, 0)&#39;)
+  expect(lighterBefore).not.toBe(baseBefore)
+
+  // now change the source variable through the proxy
+  swatchTheme.body._swatchBase = &#39;#cc3366&#39;
+  await updates()
+  await waitMs(80)
+
+  const baseAfter = read(base)
+  const lighterAfter = read(lighter)
+
+  expect(baseAfter).not.toBe(baseBefore) // the sheet regenerated in place
+  expect(lighterAfter).not.toBe(lighterBefore) // and the DERIVED color recomputed
+  expect(lighterAfter).not.toBe(baseAfter) // still a distinct shade
+
+  sheet.remove()
+  base.remove()
+  lighter.remove()
+})
+</code></pre>
+<h2 id="onstylesheetchangecallback---void---void">onStylesheetChange(callback: () =&gt; void): () =&gt; void</h2>
+<p>Registers a callback that fires whenever any observant stylesheet regenerates
+(i.e., when a proxy-backed <code>StyleSheet</code> detects a change and rewrites its CSS).
+Returns an unsubscribe function.</p>
+<pre><code>const unsub = onStylesheetChange(() =&gt; {
+  console.log(&#39;a stylesheet was updated&#39;)
+})
+
+// later
+unsub()
+</code></pre>
+
+  </article>
+  <nav class="doc-nav" aria-label="Documentation">
+  <ul>
+    <li><a class="doc-link" href="./">tosijs</a></li>
+    <li><a class="doc-link" href="start-here/">Start Here</a></li>
+    <li><a class="doc-link" href="Building-Apps/">Building Apps</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-managing-state" aria-label="Managing State"></button><a class="doc-link" href="managing-state/">Managing State</a></div>
+    <ul id="tosi-nav-managing-state">
+      <li><a class="doc-link" href="xin/">The Observer Proxy</a></li>
+      <li><a class="doc-link" href="path-listener/">Path Listener</a></li>
+      <li><a class="doc-link" href="metadata/">Metadata</a></li>
+      <li><a class="doc-link" href="hot-reload/">Hot Reload</a></li>
+      <li><a class="doc-link" href="share/">Cross-Tab State</a></li>
+      <li><a class="doc-link" href="sync/">Network Sync</a></li>
+    </ul></li>
+    <li class="nav-branch -open"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="true" aria-controls="tosi-nav-building-the-dom" aria-label="Building the DOM"></button><a class="doc-link" href="building-the-dom/">Building the DOM</a></div>
+    <ul id="tosi-nav-building-the-dom">
+      <li><a class="doc-link" href="elements/">Element Creators</a></li>
+      <li class="nav-branch -open"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="true" aria-controls="tosi-nav-css" aria-label="CSS"></button><a class="doc-link current" href="css/" aria-current="page">CSS</a></div>
+      <ul id="tosi-nav-css">
+        <li><a class="doc-link" href="color/">Color</a></li>
+      </ul></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-component" aria-label="Web Components"></button><a class="doc-link" href="component/">Web Components</a></div>
+      <ul id="tosi-nav-component">
+        <li><a class="doc-link" href="blueprint-loader/">Blueprints</a></li>
+        <li><a class="doc-link" href="form-validation/">Form Validation</a></li>
+      </ul></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-binding-to-the-dom" aria-label="Binding to the DOM"></button><a class="doc-link" href="binding-to-the-dom/">Binding to the DOM</a></div>
+    <ul id="tosi-nav-binding-to-the-dom">
+      <li><a class="doc-link" href="bind-vs-observe/">Why bind, and when to use observe</a></li>
+      <li><a class="doc-link" href="bind/">Custom Bindings and Events</a></li>
+      <li><a class="doc-link" href="bindings/">Built-in Bindings</a></li>
+      <li><a class="doc-link" href="list-binding/">Array Bindings</a></li>
+      <li><a class="doc-link" href="declarative-binding/">Bindings in Markup</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-entry-points" aria-label="Entry Points"></button><a class="doc-link" href="entry-points/">Entry Points</a></div>
+    <ul id="tosi-nav-entry-points">
+      <li><a class="doc-link" href="index-core/">tosijs/core (slim entry)</a></li>
+      <li><a class="doc-link" href="index-state/">tosijs/state (DOM-free)</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-utilities" aria-label="Utilities"></button><a class="doc-link" href="utilities/">Utilities</a></div>
+    <ul id="tosi-nav-utilities">
+      <li><a class="doc-link" href="more-math/">More Math</a></li>
+      <li><a class="doc-link" href="throttle/">Throttle &amp; Debounce</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="React/">React and tosijs</a></li>
+    <li><a class="doc-link" href="Angular/">Angular and tosijs</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-one-user-interface" aria-label="One User Interface"></button><a class="doc-link" href="one-user-interface/">One User Interface</a></div>
+    <ul id="tosi-nav-one-user-interface">
+      <li><a class="doc-link" href="derived-surface/">The Derived Surface</a></li>
+      <li><a class="doc-link" href="agent-surface/">The Agent Surface</a></li>
+      <li><a class="doc-link" href="trust-and-transports/">Trust &amp; Transports</a></li>
+      <li><a class="doc-link" href="headless-embodiment/">Headless Embodiment</a></li>
+      <li><a class="doc-link" href="plan-and-prior-art/">Plan &amp; Prior Art</a></li>
+      <li><a class="doc-link" href="audit/">Accessibility Audit</a></li>
+      <li><a class="doc-link" href="agent/">Agent API Reference</a></li>
+      <li><a class="doc-link" href="contract/">Contract Harness</a></li>
+      <li><a class="doc-link" href="contract-check/">Contract Validation</a></li>
+      <li><a class="doc-link" href="schematic/">schematic (EXPERIMENTAL)</a></li>
+      <li><a class="doc-link" href="index-agent/">tosijs/agent</a></li>
+      <li><a class="doc-link" href="webmcp/">WebMCP</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="Migration/">Upgrading and Migration</a></li>
+    <li><a class="doc-link" href="development/">Development</a></li>
+    <li><a class="doc-link" href="history/">tosijs history</a></li>
+  </ul>
+  </nav>
+  <ul class="doc-navbar">
+    <li><a href="https://ui.tosijs.net" data-icon="tosi">tosijs-ui</a></li>
+    <li><a href="https://discord.com/invite/ramJ9rgky5" data-icon="discord">discord</a></li>
+    <li><a href="https://loewald.com" data-icon="blog">blog</a></li>
+    <li><a href="https://github.com/tonioloewald/tosijs" data-icon="github">github</a></li>
+    <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
+  </ul>
+  </tosi-doc-system>
+  <script src="iife.js?v=5412b281ef60"></script>
+</body>
+</html>

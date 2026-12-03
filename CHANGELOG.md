@@ -163,6 +163,15 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
 
   The budgets for the first four came down by 250 with it. `state.js` grew
   by the `https://` on the long-list link.
+- **The shipped `llms.txt` follows [llmstxt.org](https://llmstxt.org/)**: an
+  H1, the description as a `>` summary, then the pages. It comes from the doc
+  system in tosijs-ui, which this repo now builds its site with at 1.20.1
+  (was 1.16.38). The site also gains `llms-full.txt`, the whole manual as one
+  markdown file, and a `/page.html` copy of every page for hosts that resolve
+  extensionless paths. Nothing in the library's bundles changed. Two
+  build-only advisories (cross-spawn GHSA-ghv9-86vm-4v8m, ws
+  GHSA-37g9-w4hg-h9qr, both reached through dev tooling) are cleared by
+  `overrides` pins to the patched releases.
 
 ### Removed
 

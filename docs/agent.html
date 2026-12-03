@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    document.documentElement.classList.add('tosi-js')
+    document.addEventListener('click', function (e) {
+      if (customElements.get('tosi-doc-system')) return
+      var b = e.target.closest && e.target.closest('.doc-nav .nav-toggle')
+      if (!b) return
+      var open = b.closest('.nav-branch').classList.toggle('-open')
+      b.setAttribute('aria-expanded', String(open))
+    })
+    try {
+      var p = JSON.parse(localStorage.getItem('tosi-doc-system-prefs') || '{}')
+      var t = p.theme || 'system'
+      if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
+        document.documentElement.classList.add('darkmode')
+      if (p.highContrast) document.documentElement.classList.add('high-contrast')
+      if (p.style && /^[a-z-]+$/.test(p.style))
+        document.documentElement.classList.add('tosi-style-' + p.style)
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="doc-system.css?v=5412b281ef60" data-tosi-doc-system />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
+  <title>Agent API Reference — tosijs</title>
+  <meta name="description" content="EXPERIMENTAL agent interface: expose a tosijs app&#39;s state, wiring, and actions to AI agents (and test harnesses) as a described, observable, path-addressed surface." />
+  <link rel="canonical" href="https://tosijs.net/agent/" />
+  <link rel="alternate" type="text/markdown" href="index.md" title="Agent API Reference — tosijs (markdown)" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="tosijs" />
+  <meta property="og:title" content="Agent API Reference — tosijs" />
+  <meta property="og:description" content="EXPERIMENTAL agent interface: expose a tosijs app&#39;s state, wiring, and actions to AI agents (and test harnesses) as a described, observable, path-addressed surface." />
+  <meta property="og:url" content="https://tosijs.net/agent/" />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Agent API Reference","description":"EXPERIMENTAL agent interface: expose a tosijs app's state, wiring, and actions to AI agents (and test harnesses) as a described, observable, path-addressed surface.","url":"https://tosijs.net/agent/","inLanguage":"en","dateModified":"2026-11-28T10:19:00+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"One User Interface","item":"https://tosijs.net/one-user-interface/"},{"@type":"ListItem","position":2,"name":"Agent API Reference","item":"https://tosijs.net/agent/"}]}</script>
+  <link rel="icon" href="favicon.svg" />
+<script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
+</head>
+<body>
+  <tosi-doc-system docs="docs.json?v=b60104bd7f91" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <article class="doc-content" data-doc="agent.ts">
+<h1 id="agent-api-reference-experimental">Agent API Reference (EXPERIMENTAL)</h1>
+<p><code>enableAgentInterface()</code> turns a tosijs app&#39;s existing records — the state
+registry, the binding wiring, the event handlers — into a described,
+path-addressed surface for <em>non-human users</em>: AI agents, test harnesses,
+automation. Nothing is recorded that tosijs doesn&#39;t already know; <code>describe()</code>
+assembles the picture on demand.</p>
+<p><strong>Nothing is exposed until you say so.</strong> Say what an agent may see, and that
+is exactly what it sees:</p>
+<pre><code>import { tosi, enableAgentInterface } from &#39;tosijs&#39;
+
+const { app } = tosi({ app: { cart: [], filter: &#39;&#39;, addItem() {} } })
+
+const agent = enableAgentInterface({
+  expose: {
+    roots: [app.cart, app.filter],
+    actions: [app.addItem, app.checkout],
+    write: true, // omit for scoped reads with no writes
+  },
+})
+
+agent.describe()          // roots, wiring (elements ↔ paths ↔ handlers), actions
+agent.read(app.filter)    // serializable value
+agent.observe(app.cart, (path) =&gt; { ... }) // push; returns un-observe
+agent.changes(cursor)     // turn-based drain: final value per changed path
+await agent.when(app.order.status, (s) =&gt; s === &#39;confirmed&#39;) // await a condition
+await agent.settled()     // await quiet — read what it could NOT see, below
+agent.write(app.filter, &#39;milk&#39;) // through the same observers as any write
+agent.call(app.addItem, &#39;buy milk&#39;)           // invoke an action by path
+agent.log()               // the audit trail
+</code></pre>
+<p><strong>Paths or proxies, everywhere.</strong> Every verb and every manifest entry takes
+either — <code>agent.read(app.filter)</code> and <code>agent.read(&#39;app.filter&#39;)</code> are the same
+call, because the proxy already carries its path. Prefer the proxy: it survives
+a rename and it cannot be misspelled. Strings remain fully supported, and are
+what you want when the path arrives from outside the program (a tool call, a
+config file, a wire message).</p>
+<p><strong>Every record in <code>describe().wiring</code> has a <code>key</code>.</strong> Refer back to a control by
+its key, not its index: the index moves whenever the list changes (a row is
+added, a section renders), the key does not. A key lasts while the element
+exists <em>and</em> stays bound to the same paths. It changes when the element is
+replaced. In a virtual list, rows that stay on screen keep their elements
+across scrolls; a row that scrolls out is discarded, and one that scrolls in is
+cloned fresh from the template (faster than cleaning up and reusing an old
+row). So a row&#39;s key lasts while it stays on screen. It also
+changes if an element is ever re-pointed at different paths, so a key never
+follows an element to different data. Keys are opaque (<code>k1</code>, <code>k2</code>, …): they
+say nothing about paths or position.</p>
+<p>Anything that is <em>neither</em> — a plain object, a raw value read out of the tree —
+is <strong>refused</strong>, with <code>kind: &#39;path&#39;</code>. It used to be coerced with <code>String()</code>, so
+<code>roots: [app.cart]</code> declared a root named <code>&quot;[object Object]&quot;</code> and every read
+then failed as out-of-scope: a broken manifest whose error blamed the reader.
+Worse for a scalar, where <code>String()</code> yields the <em>value</em>, so <code>read(app.filter)</code>
+quietly read whatever path the filter text happened to spell.</p>
+<p>Undeclared state is not redacted, it is <strong>absent</strong>: it never enters the map,
+the elements bound to it never appear in <code>wiring</code>, and every verb refuses the
+path. A manifest scopes <strong>sight</strong>, not reach — <code>roots</code> says what may be seen,
+<code>write: true</code> is a separate grant to change it, and declared <code>actions</code> stay
+callable either way. <code>describe().writable</code> reports which you have.</p>
+<p>While developing, one word opens everything:</p>
+<pre><code>const dev = enableAgentInterface({ expose: &#39;all&#39; }) // and warns that it did
+</code></pre>
+<p><code>enableAgentInterface()</code> with no manifest is legal and <strong>exposes nothing</strong> —
+<code>describe()</code> reports an empty app and every verb refuses. That is deliberate:
+the default used to be read-only over the <em>entire registry</em>, which is how four
+separate secret leaks became reachable through one unargumented call. Scope is
+the control; the redaction described below is defence in depth beneath it.</p>
+<h2 id="settled--what-it-means-and-what-it-does-not"><code>settled()</code> — what it means, and what it does not</h2>
+<p>After an action, an agent often needs to know when it is safe to look again.
+<strong>If you know what you are waiting for, use <code>when()</code></strong>: it waits for that
+exact condition and is right every time. <code>settled()</code> is for when you don&#39;t.</p>
+<pre><code>const r = await agent.settled({ timeout: 5000, quietMs: 50 })
+// { settled: true, waitedMs: 63, quietMs: 50,
+//   covers: [&#39;state-notifications&#39;, &#39;state-quiet&#39;, &#39;component-renders&#39;, &#39;agent-calls&#39;],
+//   notCovered: [&#39;network&#39;, &#39;timers&#39;, &#39;external-async&#39;, &#39;list-throttle&#39;,
+//                &#39;share-sync&#39;, &#39;unbound-dom&#39;] }
+</code></pre>
+<p><strong><code>settled: true</code> means exactly this:</strong> at the moment it resolved, tosijs had
+nothing pending <em>that it knows about</em>, and no state this surface can see had
+changed for <code>quietMs</code>. &quot;Nothing pending&quot; is the four items in <code>covers</code>:</p>
+<table>
+<thead>
+<tr>
+<th><code>covers</code></th>
+<th></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>state-notifications</code></td>
+<td>every queued observer and binding notification has been delivered (<code>bind()</code>&#39;s DOM updates happen there)</td>
+</tr>
+<tr>
+<td><code>state-quiet</code></td>
+<td>no visible state changed during the last <code>quietMs</code> — the window starts when you call, never earlier</td>
+</tr>
+<tr>
+<td><code>component-renders</code></td>
+<td>no <code>Component</code> render is queued</td>
+</tr>
+<tr>
+<td><code>agent-calls</code></td>
+<td>every promise <strong>returned</strong> by an action started through <em>this surface&#39;s</em> <code>call()</code> has settled</td>
+</tr>
+</tbody></table>
+<p><strong>It does not mean</strong> that the app is idle, that data has loaded, that a request
+has finished, that the screen has painted, or that nothing will change a
+millisecond later. tosijs can only vouch for work it queues or starts itself.
+Everything else is listed in <code>notCovered</code>, on every result, settled or not:</p>
+<table>
+<thead>
+<tr>
+<th><code>notCovered</code></th>
+<th>why tosijs cannot see it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>network</code></td>
+<td>a request in flight is not state until its result is written, which can happen after <code>settled</code> resolves</td>
+</tr>
+<tr>
+<td><code>timers</code></td>
+<td><code>setTimeout</code>, <code>setInterval</code> and animation-frame loops outside tosijs</td>
+</tr>
+<tr>
+<td><code>external-async</code></td>
+<td>async work tosijs did not start — <strong>including work an action starts without returning its promise</strong></td>
+</tr>
+<tr>
+<td><code>list-throttle</code></td>
+<td>a <code>bindList</code>&#39;s throttled DOM update changes the DOM, not state</td>
+</tr>
+<tr>
+<td><code>share-sync</code></td>
+<td><code>share()</code> / <code>sync()</code> outbound queues</td>
+</tr>
+<tr>
+<td><code>unbound-dom</code></td>
+<td>DOM changed outside bindings, CSS transitions and animations, paint</td>
+</tr>
+<tr>
+<td><code>out-of-scope-state</code></td>
+<td>under a manifest only: undeclared state is deliberately not watched, because waiting on it would disclose that it changed</td>
+</tr>
+</tbody></table>
+<p><strong>Under a manifest, only <code>state-quiet</code> is scoped.</strong> <code>state-notifications</code> and
+<code>component-renders</code> are page-wide: tosijs&#39;s notification queue and render
+queue are shared by the whole page, so a render caused by undeclared state can
+delay <code>settled</code>, and on a timeout <code>pending.renders</code> counts it. That reveals
+<em>that</em> something rendered, never which path or what value; if that timing is
+sensitive for your app, do not expose <code>settled</code> to an agent you do not trust.</p>
+<p>Each of those is pinned by a test in which <code>settled</code> resolves <strong>true while that
+work is still pending</strong>, so the limits are part of the contract, not a caveat.
+<strong>Pass <code>notCovered</code> on</strong> to whatever trusts the answer (a test runner, a model),
+rather than turning the result into a bare yes.</p>
+<p>Two things make an app easier to settle: return the promise from an async
+action (then <code>agent-calls</code> covers it), and when you know the end state, wait
+for it with <code>when()</code> instead. <code>settled: false</code> is not an error: it resolves with
+<code>reason: &#39;timeout&#39;</code> and a <code>pending</code> summary of what was still busy. It rejects
+only for bad options or a surface revoked while waiting. While the page is
+hidden, animation frames stop, so a queued render keeps it unsettled until the
+page is visible again.</p>
+<h2 id="secrets">Secrets</h2>
+<blockquote>
+<p>⚠️ <strong><code>data-tosi-secret</code> is badly named and the name will change.</strong> It marks
+what <em>this library</em> must not copy into a description. It is <strong>not a security
+boundary and cannot be one</strong>: everything it covers is ordinary client-side
+DOM, readable with one <code>querySelector</code> by any script in your origin, any
+extension, and anyone with devtools — whatever tosijs does.</p>
+<p>Worse, <strong>it is an attribute, so it is a signpost.</strong>
+<code>document.querySelectorAll(&#39;[data-tosi-secret]&#39;)</code> hands a reader your own
+curation of which parts of the page you considered sensitive. That judgement
+is work an attacker would otherwise have to do. Nothing here is disclosed
+that was not already reachable — but the marker tells you where to look.</p>
+<p>So: <strong>mark as little as possible, and do not reach for it as protection.</strong>
+The actual control is <code>expose</code> — what the surface is willing to describe at
+all — and the CLOSED default beneath it. This mechanism is defence in depth
+for the case where a description <strong>leaves the origin</strong> (a model-context host
+receiving <code>tosi_describe</code>); against anything running <em>in</em> the page it buys
+you nothing. A rename, and a way to declare withholding in code rather than
+in markup, are planned for 1.12.0.</p>
+</blockquote>
+<p>A path bound to a password field, a <code>cc-*</code> autocomplete, a hidden CSRF token,
+or anything you mark <code>data-tosi-secret</code> is withheld — it reads back as the
+sentinel <code>⟨secret⟩</code> rather than its value:</p>
+<pre><code>input({ type: &#39;password&#39;, bindValue: app.login.password })
+
+agent.read(&#39;app.login.password&#39;)  // &#39;⟨secret⟩&#39;
+agent.read(&#39;app.login&#39;)           // { user: &#39;ada&#39;, password: &#39;⟨secret⟩&#39; }
+</code></pre>
+<p>This matters for what you DID expose — an undeclared path is absent, not
+redacted, so redaction is what protects a secret sitting <em>inside</em> a declared
+root (and it is the only thing protecting you under <code>expose: &#39;all&#39;</code>).</p>
+<p><strong>And <code>describe()</code> withholds the element&#39;s own content, not just its bound
+value.</strong> A secret-marked element — or any element inside a
+<code>data-tosi-secret</code> region — publishes its tag, role, name, bound path and
+geometry, but <em>not</em> its <code>href</code>, <code>placeholder</code>, <code>title</code>/<code>alt</code>-derived name,
+<code>aria-description</code> or a toggle&#39;s <code>checked</code> state. A reset-link token lives in
+an <code>href</code>, not in a bound path, and until 1.10.2 it travelled in cleartext
+beside a <code>text</code> field that had been correctly withheld. The record carries
+<code>secret: true</code> so a consumer can tell suppression from absence.</p>
+<p>An <strong><code>aria-label</code> survives</strong> — it is authored to be announced, and dropping it
+would make every secret control anonymous to assistive tech and to the audit.
+Names survive secrecy; content and live state do not.</p>
+<p><strong>Secrecy is a property of the PATH, not of an element.</strong> Marking one control
+secret withholds that path everywhere it surfaces — <code>read</code>, <code>describe</code>,
+<code>changes</code>, <code>when</code> — including from <em>other</em> elements bound to the same path,
+and from every field beneath it if the path names an object. It is also
+one-way for the session: a path that was ever secret stays secret, because the
+alternative is a window in which it isn&#39;t.</p>
+<blockquote>
+<p>⚠️ <strong>The path has to be LEARNED first, and that is where the gap is.</strong>
+tosijs discovers a secret path by finding a secret control and looking for
+the binding that feeds it: on the control, on its immediate parent, through
+a wrapping <code>&lt;label&gt;</code>, on its owning <code>&lt;form&gt;</code>, or across one shadow boundary.
+<strong>Where the binding sits somewhere else, the path is never learned and the
+value reads back in cleartext.</strong> Known-uncovered as of 1.10.2, each verified
+by execution:</p>
+<ul>
+<li>a <strong>custom element</strong> carrying <code>data-tosi-secret</code> inside a bound <code>&lt;form&gt;</code>
+(<code>el.form</code> is undefined on custom elements; a form-associated one keeps its
+owner on <code>internals.form</code>, unreachable from outside) — so an explicit
+marker is currently <em>weaker</em> than the heuristic</li>
+<li>a <strong>shadow component containing a password</strong>, inside a bound <code>&lt;form&gt;</code></li>
+<li>a <strong>light-DOM container two or more levels up</strong> with no <code>&lt;form&gt;</code> between</li>
+</ul>
+<p>Tracked as <a href="https://github.com/tonioloewald/tosijs/issues/41">tosijs#41</a>.</p>
+<p><strong>The reliable form is to mark the element that CARRIES THE BINDING, or any
+ancestor of it</strong> — not the control. Discovery works outward from a secret
+control looking for a binding; marking the <em>binding&#39;s</em> element instead means
+there is nothing to discover.</p>
+<p>⚠️ A previous version of this note said <em>&quot;marking the control itself, or its
+immediate wrapper, works in all of these&quot;</em>. <strong>The first half is false in ALL
+THREE shapes above, and it shipped in 1.10.2.</strong> Verified by executing the
+published build: marking the control returns the value in cleartext for the
+custom element, the shadow component <em>and</em> the two-levels-up container. The
+marker is only a <em>hint to discovery</em>, and discovery is precisely what fails in
+each of these — an explicit marker is weaker than the heuristic, which bullet
+one already said. The &quot;immediate wrapper&quot; half is true only where that
+wrapper happens to BE the bound element, which is the rule above stated in a
+way that holds by accident. <strong>If you marked a control on the strength of the
+old advice, re-check it.</strong></p>
+</blockquote>
+<p><strong>What this is for, and what it is not.</strong> It is not a defence against script
+running in your page — that code can read the state directly and never asks
+the agent surface. It exists because <code>describe()</code> output is <em>designed to
+leave the machine</em>: it is assembled to be handed to a model, and typically an
+off-device one. The guarantee is &quot;tosijs will not volunteer your secrets into
+that channel&quot;, not &quot;your secrets are safe from an attacker with code
+execution&quot;. Scope is the real control — declare a manifest, and keep
+secrets out of the roots you expose.</p>
+<p><strong>Shadow roots are covered (since 1.10.0).</strong> Every secret scan used to be
+light-DOM only — <code>querySelectorAll</code> and <code>closest</code> both stop at a shadow
+boundary — while the <em>write</em> path deliberately crosses it. So a password
+inside a styled <code>Component</code> wrote to state normally and was never redacted:
+<code>read</code>, <code>changes</code> and <code>describe</code> all returned it in cleartext, against the
+guarantee above, for anything using the supported shadow-DOM pattern. Three
+things now cross the boundary: the document sweep descends into open shadow
+trees, a <code>[data-tosi-secret]</code> region marks the paths bound <em>inside</em> it (it
+previously withheld rendered content while leaving <code>read()</code> of the same path
+in cleartext — half of what its name promises), and a component that renders
+a secret control marks the path bound on its own <strong>host</strong>, which is where such
+a binding actually lives. Closed shadow roots stay invisible, correctly:
+nothing outside can bind into one either.</p>
+<blockquote>
+<p><strong>A path is resolved to one spelling before any gate sees it</strong> (tosijs#32,
+#52). A place has several valid spellings: a key is <code>app.login</code> or
+<code>app[=login]</code>; a row is <code>rows[0]</code>, <code>rows.0</code>, or <code>rows[label=work]</code> for any
+property. All of them resolve to the same value, so all of them get the
+same answer here: <code>read</code>, <code>write</code>, <code>call</code>, <code>observe</code> and <code>when</code> turn the
+path they are given into its canonical spelling (dotted keys, and a row
+spelled the way its list binding spells it) and use that for every check
+and for the operation itself. A refusal quotes the canonical spelling.
+Until this was done, each gate recognised the spelling a binding happened
+to use: <code>read(&#39;app[=login].password&#39;)</code> returned what
+<code>read(&#39;app.login.password&#39;)</code> withholds, <code>write(&#39;app[=checkout]&#39;, x)</code> turned
+a declared action into data, and <code>write(&#39;app.gate[=level]&#39;, x)</code> skipped an
+inline contract.</p>
+<p>A spelling that names nothing (a malformed index such as <code>rows[ 0]</code>) is not
+resolved: it reads <code>undefined</code>, and a write to it throws.</p>
+<p><strong>Still open:</strong> a write to a PARENT path skips an inline contract declared
+on a field beneath it. Treat the redaction as defence in depth beneath
+manifest scoping, not as the boundary itself.</p>
+</blockquote>
+<blockquote>
+<p><strong>Scope withholds what tosijs can trace to a path — not text you wrote into
+the page.</strong> Under a manifest, <code>describe()</code>&#39;s structural tier maps headings and
+landmarks. A heading <strong>bound</strong> to an undeclared path (or containing such a
+binding) publishes no text, and its record carries <code>textWithheld: true</code> so the
+absence reads as withheld rather than empty. An <strong>unbound</strong> heading&#39;s text is
+published: it has no path, so there is nothing for scope to check —
+including when the text was interpolated from state at creation time:</p>
+<pre><code>h2(`Reset token: ${app.token.value}`)   // published: a copy, not a binding
+h2({ bindText: &#39;app.token&#39; })          // withheld: scope sees the path
+</code></pre>
+<p>This is deliberate. Withholding every unbound heading under a manifest would
+withhold the page&#39;s structure, which is most of what makes the map useful.
+To keep authored text out, bind it, or mark the heading <code>data-tosi-secret</code> or
+<code>aria-hidden</code>. <code>describe({ structure: false })</code> is <strong>not</strong> an author control —
+it is the describing caller&#39;s option.</p>
+</blockquote>
+<p>One call is the whole story: where the browser provides a WebMCP host
+(<code>document.modelContext</code>), <code>enableAgentInterface()</code> also registers the
+generated tool set automatically — <code>agent.webmcp</code> is the receipt, and
+<code>webmcp: false</code> opts out. No host, no-op.</p>
+<blockquote>
+<p><strong>🚧 CONTRACTS ARE IN FLUX.</strong> <code>ComponentMap</code> / <code>static contract</code> /
+<code>expose.contract</code> will change shape without a deprecation cycle while the
+layering questions settle (tosijs#29, #30) — how <code>contract.attributes</code> and
+<code>initAttributes</code> divide the work, and whether an integrator&#39;s overlay may
+embellish a component&#39;s own declaration rather than replace it. Changes land
+in patch and minor releases and are called out in the CHANGELOG. For stable
+attribute declaration today, use <code>static initAttributes</code>; since 1.8.1 it is
+described to agents identically.</p>
+<p><strong>EXPERIMENTAL.</strong> Shapes and names may change. The surface is deliberately
+protocol-neutral — MCP / WebMCP adapters sit on top of it; the WebMCP
+auto-registration is a convenience over that adapter, not a dependency.</p>
+</blockquote>
+
+  </article>
+  <nav class="doc-nav" aria-label="Documentation">
+  <ul>
+    <li><a class="doc-link" href="./">tosijs</a></li>
+    <li><a class="doc-link" href="start-here/">Start Here</a></li>
+    <li><a class="doc-link" href="Building-Apps/">Building Apps</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-managing-state" aria-label="Managing State"></button><a class="doc-link" href="managing-state/">Managing State</a></div>
+    <ul id="tosi-nav-managing-state">
+      <li><a class="doc-link" href="xin/">The Observer Proxy</a></li>
+      <li><a class="doc-link" href="path-listener/">Path Listener</a></li>
+      <li><a class="doc-link" href="metadata/">Metadata</a></li>
+      <li><a class="doc-link" href="hot-reload/">Hot Reload</a></li>
+      <li><a class="doc-link" href="share/">Cross-Tab State</a></li>
+      <li><a class="doc-link" href="sync/">Network Sync</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-building-the-dom" aria-label="Building the DOM"></button><a class="doc-link" href="building-the-dom/">Building the DOM</a></div>
+    <ul id="tosi-nav-building-the-dom">
+      <li><a class="doc-link" href="elements/">Element Creators</a></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-css" aria-label="CSS"></button><a class="doc-link" href="css/">CSS</a></div>
+      <ul id="tosi-nav-css">
+        <li><a class="doc-link" href="color/">Color</a></li>
+      </ul></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-component" aria-label="Web Components"></button><a class="doc-link" href="component/">Web Components</a></div>
+      <ul id="tosi-nav-component">
+        <li><a class="doc-link" href="blueprint-loader/">Blueprints</a></li>
+        <li><a class="doc-link" href="form-validation/">Form Validation</a></li>
+      </ul></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-binding-to-the-dom" aria-label="Binding to the DOM"></button><a class="doc-link" href="binding-to-the-dom/">Binding to the DOM</a></div>
+    <ul id="tosi-nav-binding-to-the-dom">
+      <li><a class="doc-link" href="bind-vs-observe/">Why bind, and when to use observe</a></li>
+      <li><a class="doc-link" href="bind/">Custom Bindings and Events</a></li>
+      <li><a class="doc-link" href="bindings/">Built-in Bindings</a></li>
+      <li><a class="doc-link" href="list-binding/">Array Bindings</a></li>
+      <li><a class="doc-link" href="declarative-binding/">Bindings in Markup</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-entry-points" aria-label="Entry Points"></button><a class="doc-link" href="entry-points/">Entry Points</a></div>
+    <ul id="tosi-nav-entry-points">
+      <li><a class="doc-link" href="index-core/">tosijs/core (slim entry)</a></li>
+      <li><a class="doc-link" href="index-state/">tosijs/state (DOM-free)</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-utilities" aria-label="Utilities"></button><a class="doc-link" href="utilities/">Utilities</a></div>
+    <ul id="tosi-nav-utilities">
+      <li><a class="doc-link" href="more-math/">More Math</a></li>
+      <li><a class="doc-link" href="throttle/">Throttle &amp; Debounce</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="React/">React and tosijs</a></li>
+    <li><a class="doc-link" href="Angular/">Angular and tosijs</a></li>
+    <li class="nav-branch -open"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="true" aria-controls="tosi-nav-one-user-interface" aria-label="One User Interface"></button><a class="doc-link" href="one-user-interface/">One User Interface</a></div>
+    <ul id="tosi-nav-one-user-interface">
+      <li><a class="doc-link" href="derived-surface/">The Derived Surface</a></li>
+      <li><a class="doc-link" href="agent-surface/">The Agent Surface</a></li>
+      <li><a class="doc-link" href="trust-and-transports/">Trust &amp; Transports</a></li>
+      <li><a class="doc-link" href="headless-embodiment/">Headless Embodiment</a></li>
+      <li><a class="doc-link" href="plan-and-prior-art/">Plan &amp; Prior Art</a></li>
+      <li><a class="doc-link" href="audit/">Accessibility Audit</a></li>
+      <li><a class="doc-link current" href="agent/" aria-current="page">Agent API Reference</a></li>
+      <li><a class="doc-link" href="contract/">Contract Harness</a></li>
+      <li><a class="doc-link" href="contract-check/">Contract Validation</a></li>
+      <li><a class="doc-link" href="schematic/">schematic (EXPERIMENTAL)</a></li>
+      <li><a class="doc-link" href="index-agent/">tosijs/agent</a></li>
+      <li><a class="doc-link" href="webmcp/">WebMCP</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="Migration/">Upgrading and Migration</a></li>
+    <li><a class="doc-link" href="development/">Development</a></li>
+    <li><a class="doc-link" href="history/">tosijs history</a></li>
+  </ul>
+  </nav>
+  <ul class="doc-navbar">
+    <li><a href="https://ui.tosijs.net" data-icon="tosi">tosijs-ui</a></li>
+    <li><a href="https://discord.com/invite/ramJ9rgky5" data-icon="discord">discord</a></li>
+    <li><a href="https://loewald.com" data-icon="blog">blog</a></li>
+    <li><a href="https://github.com/tonioloewald/tosijs" data-icon="github">github</a></li>
+    <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
+  </ul>
+  </tosi-doc-system>
+  <script src="iife.js?v=5412b281ef60"></script>
+</body>
+</html>

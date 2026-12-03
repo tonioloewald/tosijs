@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    document.documentElement.classList.add('tosi-js')
+    document.addEventListener('click', function (e) {
+      if (customElements.get('tosi-doc-system')) return
+      var b = e.target.closest && e.target.closest('.doc-nav .nav-toggle')
+      if (!b) return
+      var open = b.closest('.nav-branch').classList.toggle('-open')
+      b.setAttribute('aria-expanded', String(open))
+    })
+    try {
+      var p = JSON.parse(localStorage.getItem('tosi-doc-system-prefs') || '{}')
+      var t = p.theme || 'system'
+      if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
+        document.documentElement.classList.add('darkmode')
+      if (p.highContrast) document.documentElement.classList.add('high-contrast')
+      if (p.style && /^[a-z-]+$/.test(p.style))
+        document.documentElement.classList.add('tosi-style-' + p.style)
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="doc-system.css?v=5412b281ef60" data-tosi-doc-system />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
+  <title>Custom Bindings and Events — tosijs</title>
+  <meta name="description" content="bind() syncs application state to DOM elements via path-based observers. Plus on() for event handlers and touchElement() for forced updates." />
+  <link rel="canonical" href="https://tosijs.net/bind/" />
+  <link rel="alternate" type="text/markdown" href="index.md" title="Custom Bindings and Events — tosijs (markdown)" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="tosijs" />
+  <meta property="og:title" content="Custom Bindings and Events — tosijs" />
+  <meta property="og:description" content="bind() syncs application state to DOM elements via path-based observers. Plus on() for event handlers and touchElement() for forced updates." />
+  <meta property="og:url" content="https://tosijs.net/bind/" />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Custom Bindings and Events","description":"bind() syncs application state to DOM elements via path-based observers. Plus on() for event handlers and touchElement() for forced updates.","url":"https://tosijs.net/bind/","inLanguage":"en","dateModified":"2026-11-27T19:20:43+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Binding to the DOM","item":"https://tosijs.net/binding-to-the-dom/"},{"@type":"ListItem","position":2,"name":"Custom Bindings and Events","item":"https://tosijs.net/bind/"}]}</script>
+  <link rel="icon" href="favicon.svg" />
+<script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
+</head>
+<body>
+  <tosi-doc-system docs="docs.json?v=b60104bd7f91" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <article class="doc-content" data-doc="bind.ts">
+<h1 id="custom-bindings-and-events-bind-on">Custom Bindings and Events (bind, on)</h1>
+<p><code>bind()</code> lets you synchronize data / application state to the user-interface reliably,
+efficiently, and with a minimum of code.</p>
+<blockquote>
+<p>The design goal of <code>bind</code> is to eliminate most of the code used to sync state to and
+from the UI (DOM elements) making code simpler, faster, and more reliable.</p>
+</blockquote>
+<h2 id="an-aside-on-reactive-programming-vs-the-observer-model">An Aside on Reactive Programming vs. the Observer Model</h2>
+<p>A good deal of front-end code deals with keeping the application&#39;s
+state synchronized with the user-interface. One approach to this problem
+is <a href="https://en.wikipedia.org/wiki/Reactive_programming">Reactive Programming</a>
+as exemplified by <a href="https://reactjs.org">React</a> and its many imitators.</p>
+<p><code>tosijs</code> works very well with React via the <a href="https://github.com/tonioloewald/react-tosijs">useTosi</a> React &quot;hook&quot;.
+But <code>tosijs</code> is not designed for &quot;reactive programming&quot; and in fact &quot;hooks&quot; aren&#39;t
+&quot;reactive&quot; at all, so much as an example of the &quot;observer&quot; or &quot;pub/sub&quot; pattern.</p>
+<p><code>tosijs</code> is a &quot;path-observer&quot; in that it&#39;s an implementation of the
+<a href="https://en.wikipedia.org/wiki/Observer_pattern">Observer Pattern</a>
+where <strong>path strings</strong> serve as a level of <em>indirection</em> to the things observed.
+This allows data to be &quot;observed&quot; before it exists, which in particular <em>decouples</em> the setup
+of the user interface from the initialization of data and allows user interfaces
+built with <code>tosijs</code> to be <em>deeply asynchronous</em>.</p>
+<h2 id="bind"><code>bind()</code></h2>
+<pre><code>bind&lt;T = Element&gt;(
+  element: T,
+  what: TosiTouchableType,
+  binding: TosiBinding,
+  options: TosiObject
+): T
+</code></pre>
+<p><code>bind()</code> binds a <code>path</code> to an element, syncing the value at the path to and/or from the DOM.</p>
+<pre><code class="language-js">import { bind, tosi } from &#39;tosijs&#39;
+
+const { simpleBindExample } = tosi({
+  simpleBindExample: {
+    showThing: true
+  }
+})
+
+bind(
+  preview.querySelector(&#39;b&#39;),
+  &#39;simpleBindExample.showThing&#39;,
+  {
+    toDOM(element, value) {
+      element.style.visibility = value ? &#39;visible&#39; : &#39;hidden&#39;
+    }
+  }
+)
+
+bind(
+  preview.querySelector(&#39;input[type=checkbox]&#39;),
+  // the tosi can be used instead of a string path
+  simpleBindExample.showThing,
+  // we could just use bindings.value here
+  {
+    toDOM(element, value) {
+      element.checked = value
+    },
+    fromDOM(element) {
+      return element.checked
+    }
+  }
+)
+</code></pre>
+<pre><code class="language-html">&lt;b&gt;The thing&lt;/b&gt;&lt;br&gt;
+&lt;label&gt;
+  &lt;input type=&quot;checkbox&quot;&gt;
+  Show the thing
+&lt;/label&gt;
+</code></pre>
+<p>The <code>bind</code> function is a simple way of tying an <code>HTMLElement</code>&#39;s properties to
+state via <code>path</code> using <a href="/bindings/">bindings</a></p>
+<pre><code>import { bind, bindings, tosi, elements, updates } from &#39;tosijs&#39;
+const {div, input} = elements
+
+const divElt = div()
+bind(divElt, &#39;app.title&#39;, bindings.text)
+document.body.append(divElt)
+
+const inputElt = input()
+bind(inputElt, &#39;app.title&#39;, bindings.value)
+
+const { app } = tosi({ app: { title: &#39;hello world&#39; } })
+await updates()
+</code></pre>
+<p>What&#39;s happening is essentially the same as:</p>
+<pre><code>divElt.textContent = app.title.value
+observe(&#39;app.title&#39;, () =&gt; divElt.textContent = app.title.value)
+
+inputElt.value = app.title.value
+observe(&#39;app.title&#39;, () =&gt; inputElt.value = app.title.value)
+inputElt.addEventListener(&#39;change&#39;, () =&gt; { app.title.value = inputElt.value })
+</code></pre>
+<p>Except:</p>
+<ol>
+<li>this code is harder to write</li>
+<li>it will fail if <code>app</code> hasn&#39;t been registered yet (and in the example above, the
+bindings were set up before it was!)</li>
+<li>inputElt will also trigger <em>debounced</em> updates on <code>input</code> events</li>
+</ol>
+<p>After this. <code>div.textContent</code> and <code>inputElt.value</code> are &#39;hello world&#39;.
+If the user edits the value of <code>inputElt</code> then <code>app.title</code> will
+be updated, and <code>app.title</code> will be listed as a changed path, and
+an update will be fired via <code>setTimout</code>. When that update fires,
+anything observer of the paths <code>app.text</code> and <code>app</code> will be fired.</p>
+<p>A <code>binding</code> looks like this:</p>
+<pre><code>interface TosiBinding {
+  toDOM?: (element: HTMLElement, value: any, options?: TosiObject) =&gt; void
+  fromDOM?: (element: HTMLElement) =&gt; any
+}
+</code></pre>
+<p>Simply put the <code>toDOM</code> method updates the DOM based on changes in state
+while <code>fromDOM</code> updates state based on data in the DOM. Most bindings
+will have a <code>toDOM</code> method but no <code>fromDOM</code> method since <code>bindings.value</code>
+(which has both) covers most of the use-cases for <code>fromDOM</code>.</p>
+<p>It&#39;s easy to write your own <code>bindings</code> if those in <code>bindings</code> don&#39;t meet your
+need, e.g. here&#39;s a custom binding that toggles the visibility of an element
+based on whether the bound value is neither &quot;falsy&quot; nor an empty <code>Array</code>.</p>
+<pre><code>const visibility = {
+  toDOM(element, value) {
+    if (element.dataset.origDisplay === undefined &amp;&amp; element.style.display !== &#39;none&#39;) {
+      element.dataset.origDisplay = element.style.display
+    }
+    element.style.display = (value != null &amp;&amp; value.length &gt; 0) ? element.dataset.origDisplay : &#39;none&#39;
+  }
+}
+bind(listElement, &#39;app.bigList&#39;, visibility)
+</code></pre>
+<h2 id="on"><code>on()</code></h2>
+<pre><code>on(element: Element, eventType: string, handler: TosiEventHandler): VoidFunction
+
+export type TosiEventHandler&lt;T extends Event = Event, E extends Element = Element&gt; =
+  | ((evt: T &amp; {target: E}) =&gt; void)
+  | ((evt: T &amp; {target: E}) =&gt; Promise&lt;void&gt;)
+  | string
+</code></pre>
+<pre><code class="language-js">import { elements, on, tosi } from &#39;tosijs&#39;
+import { postNotification } from &#39;tosijs-ui&#39;
+
+const makeHandler = (message) =&gt; () =&gt; {
+  postNotification({ message, duration: 2 })
+}
+
+const { onExample } = tosi({
+  onExample: {
+    clickHandler: makeHandler(&#39;Hello from onExample proxy&#39;)
+  }
+})
+
+const { button, div, h2 } = elements
+
+const hasListener = button(&#39;has listener&#39;)
+hasListener.addEventListener(&#39;click&#39;, makeHandler(&#39;Hello from addEventListener&#39;))
+
+preview.append(
+  div(
+    {
+      style: {
+        display: &#39;flex&#39;,
+        flexDirection: &#39;column&#39;,
+        padding: 10,
+        gap: 10
+      }
+    },
+    h2(&#39;Event Handler Examples&#39;),
+    hasListener,
+    button(&#39;just a callback&#39;, {onClick: makeHandler(&#39;just a callback&#39;)}),
+    button(&#39;via proxy&#39;, {onClick: onExample.clickHandler}),
+  )
+)
+</code></pre>
+<p><code>on()</code> binds event-handlers to DOM elements.</p>
+<p>More than syntax sugar for <code>addEventListener</code>, <code>on()</code> allows you to bind event
+handlers that live in state, by path (e.g. allowing event-handling code to be loaded
+asynchronously or lazily, or simply allowing event-handlers to be switched dynamically
+without rebinding) and it uses event-bubbling to minimize the actual number of
+event handlers that need to be registered.</p>
+<p><code>on()</code> returns a function for removing the event handler.</p>
+<p>In essence, only one event handler of a given type is ever added to the
+DOM by <code>on()</code> (at <code>document.body</code> level), and then when that event is detected,
+that handler goes from the original target through to the DOM and fires off
+event-handlers, passing them an event proxy (so that <code>stopPropagation()</code> still
+works).</p>
+<p><code>on()</code> handlers work inside <strong>open shadow roots</strong> too: composed events cross
+shadow boundaries, and the dispatcher resolves the true origin via
+<code>composedPath()</code> (retargeting would otherwise hide it) and continues delegation
+up through shadow hosts to light-DOM ancestors. Closed shadow roots stay
+closed.</p>
+<p>Events that are <strong>not</strong> composed — <code>change</code>, and most events a component
+dispatches itself — stop at their shadow root, and never reach the listener on
+<code>&lt;body&gt;</code>. Inside a <code>Component</code>&#39;s shadow root <code>on()</code> handlers still see them
+(each shadow root a Component attaches gets the same delegated listeners), and
+delegation stops at the root, exactly where the event does. A shadow root
+tosijs did not attach sees composed events only.</p>
+<p>(Note that <em>data</em> bindings deliberately do not operate inside shadow
+DOM — a component, with or without a shadow DOM, is bound like an <code>&lt;input&gt;</code>,
+via its <code>value</code>; see the Component docs.)</p>
+<p>This behavior needs a real browser to observe (a composed event is only
+<em>retargeted</em> to its shadow host outside jsdom/happy-dom), so it is verified
+in-browser here:</p>
+<pre><code class="language-test">import { elements, on, Component } from &#39;tosijs&#39;
+const { button, input } = elements
+
+test(&#39;on() fires for a click originating inside an open shadow root&#39;, () =&gt; {
+  const host = document.createElement(&#39;div&#39;)
+  preview.append(host)
+  const shadow = host.attachShadow({ mode: &#39;open&#39; })
+  const b = button(&#39;inside shadow&#39;)
+  shadow.append(b)
+  let clicks = 0
+  on(b, &#39;click&#39;, () =&gt; { clicks++ })
+  b.click()
+  expect(clicks).toBe(1)
+})
+
+test(&#39;delegation crosses the shadow boundary to a light-DOM ancestor&#39;, () =&gt; {
+  const outer = document.createElement(&#39;div&#39;)
+  preview.append(outer)
+  const host = document.createElement(&#39;div&#39;)
+  outer.append(host)
+  const inner = button(&#39;inner&#39;)
+  host.attachShadow({ mode: &#39;open&#39; }).append(inner)
+  let heard = 0
+  on(outer, &#39;click&#39;, () =&gt; { heard++ })
+  inner.click()
+  expect(heard).toBe(1)
+})
+
+test(&#39;a non-composed change inside a Component shadow root reaches on()&#39;, () =&gt; {
+  class ShadowChangeDemo extends Component {
+    static preferredTagName = &#39;shadow-change-demo&#39;
+    static shadowStyleSpec = { &#39;:host&#39;: { display: &#39;block&#39; } }
+    changes = 0
+    content = () =&gt; input({ onChange: () =&gt; { this.changes++ } })
+  }
+  const demo = ShadowChangeDemo.elementCreator()()
+  preview.append(demo)
+  let outside = 0
+  on(preview, &#39;change&#39;, () =&gt; { outside++ })
+  const field = demo.shadowRoot.querySelector(&#39;input&#39;)
+  field.dispatchEvent(new Event(&#39;change&#39;, { bubbles: true }))
+  expect(demo.changes).toBe(1)
+  expect(outside).toBe(0)
+})
+
+test(&#39;a slotted light-DOM field is handled once, even through nested slots&#39;, () =&gt; {
+  class SlotWrapDemo extends Component {
+    static preferredTagName = &#39;slot-wrap-demo&#39;
+    static shadowStyleSpec = { &#39;:host&#39;: { display: &#39;block&#39; } }
+    content = () =&gt; elements.slot()
+  }
+  const wrap = SlotWrapDemo.elementCreator()
+  let fieldHeard = 0
+  let ancestorHeard = 0
+  const field = input({ onChange: () =&gt; { fieldHeard++ } })
+  const outer = wrap(wrap(field))
+  on(outer, &#39;change&#39;, () =&gt; { ancestorHeard++ })
+  preview.append(outer)
+  field.dispatchEvent(new Event(&#39;change&#39;, { bubbles: true }))
+  expect(fieldHeard).toBe(1)
+  expect(ancestorHeard).toBe(1)
+})
+</code></pre>
+<h2 id="touchelement"><code>touchElement()</code></h2>
+<pre><code>touchElement(element: Element, changedPath?: string)
+</code></pre>
+<p>This is a low-level function for <em>immediately</em> updating a bound element. If you specifically
+want to force a render of an element (versus anything bound to a path), simply call
+<code>touchElement(element)</code>. Specifying a <code>changedPath</code> will only trigger bindings bound
+to paths staring with the provided path.</p>
+<h2 id="binding-before-insertion">Binding before insertion</h2>
+<p>You can bind an element that isn&#39;t in the document yet — build a view offscreen,
+cache a dialog, detach and re-attach a panel — and it hydrates when it lands. A
+<code>MutationObserver</code> on <code>document.body</code> catches the insertion and renders every
+bound element in the subtree, <strong>including the inserted node itself</strong>.</p>
+<pre><code class="language-test">import { elements, tosi, bind, bindings, updates } from &#39;tosijs&#39;
+
+test(&#39;an element bound while detached hydrates when it is inserted&#39;, async () =&gt; {
+  const { detachedDemo } = tosi({ detachedDemo: { label: &#39;arrived&#39; } })
+  const panel = elements.div(elements.span())
+  // bound while OUTSIDE the document, and inserted a turn later — only the
+  // MutationObserver can render this, and it must cover the root as well as
+  // the descendants (happy-dom&#39;s mutation delivery is too order-dependent to
+  // assert this in the unit tier, so the real engine owns it)
+  bind(panel, &#39;detachedDemo.label&#39;, {
+    toDOM: (el, value) =&gt; el.setAttribute(&#39;data-label&#39;, value),
+  })
+  bind(panel.querySelector(&#39;span&#39;), &#39;detachedDemo.label&#39;, bindings.text)
+  await updates()
+  document.body.append(panel)
+  await new Promise((resolve) =&gt; setTimeout(resolve, 50))
+  expect(panel.getAttribute(&#39;data-label&#39;)).toBe(&#39;arrived&#39;)
+  expect(panel.querySelector(&#39;span&#39;).textContent).toBe(&#39;arrived&#39;)
+  panel.remove()
+})
+</code></pre>
+
+  </article>
+  <nav class="doc-nav" aria-label="Documentation">
+  <ul>
+    <li><a class="doc-link" href="./">tosijs</a></li>
+    <li><a class="doc-link" href="start-here/">Start Here</a></li>
+    <li><a class="doc-link" href="Building-Apps/">Building Apps</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-managing-state" aria-label="Managing State"></button><a class="doc-link" href="managing-state/">Managing State</a></div>
+    <ul id="tosi-nav-managing-state">
+      <li><a class="doc-link" href="xin/">The Observer Proxy</a></li>
+      <li><a class="doc-link" href="path-listener/">Path Listener</a></li>
+      <li><a class="doc-link" href="metadata/">Metadata</a></li>
+      <li><a class="doc-link" href="hot-reload/">Hot Reload</a></li>
+      <li><a class="doc-link" href="share/">Cross-Tab State</a></li>
+      <li><a class="doc-link" href="sync/">Network Sync</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-building-the-dom" aria-label="Building the DOM"></button><a class="doc-link" href="building-the-dom/">Building the DOM</a></div>
+    <ul id="tosi-nav-building-the-dom">
+      <li><a class="doc-link" href="elements/">Element Creators</a></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-css" aria-label="CSS"></button><a class="doc-link" href="css/">CSS</a></div>
+      <ul id="tosi-nav-css">
+        <li><a class="doc-link" href="color/">Color</a></li>
+      </ul></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-component" aria-label="Web Components"></button><a class="doc-link" href="component/">Web Components</a></div>
+      <ul id="tosi-nav-component">
+        <li><a class="doc-link" href="blueprint-loader/">Blueprints</a></li>
+        <li><a class="doc-link" href="form-validation/">Form Validation</a></li>
+      </ul></li>
+    </ul></li>
+    <li class="nav-branch -open"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="true" aria-controls="tosi-nav-binding-to-the-dom" aria-label="Binding to the DOM"></button><a class="doc-link" href="binding-to-the-dom/">Binding to the DOM</a></div>
+    <ul id="tosi-nav-binding-to-the-dom">
+      <li><a class="doc-link" href="bind-vs-observe/">Why bind, and when to use observe</a></li>
+      <li><a class="doc-link current" href="bind/" aria-current="page">Custom Bindings and Events</a></li>
+      <li><a class="doc-link" href="bindings/">Built-in Bindings</a></li>
+      <li><a class="doc-link" href="list-binding/">Array Bindings</a></li>
+      <li><a class="doc-link" href="declarative-binding/">Bindings in Markup</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-entry-points" aria-label="Entry Points"></button><a class="doc-link" href="entry-points/">Entry Points</a></div>
+    <ul id="tosi-nav-entry-points">
+      <li><a class="doc-link" href="index-core/">tosijs/core (slim entry)</a></li>
+      <li><a class="doc-link" href="index-state/">tosijs/state (DOM-free)</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-utilities" aria-label="Utilities"></button><a class="doc-link" href="utilities/">Utilities</a></div>
+    <ul id="tosi-nav-utilities">
+      <li><a class="doc-link" href="more-math/">More Math</a></li>
+      <li><a class="doc-link" href="throttle/">Throttle &amp; Debounce</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="React/">React and tosijs</a></li>
+    <li><a class="doc-link" href="Angular/">Angular and tosijs</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-one-user-interface" aria-label="One User Interface"></button><a class="doc-link" href="one-user-interface/">One User Interface</a></div>
+    <ul id="tosi-nav-one-user-interface">
+      <li><a class="doc-link" href="derived-surface/">The Derived Surface</a></li>
+      <li><a class="doc-link" href="agent-surface/">The Agent Surface</a></li>
+      <li><a class="doc-link" href="trust-and-transports/">Trust &amp; Transports</a></li>
+      <li><a class="doc-link" href="headless-embodiment/">Headless Embodiment</a></li>
+      <li><a class="doc-link" href="plan-and-prior-art/">Plan &amp; Prior Art</a></li>
+      <li><a class="doc-link" href="audit/">Accessibility Audit</a></li>
+      <li><a class="doc-link" href="agent/">Agent API Reference</a></li>
+      <li><a class="doc-link" href="contract/">Contract Harness</a></li>
+      <li><a class="doc-link" href="contract-check/">Contract Validation</a></li>
+      <li><a class="doc-link" href="schematic/">schematic (EXPERIMENTAL)</a></li>
+      <li><a class="doc-link" href="index-agent/">tosijs/agent</a></li>
+      <li><a class="doc-link" href="webmcp/">WebMCP</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="Migration/">Upgrading and Migration</a></li>
+    <li><a class="doc-link" href="development/">Development</a></li>
+    <li><a class="doc-link" href="history/">tosijs history</a></li>
+  </ul>
+  </nav>
+  <ul class="doc-navbar">
+    <li><a href="https://ui.tosijs.net" data-icon="tosi">tosijs-ui</a></li>
+    <li><a href="https://discord.com/invite/ramJ9rgky5" data-icon="discord">discord</a></li>
+    <li><a href="https://loewald.com" data-icon="blog">blog</a></li>
+    <li><a href="https://github.com/tonioloewald/tosijs" data-icon="github">github</a></li>
+    <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
+  </ul>
+  </tosi-doc-system>
+  <script src="iife.js?v=5412b281ef60"></script>
+</body>
+</html>

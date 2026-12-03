@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    document.documentElement.classList.add('tosi-js')
+    document.addEventListener('click', function (e) {
+      if (customElements.get('tosi-doc-system')) return
+      var b = e.target.closest && e.target.closest('.doc-nav .nav-toggle')
+      if (!b) return
+      var open = b.closest('.nav-branch').classList.toggle('-open')
+      b.setAttribute('aria-expanded', String(open))
+    })
+    try {
+      var p = JSON.parse(localStorage.getItem('tosi-doc-system-prefs') || '{}')
+      var t = p.theme || 'system'
+      if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
+        document.documentElement.classList.add('darkmode')
+      if (p.highContrast) document.documentElement.classList.add('high-contrast')
+      if (p.style && /^[a-z-]+$/.test(p.style))
+        document.documentElement.classList.add('tosi-style-' + p.style)
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="doc-system.css?v=5412b281ef60" data-tosi-doc-system />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
+  <title>Path Listener — tosijs</title>
+  <meta name="description" content="The path-based observer engine behind tosijs: touch(), observe(), unobserve(), and updates() for direct interaction with the observer system." />
+  <link rel="canonical" href="https://tosijs.net/path-listener/" />
+  <link rel="alternate" type="text/markdown" href="index.md" title="Path Listener — tosijs (markdown)" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="tosijs" />
+  <meta property="og:title" content="Path Listener — tosijs" />
+  <meta property="og:description" content="The path-based observer engine behind tosijs: touch(), observe(), unobserve(), and updates() for direct interaction with the observer system." />
+  <meta property="og:url" content="https://tosijs.net/path-listener/" />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Path Listener","description":"The path-based observer engine behind tosijs: touch(), observe(), unobserve(), and updates() for direct interaction with the observer system.","url":"https://tosijs.net/path-listener/","inLanguage":"en","dateModified":"2026-11-27T19:20:43+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Managing State","item":"https://tosijs.net/managing-state/"},{"@type":"ListItem","position":2,"name":"Path Listener","item":"https://tosijs.net/path-listener/"}]}</script>
+  <link rel="icon" href="favicon.svg" />
+<script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
+</head>
+<body>
+  <tosi-doc-system docs="docs.json?v=b60104bd7f91" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <article class="doc-content" data-doc="path-listener.ts">
+<h1 id="path-listener-path-listener">Path Listener (path-listener)</h1>
+<p><code>path-listener</code> implements the <code>tosijs</code> observer model. Although these events
+are exported from <code>tosijs</code> they shouldn&#39;t need to be used very often. Mostly
+they&#39;re used to manage state.</p>
+<h2 id="touchpath-string-and-touch"><code>touch(path: string)</code> and <code>.touch()</code></h2>
+<p>This is used to say that a value at a path has changed. Remember that the
+observer proxy simply wraps an object, and if you change the object directly,
+the proxy won&#39;t know about it.</p>
+<p>The two most common uses for <code>touch()</code> are:</p>
+<ol>
+<li>You want to make lots of changes to a large data structure, possibly
+over a period of time (e.g. update hundreds of thousands of values
+in a table that involve service calls or heavy computation) and don&#39;t
+want to thrash the UI so you just change the object directly.</li>
+<li>You want to change the content of an object but need a something that
+is bound to the &quot;outer&quot; object to be refreshed.</li>
+</ol>
+<p>Every <code>BoxedProxy</code> also has a <code>.touch()</code> method, so you can call it directly
+on any proxied value:</p>
+<pre><code>app.user.name.touch()   // force update for this scalar
+app.user.touch()        // force update for the whole object
+app.items[2].touch()    // force update for a list item
+</code></pre>
+<h3 id="id-path-synthesis">Id-path synthesis</h3>
+<p>When you touch a path that contains an array index (e.g. <code>items[2]</code> or
+<code>items[2].name</code>), <code>touch()</code> automatically synthesizes the equivalent id-path
+touches (e.g. <code>items[id=abc]</code> or <code>items[id=abc].name</code>). This means that
+<code>.touch()</code> on list items correctly updates DOM elements bound via <code>idPath</code>,
+even when you&#39;ve mutated the underlying data behind the proxy&#39;s back.</p>
+<h2 id="observe-and-unobserve"><code>observe()</code> and <code>unobserve()</code></h2>
+<pre><code>const listener = observe(
+  path: string | RegExp | (path: string) =&gt; boolean,
+  (changedPath: string) =&gt; {
+    ...
+  }
+)
+
+// and later, when you&#39;re done
+unobserve(listener);
+</code></pre>
+<p><code>observe(…)</code> lets you call a function whenever a specified path changes. You&#39;ll
+be passed the path that changed and you can do whatever you like. It returns
+a reference to the listener to allow you to dispose of it later.</p>
+<p><code>unobserve(listener)</code> removes the listener. It also takes the stop function a
+proxy&#39;s <code>.observe()</code> returns, so either handle can be stored and released the
+same way.</p>
+<h3 id="if-the-callback-updates-the-dom-you-almost-certainly-want-bind-instead">If the callback updates the DOM, you almost certainly want <code>bind</code> instead</h3>
+<p>This is the single commonest way to write more code than you need in tosijs,
+and the cost is not the extra lines — it is that <strong>the element becomes
+invisible to the agent surface.</strong></p>
+<p>Two divs, both driven by state:</p>
+<pre><code>// hand-rolled: observe, then write the DOM yourself
+const rolled = div({})
+observe(&#39;app.name&#39;, () =&gt; { rolled.textContent = app.name.value })
+
+// bound
+const bound = div({ bindText: app.name })
+</code></pre>
+<p>Both update correctly. But <code>describe()</code> returns <strong>one record, not two</strong> — the
+agent map is built from bound elements, and an element becomes <em>wired</em> by being
+bound and by nothing else. The hand-rolled div is absent from the map, so an
+agent cannot see what it shows or what drives it.</p>
+<p><code>bind</code> also brings what you would otherwise write yourself: the initial value
+applied on setup, surgical list updates via <code>idPath</code>, the async-batched touch,
+and bindings that accumulate on one element rather than clobbering each other.</p>
+<p><strong><code>observe</code> is right when the reaction is not a DOM update</strong> — persisting to
+storage, sending an analytics event, kicking off a fetch, driving a canvas or a
+WebGL scene. Reach for it there, and for anything the DOM is not the output of.</p>
+<p>If you are calling <code>touch()</code> often, that is usually the same signal from the
+other end: bindings would be doing that work.</p>
+<h3 id="which-path-does-the-callback-receive">Which path does the callback receive?</h3>
+<p><strong>The path that was TOUCHED — as specific as the write was — not the path you
+observed.</strong> An observer on a root therefore sees different spellings depending
+on what happened, and that is the rule rather than an inconsistency:</p>
+<pre><code>observe(&#39;app&#39;, cb)
+
+app.rows[id=a].f.k = 2   // cb(&#39;app.rows[id=a].f.k&#39;)  — a leaf write
+app.value = nextDoc      // cb(&#39;app&#39;)                 — the root replaced
+touch(&#39;app&#39;)             // cb(&#39;app&#39;)                 — an explicit touch
+</code></pre>
+<p>So a callback that <em>parses</em> the path must handle the root case explicitly.
+Rounding &quot;the field this path names&quot; silently does nothing when the path IS
+the root, and code that then falls through to a full re-render will destroy the
+widget under the user&#39;s pointer — reported that way in tosijs#35. If you only
+care that <em>something</em> under a path changed, ignore the argument and re-read
+what you need.</p>
+<p>Note also that <code>tosi()</code> schedules a touch on the root as it registers, so an
+observer installed immediately afterwards sees that root touch first. <code>await updates()</code> between registering state and observing it drains that, and is
+usually what you want in tests.</p>
+<blockquote>
+<p>This is how binding works. When you bind a path to an interface element, an
+observer is created that knows when to update the interface element. (If the
+binding is &quot;two-way&quot; (i.e. provides a <code>fromDOM</code> callback) then an <code>input</code> or
+<code>change</code> event that hits that element will update the value at the bound
+path.</p>
+</blockquote>
+<h2 id="async-updates"><code>async updates()</code></h2>
+<p>You can <code>await updates()</code> or use <code>updates().then(…)</code> to execute code
+after any changes have been rendered to the DOM. Typically, you shouldn&#39;t
+have to mess with this, but sometimes—for example—you might need to know
+how large a rendered UI element is to adjust something else.</p>
+<p>It&#39;s also used a lot in unit tests. After you perform some logic, does
+it appear correctly in the UI?</p>
+<h3 id="️-drain-after-tosi-before-you-observe">⚠️ Drain after <code>tosi()</code> before you observe</h3>
+<p>Registering state <strong>queues a touch on the root path</strong>, and <code>touch()</code> is
+async-batched — so if you observe immediately after <code>tosi()</code>, that pending
+notification is still in flight and lands on your callback:</p>
+<pre><code>tosi({ app: { a: 0, b: 0 } })
+observe(&#39;app.a&#39;, (path) =&gt; console.log(path))   // registration touch pending
+app.a.value = 1
+await updates()                                 // logs &#39;app&#39;, not &#39;app.a&#39;
+</code></pre>
+<p>Because a root touch notifies every descendant, an observer on <code>app.b</code> fires
+too — so it reads convincingly as <em>&quot;writing <code>a</code> woke every sibling&quot;</em>. It isn&#39;t.
+Add <code>await updates()</code> after <code>tosi()</code> and before installing observers:</p>
+<pre><code>tosi({ app: { a: 0, b: 0 } })
+await updates()                                 // &lt;- drain the registration
+observe(&#39;app.a&#39;, (path) =&gt; console.log(path))
+app.a.value = 1
+await updates()                                 // logs &#39;app.a&#39;, and only that
+</code></pre>
+<p>Writes are surgical: every form (<code>app.a.value = 1</code>, <code>app.a = 1</code>, and the
+string-path form <code>boxed[&#39;app.a&#39;] = 1</code>) touches exactly <code>app.a</code>. If a probe
+suggests otherwise, check for an undrained registration first — the symptom is
+specific and stable enough to look like a real finding.</p>
+
+  </article>
+  <nav class="doc-nav" aria-label="Documentation">
+  <ul>
+    <li><a class="doc-link" href="./">tosijs</a></li>
+    <li><a class="doc-link" href="start-here/">Start Here</a></li>
+    <li><a class="doc-link" href="Building-Apps/">Building Apps</a></li>
+    <li class="nav-branch -open"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="true" aria-controls="tosi-nav-managing-state" aria-label="Managing State"></button><a class="doc-link" href="managing-state/">Managing State</a></div>
+    <ul id="tosi-nav-managing-state">
+      <li><a class="doc-link" href="xin/">The Observer Proxy</a></li>
+      <li><a class="doc-link current" href="path-listener/" aria-current="page">Path Listener</a></li>
+      <li><a class="doc-link" href="metadata/">Metadata</a></li>
+      <li><a class="doc-link" href="hot-reload/">Hot Reload</a></li>
+      <li><a class="doc-link" href="share/">Cross-Tab State</a></li>
+      <li><a class="doc-link" href="sync/">Network Sync</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-building-the-dom" aria-label="Building the DOM"></button><a class="doc-link" href="building-the-dom/">Building the DOM</a></div>
+    <ul id="tosi-nav-building-the-dom">
+      <li><a class="doc-link" href="elements/">Element Creators</a></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-css" aria-label="CSS"></button><a class="doc-link" href="css/">CSS</a></div>
+      <ul id="tosi-nav-css">
+        <li><a class="doc-link" href="color/">Color</a></li>
+      </ul></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-component" aria-label="Web Components"></button><a class="doc-link" href="component/">Web Components</a></div>
+      <ul id="tosi-nav-component">
+        <li><a class="doc-link" href="blueprint-loader/">Blueprints</a></li>
+        <li><a class="doc-link" href="form-validation/">Form Validation</a></li>
+      </ul></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-binding-to-the-dom" aria-label="Binding to the DOM"></button><a class="doc-link" href="binding-to-the-dom/">Binding to the DOM</a></div>
+    <ul id="tosi-nav-binding-to-the-dom">
+      <li><a class="doc-link" href="bind-vs-observe/">Why bind, and when to use observe</a></li>
+      <li><a class="doc-link" href="bind/">Custom Bindings and Events</a></li>
+      <li><a class="doc-link" href="bindings/">Built-in Bindings</a></li>
+      <li><a class="doc-link" href="list-binding/">Array Bindings</a></li>
+      <li><a class="doc-link" href="declarative-binding/">Bindings in Markup</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-entry-points" aria-label="Entry Points"></button><a class="doc-link" href="entry-points/">Entry Points</a></div>
+    <ul id="tosi-nav-entry-points">
+      <li><a class="doc-link" href="index-core/">tosijs/core (slim entry)</a></li>
+      <li><a class="doc-link" href="index-state/">tosijs/state (DOM-free)</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-utilities" aria-label="Utilities"></button><a class="doc-link" href="utilities/">Utilities</a></div>
+    <ul id="tosi-nav-utilities">
+      <li><a class="doc-link" href="more-math/">More Math</a></li>
+      <li><a class="doc-link" href="throttle/">Throttle &amp; Debounce</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="React/">React and tosijs</a></li>
+    <li><a class="doc-link" href="Angular/">Angular and tosijs</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-one-user-interface" aria-label="One User Interface"></button><a class="doc-link" href="one-user-interface/">One User Interface</a></div>
+    <ul id="tosi-nav-one-user-interface">
+      <li><a class="doc-link" href="derived-surface/">The Derived Surface</a></li>
+      <li><a class="doc-link" href="agent-surface/">The Agent Surface</a></li>
+      <li><a class="doc-link" href="trust-and-transports/">Trust &amp; Transports</a></li>
+      <li><a class="doc-link" href="headless-embodiment/">Headless Embodiment</a></li>
+      <li><a class="doc-link" href="plan-and-prior-art/">Plan &amp; Prior Art</a></li>
+      <li><a class="doc-link" href="audit/">Accessibility Audit</a></li>
+      <li><a class="doc-link" href="agent/">Agent API Reference</a></li>
+      <li><a class="doc-link" href="contract/">Contract Harness</a></li>
+      <li><a class="doc-link" href="contract-check/">Contract Validation</a></li>
+      <li><a class="doc-link" href="schematic/">schematic (EXPERIMENTAL)</a></li>
+      <li><a class="doc-link" href="index-agent/">tosijs/agent</a></li>
+      <li><a class="doc-link" href="webmcp/">WebMCP</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="Migration/">Upgrading and Migration</a></li>
+    <li><a class="doc-link" href="development/">Development</a></li>
+    <li><a class="doc-link" href="history/">tosijs history</a></li>
+  </ul>
+  </nav>
+  <ul class="doc-navbar">
+    <li><a href="https://ui.tosijs.net" data-icon="tosi">tosijs-ui</a></li>
+    <li><a href="https://discord.com/invite/ramJ9rgky5" data-icon="discord">discord</a></li>
+    <li><a href="https://loewald.com" data-icon="blog">blog</a></li>
+    <li><a href="https://github.com/tonioloewald/tosijs" data-icon="github">github</a></li>
+    <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
+  </ul>
+  </tosi-doc-system>
+  <script src="iife.js?v=5412b281ef60"></script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    document.documentElement.classList.add('tosi-js')
+    document.addEventListener('click', function (e) {
+      if (customElements.get('tosi-doc-system')) return
+      var b = e.target.closest && e.target.closest('.doc-nav .nav-toggle')
+      if (!b) return
+      var open = b.closest('.nav-branch').classList.toggle('-open')
+      b.setAttribute('aria-expanded', String(open))
+    })
+    try {
+      var p = JSON.parse(localStorage.getItem('tosi-doc-system-prefs') || '{}')
+      var t = p.theme || 'system'
+      if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
+        document.documentElement.classList.add('darkmode')
+      if (p.highContrast) document.documentElement.classList.add('high-contrast')
+      if (p.style && /^[a-z-]+$/.test(p.style))
+        document.documentElement.classList.add('tosi-style-' + p.style)
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="doc-system.css?v=5412b281ef60" data-tosi-doc-system />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
+  <title>Trust &amp; Transports — tosijs</title>
+  <meta name="description" content="The honest section — constraint bypass, capability scoping, secrets, prompt injection, audit — and the three transport distances." />
+  <link rel="canonical" href="https://tosijs.net/trust-and-transports/" />
+  <link rel="alternate" type="text/markdown" href="index.md" title="Trust &amp; Transports — tosijs (markdown)" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="tosijs" />
+  <meta property="og:title" content="Trust &amp; Transports — tosijs" />
+  <meta property="og:description" content="The honest section — constraint bypass, capability scoping, secrets, prompt injection, audit — and the three transport distances." />
+  <meta property="og:url" content="https://tosijs.net/trust-and-transports/" />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Trust & Transports","description":"The honest section — constraint bypass, capability scoping, secrets, prompt injection, audit — and the three transport distances.","url":"https://tosijs.net/trust-and-transports/","inLanguage":"en","dateModified":"2026-08-19T12:58:29+03:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"One User Interface","item":"https://tosijs.net/one-user-interface/"},{"@type":"ListItem","position":2,"name":"Trust & Transports","item":"https://tosijs.net/trust-and-transports/"}]}</script>
+  <link rel="icon" href="favicon.svg" />
+<script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
+</head>
+<body>
+  <tosi-doc-system docs="docs.json?v=b60104bd7f91" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <article class="doc-content" data-doc="trust-and-transports.md">
+<h1 id="trust--transports">Trust &amp; Transports</h1>
+<!--{ "parent": "One User Interface", "order": 3, "description": "The honest section — constraint bypass, capability scoping, secrets, prompt injection, audit — and the three transport distances." }-->
+
+<p><em>Part of <a href="/one-user-interface/">One User Interface</a> — what could go wrong, the governors (some shipped, some planned), and how far away an agent can stand.</em></p>
+<blockquote>
+<p><strong>Status:</strong> constraint enforcement <strong>shipped</strong> (the contract seam:
+validated writes, audited refusals, whole-root proposals). The audit log
+<strong>shipped</strong>. Capability sandboxing (AJS/lukko) is <strong>not started</strong>. Of the
+transports: in-page <strong>shipped</strong> (<code>tosiAgent</code>), bridged <strong>shipped by
+haltija</strong> (<code>hj map</code>&#39;s native tier), remote sync-peer <strong>not started</strong>.</p>
+</blockquote>
+<h2 id="trust-the-honest-section">Trust: the honest section</h2>
+<p>Direct model access is a superpower, and superpowers need governors. Naming the
+problems now, with their planned answers:</p>
+<ul>
+<li><strong>Constraint bypass — CLOSED.</strong> DOM-layer validation (<code>min</code>/<code>required</code>)
+never guarded path writes; now the <strong>contract seam</strong> does: schema-checked
+writes, refusals thrown <em>with reasons</em> and audited, sub-path writes judged
+as the whole root they&#39;d produce. Agent writes are <em>more</em> validated than
+forged clicks, not less.
+Stated as sharply as it deserves: <strong>state-level validation is a hard
+prerequisite for production write access, not an enhancement.</strong> Manifest
+mode alone scopes <em>which</em> paths an agent may write, but nothing about what
+it writes there — a scoped agent can still silently install illegal states
+the visual UI could never have produced. <strong>Contracts landed in 1.8.0</strong> —
+<code>expose.contract</code>, component <code>static contract</code>, inline element <code>contract</code> —
+so the honest production posture is a manifest whose writable roots are
+contracted. A manifest is read/observe/call-only by default: writing needs
+<code>write: true</code>, and open <code>write()</code> over everything (<code>expose: &#39;all&#39;</code>) remains
+a dev-mode affordance.</li>
+<li><strong>Capability scoping.</strong> &quot;Run agent logic&quot; must not mean &quot;eval in my page.&quot;
+<strong>tjs-lang&#39;s AJS</strong> — gas-metered sandbox with injected capabilities — is the
+boundary: the sandbox receives a proxy scoped to exposed roots, nothing else.
+No <code>document</code>, no <code>fetch</code>, no unexposed state. (<strong>lukko</strong>&#39;s
+capability-security work is the same concern from the middleware side; one
+design should serve both.)</li>
+<li><strong>Secrets and PII.</strong> Introspection mode is a dev tool; production is
+manifest-only, allowlist, never denylist. The registry commonly holds tokens
+and user data — <code>describe()</code> must make <em>not</em> exposing them the path of least
+resistance. (This is the rendered-vs-resident asymmetry from
+<a href="/agent-surface/">The Agent Surface</a>’s exposure tiers:
+the map can see everything the app is <em>holding</em>, not just showing.)</li>
+<li><strong>Prompt injection.</strong> An agent&#39;s <em>inputs</em> (page content, fetched data) can be
+hostile even when its state access is scoped. Scoping limits blast radius —
+an agent that can only touch <code>app.cart</code> can&#39;t exfiltrate <code>app.auth</code> — and the
+audit log makes what happened inspectable. This is a reason <em>for</em> the
+path-level interface: &quot;clicked around the DOM&quot; is unauditable; <code>write()</code>
+calls are a ledger.</li>
+<li><strong>Audit.</strong> Every mutation through the surface lands in <code>agent.log()</code> — the
+same path-touch stream DevTools consumes. One interface also means one place
+to watch.</li>
+</ul>
+<h2 id="transports-same-surface-three-distances">Transports: same surface, three distances</h2>
+<ol>
+<li><strong>In-page</strong> — the global, for extension content scripts and injected agents.</li>
+<li><strong>Bridged</strong> — <strong>haltija</strong> detects the surface on page and exposes it as an
+MCP toolset (<code>read</code>/<code>write</code>/<code>observe</code>/<code>describe</code>/<code>call</code>), falling back to
+human-style DOM driving on pages without it. MCP is an <em>adapter here, not
+the core</em> — protocols come and go; paths are forever.</li>
+<li><strong>Remote</strong> — the striking one: <strong><code>sync.ts</code> already makes the agent a peer.</strong>
+<code>SyncTransport</code> is pluggable and speaks <code>{path, value}</code> deltas with echo
+prevention solved. An MCP server implementing <code>SyncTransport</code> joins the
+state graph like any collaborative backend — the agent needn&#39;t be in the
+browser at all.</li>
+</ol>
+
+  </article>
+  <nav class="doc-nav" aria-label="Documentation">
+  <ul>
+    <li><a class="doc-link" href="./">tosijs</a></li>
+    <li><a class="doc-link" href="start-here/">Start Here</a></li>
+    <li><a class="doc-link" href="Building-Apps/">Building Apps</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-managing-state" aria-label="Managing State"></button><a class="doc-link" href="managing-state/">Managing State</a></div>
+    <ul id="tosi-nav-managing-state">
+      <li><a class="doc-link" href="xin/">The Observer Proxy</a></li>
+      <li><a class="doc-link" href="path-listener/">Path Listener</a></li>
+      <li><a class="doc-link" href="metadata/">Metadata</a></li>
+      <li><a class="doc-link" href="hot-reload/">Hot Reload</a></li>
+      <li><a class="doc-link" href="share/">Cross-Tab State</a></li>
+      <li><a class="doc-link" href="sync/">Network Sync</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-building-the-dom" aria-label="Building the DOM"></button><a class="doc-link" href="building-the-dom/">Building the DOM</a></div>
+    <ul id="tosi-nav-building-the-dom">
+      <li><a class="doc-link" href="elements/">Element Creators</a></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-css" aria-label="CSS"></button><a class="doc-link" href="css/">CSS</a></div>
+      <ul id="tosi-nav-css">
+        <li><a class="doc-link" href="color/">Color</a></li>
+      </ul></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-component" aria-label="Web Components"></button><a class="doc-link" href="component/">Web Components</a></div>
+      <ul id="tosi-nav-component">
+        <li><a class="doc-link" href="blueprint-loader/">Blueprints</a></li>
+        <li><a class="doc-link" href="form-validation/">Form Validation</a></li>
+      </ul></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-binding-to-the-dom" aria-label="Binding to the DOM"></button><a class="doc-link" href="binding-to-the-dom/">Binding to the DOM</a></div>
+    <ul id="tosi-nav-binding-to-the-dom">
+      <li><a class="doc-link" href="bind-vs-observe/">Why bind, and when to use observe</a></li>
+      <li><a class="doc-link" href="bind/">Custom Bindings and Events</a></li>
+      <li><a class="doc-link" href="bindings/">Built-in Bindings</a></li>
+      <li><a class="doc-link" href="list-binding/">Array Bindings</a></li>
+      <li><a class="doc-link" href="declarative-binding/">Bindings in Markup</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-entry-points" aria-label="Entry Points"></button><a class="doc-link" href="entry-points/">Entry Points</a></div>
+    <ul id="tosi-nav-entry-points">
+      <li><a class="doc-link" href="index-core/">tosijs/core (slim entry)</a></li>
+      <li><a class="doc-link" href="index-state/">tosijs/state (DOM-free)</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-utilities" aria-label="Utilities"></button><a class="doc-link" href="utilities/">Utilities</a></div>
+    <ul id="tosi-nav-utilities">
+      <li><a class="doc-link" href="more-math/">More Math</a></li>
+      <li><a class="doc-link" href="throttle/">Throttle &amp; Debounce</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="React/">React and tosijs</a></li>
+    <li><a class="doc-link" href="Angular/">Angular and tosijs</a></li>
+    <li class="nav-branch -open"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="true" aria-controls="tosi-nav-one-user-interface" aria-label="One User Interface"></button><a class="doc-link" href="one-user-interface/">One User Interface</a></div>
+    <ul id="tosi-nav-one-user-interface">
+      <li><a class="doc-link" href="derived-surface/">The Derived Surface</a></li>
+      <li><a class="doc-link" href="agent-surface/">The Agent Surface</a></li>
+      <li><a class="doc-link current" href="trust-and-transports/" aria-current="page">Trust &amp; Transports</a></li>
+      <li><a class="doc-link" href="headless-embodiment/">Headless Embodiment</a></li>
+      <li><a class="doc-link" href="plan-and-prior-art/">Plan &amp; Prior Art</a></li>
+      <li><a class="doc-link" href="audit/">Accessibility Audit</a></li>
+      <li><a class="doc-link" href="agent/">Agent API Reference</a></li>
+      <li><a class="doc-link" href="contract/">Contract Harness</a></li>
+      <li><a class="doc-link" href="contract-check/">Contract Validation</a></li>
+      <li><a class="doc-link" href="schematic/">schematic (EXPERIMENTAL)</a></li>
+      <li><a class="doc-link" href="index-agent/">tosijs/agent</a></li>
+      <li><a class="doc-link" href="webmcp/">WebMCP</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="Migration/">Upgrading and Migration</a></li>
+    <li><a class="doc-link" href="development/">Development</a></li>
+    <li><a class="doc-link" href="history/">tosijs history</a></li>
+  </ul>
+  </nav>
+  <ul class="doc-navbar">
+    <li><a href="https://ui.tosijs.net" data-icon="tosi">tosijs-ui</a></li>
+    <li><a href="https://discord.com/invite/ramJ9rgky5" data-icon="discord">discord</a></li>
+    <li><a href="https://loewald.com" data-icon="blog">blog</a></li>
+    <li><a href="https://github.com/tonioloewald/tosijs" data-icon="github">github</a></li>
+    <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
+  </ul>
+  </tosi-doc-system>
+  <script src="iife.js?v=5412b281ef60"></script>
+</body>
+</html>

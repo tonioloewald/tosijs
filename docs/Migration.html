@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    document.documentElement.classList.add('tosi-js')
+    document.addEventListener('click', function (e) {
+      if (customElements.get('tosi-doc-system')) return
+      var b = e.target.closest && e.target.closest('.doc-nav .nav-toggle')
+      if (!b) return
+      var open = b.closest('.nav-branch').classList.toggle('-open')
+      b.setAttribute('aria-expanded', String(open))
+    })
+    try {
+      var p = JSON.parse(localStorage.getItem('tosi-doc-system-prefs') || '{}')
+      var t = p.theme || 'system'
+      if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
+        document.documentElement.classList.add('darkmode')
+      if (p.highContrast) document.documentElement.classList.add('high-contrast')
+      if (p.style && /^[a-z-]+$/.test(p.style))
+        document.documentElement.classList.add('tosi-style-' + p.style)
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="doc-system.css?v=5412b281ef60" data-tosi-doc-system />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
+  <title>Upgrading and Migration — tosijs</title>
+  <meta name="description" content="Upgrading tosijs: the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." />
+  <link rel="canonical" href="https://tosijs.net/Migration/" />
+  <link rel="alternate" type="text/markdown" href="index.md" title="Upgrading and Migration — tosijs (markdown)" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="tosijs" />
+  <meta property="og:title" content="Upgrading and Migration — tosijs" />
+  <meta property="og:description" content="Upgrading tosijs: the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." />
+  <meta property="og:url" content="https://tosijs.net/Migration/" />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Upgrading and Migration","description":"Upgrading tosijs: the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename.","url":"https://tosijs.net/Migration/","inLanguage":"en","dateModified":"2026-11-27T18:11:56+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <link rel="icon" href="favicon.svg" />
+<script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
+</head>
+<body>
+  <tosi-doc-system docs="docs.json?v=b60104bd7f91" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <article class="doc-content" data-doc="Migration.md">
+<h1 id="upgrading-and-migration">Upgrading and Migration</h1>
+<!--{ "pin": "bottom", "description": "Upgrading tosijs: the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." }-->
+
+<p>In a nutshell:</p>
+<ol>
+<li>Update to <code>xinjs</code> (and <code>xinjs-ui</code>) 1.0.6</li>
+<li>Fix any issues</li>
+<li>Replace all references to &quot;xinjs&quot; with &quot;tosijs&quot;</li>
+</ol>
+<p><code>xinjs</code> and <code>tosijs</code> 1.0.6 should be identical (likewise <code>xinjs-ui</code> and <code>tosijs-ui</code>), so the only thing you need to change
+should be the module names.</p>
+<blockquote>
+<p>Please <a href="https://discord.gg/ramJ9rgky5">let me know</a> if there are any issues.</p>
+</blockquote>
+<h1 id="upgrading-to-11013">Upgrading to 1.10.13</h1>
+<p>Bug fixes, and six of them change what you get back or must write. The
+<a href="https://github.com/tonioloewald/tosijs/blob/main/CHANGELOG.md">changelog</a> has
+the detail.</p>
+<ul>
+<li><strong>A contract validator must return <code>true</code> to accept a value.</strong> Anything else
+is a violation now, <code>false</code> included. If you call <code>setContractValidator()</code>,
+check what your validator returns. A boolean one used to enforce nothing and
+now enforces. One that returned some other truthy value to mean &quot;valid&quot; now
+refuses every value. In TypeScript the type is <code>=&gt; boolean | Error</code>, so code
+that reads <code>.message</code> from a result needs an <code>instanceof Error</code> check.</li>
+<li><strong>Register tosijs-schema&#39;s <code>validate</code> with <code>{ strict: true }</code></strong>:
+<code>setContractValidator((value, schema) =&gt; validate(value, schema, { strict: true }))</code>.
+Passed in bare, it checks only a sample of a large array or object. Earlier
+docs showed it without <code>strict</code>.</li>
+<li><strong>An object with no prototype is a proxy when you read it from state</strong>, like
+any other object. <code>Object.groupBy()</code> results and a regex match&#39;s <code>groups</code> are
+the usual ones. If you compared what you read with the raw object using
+<code>===</code>, unwrap it first with <code>tosiValue()</code>.</li>
+<li><strong><code>null</code> inside an array reads as <code>null</code></strong> through a proxy. It used to throw.</li>
+<li><strong>When two rows share an id, <code>list[id=x]</code> and <code>list[id=x].name</code> are the same
+row.</strong> Which of the two is not specified; they used to be able to differ.</li>
+<li><strong>Most paths with <code>__proto__</code> in them now throw</strong> (<code>a.__proto__.b</code>,
+<code>a[=__proto__]</code>), where since 1.10.11 only a final <code>__proto__</code> key did. A
+few spellings read <code>undefined</code> instead; none returns a prototype. Recognise
+the refusal by <code>error.name === &#39;UnsafePathError&#39;</code>.</li>
+</ul>
+<h1 id="upgrading-to-1102">Upgrading to 1.10.2</h1>
+<p><strong>Nothing you wrote needs to change.</strong> No API is removed or renamed. Two
+behaviours move, both narrowing what the <em>agent surface</em> discloses, and one is
+worth acting on outside your code.</p>
+<h2 id="if-you-use-the-agent-surface-rotate-tokens-in-links">If you use the agent surface: rotate tokens in links</h2>
+<p><code>describe()</code> published an element&#39;s <code>href</code>, <code>placeholder</code>, <code>title</code>-derived name
+and a checkbox&#39;s <code>checked</code> state <strong>past <code>data-tosi-secret</code></strong> — in cleartext,
+beside a record already stamped <code>secret: true</code>. This affects <strong>1.8.0 through
+1.10.1</strong>, every release that has had the agent surface, and those versions
+<em>do</em> honour <code>data-tosi-secret</code>, so marking a region was reasonable and did not
+protect the destination.</p>
+<p><code>tosi_describe</code> is registered with model-context hosts unconditionally in every
+posture, so if you enabled the surface on a page with token-bearing links
+(password reset, magic links), treat those tokens as disclosed to anything that
+called <code>describe()</code> and rotate them. <code>read()</code> was never affected.</p>
+<h2 id="if-you-audit-five-verdicts-changed">If you audit: five verdicts changed</h2>
+<p><code>auditAccessibility()</code> reports differently for the same input — stricter on
+icon-only and square links (an <code>aria-label</code> never sized a box), looser where
+evidence was forged or absent. The full list is in the CHANGELOG. If you
+snapshot audit output, re-baseline it.</p>
+<h2 id="if-you-rely-on-describe-output-shape">If you rely on <code>describe()</code> output shape</h2>
+<p>Records for secret-marked elements no longer carry <code>href</code>, <code>placeholder</code>,
+<code>title</code>-as-<code>label</code>, <code>aria-description</code> or <code>checked</code>. <code>aria-label</code> survives —
+names survive secrecy, content and live state do not. A consumer that read
+<code>record.href</code> unconditionally should now expect it to be absent on those
+records.</p>
+<h2 id="nice-surprise-the-package-is-44-smaller-and-ships-its-source">Nice surprise: the package is 44% smaller, and ships its source</h2>
+<p>4.51 MB → 2.51 MB unpacked. Source maps stopped inlining <code>sourcesContent</code> and
+<code>src/</code> ships once instead, so devtools now opens the real <code>src/*.ts</code> from
+<code>node_modules</code> — comments and design rationale included — rather than a copy
+embedded in a map file. Nothing to do; maps keep working.</p>
+<h2 id="known-limitation">Known limitation</h2>
+<p>Secrecy is discovered by finding a secret control and locating the binding that
+feeds it. Three shapes are not yet discovered — a custom element carrying
+<code>data-tosi-secret</code> inside a bound <code>&lt;form&gt;</code>, a shadow component holding a
+password inside a bound <code>&lt;form&gt;</code>, and a light-DOM container two or more levels
+up with no <code>&lt;form&gt;</code> between. In each of them the value reads back in cleartext.
+<strong>Mark the element that carries the binding, or any ancestor of it.</strong> That is
+the reliable form, because it leaves nothing to discover. Tracked as
+<a href="https://github.com/tonioloewald/tosijs/issues/41">tosijs#41</a>.</p>
+<blockquote>
+<p><strong>Corrected in 1.10.13.</strong> Until then this section said that marking the
+control itself, or its immediate wrapper, works in all three shapes. It does
+not: with only the control marked, <code>read()</code> returns the value in cleartext in
+every one of them (re-checked against 1.10.13). If you marked a control on
+the strength of that advice, re-check it. The detail is under
+<a href="/agent/#secrets">Secrets</a> on the agent surface page.</p>
+</blockquote>
+<h1 id="upgrading-to-1100">Upgrading to 1.10.0</h1>
+<p><strong>Type-only. Nothing changes at runtime</strong>, and if you do not write components
+in TypeScript there is nothing to do.</p>
+<p><code>Component</code> declared <code>[key: string]: any</code>. An index signature on a class
+propagates to every subclass, so TypeScript accepted <strong>any property or method
+name at all</strong> on every component anyone has ever written:</p>
+<pre><code class="language-typescript" data-highlighted><span class="token keyword">class</span> <span class="token class-name">Thing</span> <span class="token keyword">extends</span> <span class="token class-name">Component</span> <span class="token punctuation">{</span>
+  <span class="token function">greet</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span><span class="token function">definitelyNotAMethod</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token comment">// compiled clean</span>
+    <span class="token keyword">const</span> n<span class="token operator">:</span> <span class="token builtin">number</span> <span class="token operator">=</span> <span class="token keyword">this</span><span class="token punctuation">.</span>alsoNotAThing <span class="token comment">// compiled clean, typed as number</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<p>Removing it means <code>tsc</code> now reports real errors in your components. Expect
+them; they were always there.</p>
+<h2 id="the-migration-move-initattributes-into-the-class-header">The migration: move <code>initAttributes</code> into the class header</h2>
+<p>Attribute keys become <em>instance</em> properties at hydration, and TypeScript cannot
+derive an instance type from a static declared in the same class — which is why
+the index signature existed. Passing the map as a <strong>value</strong> lets inference do
+the work:</p>
+<pre><code class="language-typescript" data-highlighted><span class="token comment">// before — `this.month` was `any`</span>
+<span class="token keyword">export</span> <span class="token keyword">class</span> <span class="token class-name">TosiMonth</span> <span class="token keyword">extends</span> <span class="token class-name">Component<span class="token operator">&lt;</span>MonthParts<span class="token operator">></span></span> <span class="token punctuation">{</span>
+  <span class="token keyword">static</span> initAttributes <span class="token operator">=</span> <span class="token punctuation">{</span> month<span class="token operator">:</span> <span class="token number">NaN</span><span class="token punctuation">,</span> year<span class="token operator">:</span> <span class="token number">NaN</span><span class="token punctuation">,</span> selectable<span class="token operator">:</span> <span class="token boolean">false</span> <span class="token punctuation">}</span>
+  <span class="token function">render</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>month <span class="token operator">+</span> <span class="token number">1</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">// after — `this.month` is a number</span>
+<span class="token keyword">import</span> <span class="token punctuation">{</span> withAttributes <span class="token punctuation">}</span> <span class="token keyword">from</span> <span class="token string">'tosijs'</span>
+
+<span class="token keyword">export</span> <span class="token keyword">class</span> <span class="token class-name">TosiMonth</span> <span class="token keyword">extends</span> <span class="token class-name">withAttributes</span><span class="token punctuation">(</span><span class="token punctuation">{</span>
+  month<span class="token operator">:</span> <span class="token number">NaN</span><span class="token punctuation">,</span>
+  year<span class="token operator">:</span> <span class="token number">NaN</span><span class="token punctuation">,</span>
+  selectable<span class="token operator">:</span> <span class="token boolean">false</span><span class="token punctuation">,</span>
+<span class="token punctuation">}</span><span class="token punctuation">)</span><span class="token operator">&lt;</span>MonthParts<span class="token operator">></span> <span class="token punctuation">{</span>
+  <span class="token function">render</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>month <span class="token operator">+</span> <span class="token number">1</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<p>It is a <strong>move</strong>, not an addition — the attribute map is the same object, just
+declared where inference can reach it. In tosijs-ui this took one component
+from 44 errors to 0, and 413 of that project&#39;s 415 errors are this one pattern.</p>
+<p><strong>If you cannot restructure the class</strong>, declare the same thing in one line:</p>
+<pre><code class="language-typescript" data-highlighted><span class="token keyword">import</span> <span class="token keyword">type</span> <span class="token punctuation">{</span> ComponentAttrs <span class="token punctuation">}</span> <span class="token keyword">from</span> <span class="token string">'tosijs'</span>
+<span class="token keyword">export</span> <span class="token keyword">interface</span> <span class="token class-name">Widget</span> <span class="token keyword">extends</span> <span class="token class-name">ComponentAttrs<span class="token operator">&lt;</span><span class="token keyword">typeof</span> Widget<span class="token punctuation">.</span>initAttributes<span class="token operator">></span></span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+</code></pre>
+<h2 id="component-no-longer-declares-value"><code>Component</code> no longer declares <code>value</code></h2>
+<p>Along with the index signature went the type for <code>value</code> (and <code>defaultValue</code>).
+If your component has a value, <strong>declare it</strong> — which is almost certainly what
+you already do:</p>
+<pre><code class="language-typescript" data-highlighted><span class="token keyword">class</span> <span class="token class-name">Stepper</span> <span class="token keyword">extends</span> <span class="token class-name">Component</span> <span class="token punctuation">{</span>
+  value <span class="token operator">=</span> <span class="token number">0</span>                    <span class="token comment">// a field</span>
+<span class="token punctuation">}</span>
+<span class="token keyword">class</span> <span class="token class-name">Picker</span> <span class="token keyword">extends</span> <span class="token class-name">Component</span> <span class="token punctuation">{</span>
+  <span class="token keyword">declare</span> value<span class="token operator">:</span> Thing<span class="token punctuation">[</span><span class="token punctuation">]</span>       <span class="token comment">// or just the type</span>
+<span class="token punctuation">}</span>
+<span class="token keyword">class</span> <span class="token class-name">Editor</span> <span class="token keyword">extends</span> <span class="token class-name">Component</span> <span class="token punctuation">{</span>
+  <span class="token keyword">get</span> <span class="token function">value</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">:</span> <span class="token builtin">string</span> <span class="token punctuation">{</span> … <span class="token punctuation">}</span>    <span class="token comment">// or an accessor</span>
+  <span class="token keyword">set</span> <span class="token function">value</span><span class="token punctuation">(</span>v<span class="token operator">:</span> <span class="token builtin">string</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> … <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<p>All three shapes are legal, which is exactly why <code>Component</code> cannot declare it
+for you: a base <em>property</em> makes <code>get value()</code> a TS2611, and a base <em>accessor</em>
+makes <code>value = &#39;&#39;</code> a TS2610. Whichever we picked would break the other half.</p>
+<p>The runtime has always required this — <code>initValue()</code> does nothing unless the
+instance has its own <code>value</code> descriptor or the contract declares one. The one
+case that now needs a line it did not before is a component that declares
+<code>static contract = { value: … }</code> and no <code>value</code> member: it gets a working
+accessor at runtime, so add <code>declare value: T</code> to match.</p>
+<h2 id="you-depend-on-a-library-that-hasnt-migrated-yet">You depend on a library that hasn&#39;t migrated yet</h2>
+<p>Removing <code>Component</code>&#39;s index signature is a <strong>compile-time</strong> change, and it
+reaches past your own components: a library built against 1.9.x declares its
+attributes as <code>static initAttributes</code> only, with no instance property. Under
+1.9.x <code>el.month</code> typed as <code>any</code> through the index signature. Under 1.10.0 it
+does not exist, so <strong>imperative instance access stops compiling</strong>:</p>
+<pre><code>TS2551: Property &#39;month&#39; does not exist on type &#39;TosiMonth&#39;.
+</code></pre>
+<p>Three things worth knowing before you treat this as a blocker:</p>
+<ul>
+<li><strong>Nothing breaks at runtime.</strong> The attribute still installs, reflects and
+renders. This is a typecheck failure, not a behaviour change.</li>
+<li><strong>The idiomatic path is unaffected.</strong> Creating elements through the factory
+— <code>tosiMonth({ month, year })</code> — compiles clean, because props are typed
+from the creator, not from the instance. Only reaching into a live element
+afterwards is affected.</li>
+<li><strong>Importing the library is safe.</strong> Its own shipped <code>.d.ts</code> still compile.</li>
+</ul>
+<p>If you hit it, you have three options, cheapest first:</p>
+<ol>
+<li><p><strong>Wait for the library to migrate.</strong> It is one line per component on their
+side (see above), and nothing about your code is wrong.</p>
+</li>
+<li><p><strong>Declare the attributes yourself</strong>, in your own project, without touching
+theirs:</p>
+<pre><code class="language-typescript" data-highlighted><span class="token keyword">import</span> <span class="token keyword">type</span> <span class="token punctuation">{</span> ComponentAttrs <span class="token punctuation">}</span> <span class="token keyword">from</span> <span class="token string">'tosijs'</span>
+<span class="token keyword">import</span> <span class="token keyword">type</span> <span class="token punctuation">{</span> TosiMonth <span class="token punctuation">}</span> <span class="token keyword">from</span> <span class="token string">'their-library'</span>
+
+<span class="token keyword">declare</span> <span class="token keyword">module</span> <span class="token string">'their-library'</span> <span class="token punctuation">{</span>
+  <span class="token keyword">interface</span> <span class="token class-name">TosiMonth</span>
+    <span class="token keyword">extends</span> <span class="token class-name">ComponentAttrs<span class="token operator">&lt;</span><span class="token punctuation">{</span> month<span class="token operator">:</span> <span class="token builtin">number</span><span class="token punctuation">;</span> year<span class="token operator">:</span> <span class="token builtin">number</span> <span class="token punctuation">}</span><span class="token operator">></span></span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+</li>
+<li><p><strong>Cast at the call site</strong> — <code>(el as any).month</code> — which is what the index
+signature was doing for you invisibly, now written where a reader can see
+it.</p>
+</li>
+</ol>
+<p>Option 2 is the one to prefer: it is checked, it is local to you, and it
+disappears when the library migrates.</p>
+<h2 id="what-does-not-change">What does NOT change</h2>
+<ul>
+<li><p><strong><code>static initAttributes</code> still works and is not deprecated.</strong>
+<code>withAttributes()</code> sets it, and it is still the only way to add attributes to
+an <strong>existing</strong> component class. Build a base with <code>withAttributes</code>, extend
+it and add more with <code>static initAttributes</code> — they compose, with the
+subclass winning per key:</p>
+<pre><code class="language-typescript" data-highlighted><span class="token keyword">class</span> <span class="token class-name">Base</span> <span class="token keyword">extends</span> <span class="token class-name">withAttributes</span><span class="token punctuation">(</span><span class="token punctuation">{</span> label<span class="token operator">:</span> <span class="token string">'base'</span> <span class="token punctuation">}</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token comment">/* … */</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">Sub</span> <span class="token keyword">extends</span> <span class="token class-name">Base</span> <span class="token punctuation">{</span>
+  <span class="token keyword">static</span> initAttributes <span class="token operator">=</span> <span class="token punctuation">{</span> extra<span class="token operator">:</span> <span class="token number">7</span> <span class="token punctuation">}</span> <span class="token comment">// declare ONLY what you add</span>
+<span class="token punctuation">}</span>
+<span class="token keyword">export</span> <span class="token keyword">interface</span> <span class="token class-name">Sub</span> <span class="token keyword">extends</span> <span class="token class-name">ComponentAttrs<span class="token operator">&lt;</span><span class="token keyword">typeof</span> Sub<span class="token punctuation">.</span>initAttributes<span class="token operator">></span></span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+</code></pre>
+<p>Two things that are easy to get wrong, and were wrong here before 1.10.0:</p>
+<ul>
+<li><strong>Declare only the new keys.</strong> Do not spread the base&#39;s map in. tosijs
+merges the whole prototype chain for you, so a spread is redundant — and
+it silently papers over the merge, which is how a version of this shipped
+where declaring <code>extra</code> dropped <code>label</code> from the instance <em>and</em> from
+<code>observedAttributes</code>, with no error.</li>
+<li><strong>The <code>interface</code> line is required on a subclass that adds attributes.</strong>
+<code>withAttributes</code> types the instance of the class it creates; it cannot
+reach back into a class it did not create, so <code>this.extra</code> has no type
+without it. <code>this.label</code>, being inherited, is typed already.</li>
+</ul>
+</li>
+<li><p><strong>Computed attributes</strong> (<code>Component.computed()</code>) work unchanged. They are
+deliberately excluded from the type <code>withAttributes</code> declares, because your
+class implements them itself — usually as <code>get</code>/<code>set</code>. A computed setter may
+call <code>this.queueRender()</code>.</p>
+</li>
+<li><p><strong>Runtime behaviour is identical.</strong> Attributes install the same way, coerce
+the same way, and trigger renders the same way, whichever form you use.</p>
+</li>
+</ul>
+<h2 id="also-worth-knowing">Also worth knowing</h2>
+<p><code>TosiComponentSpec.type</code> and <code>TosiPackagedComponent.type</code> are now typed as a
+class (<code>ComponentClass&lt;T&gt;</code>) rather than <code>Component&lt;T&gt;</code>. They always held a
+constructor — the instance-type declaration was simply wrong, and invisible
+because the index signature made any object assignable to <code>Component</code>. If you
+author blueprints you should see no change; if you were relying on that field
+accepting arbitrary objects, you will now get an error.</p>
+<h1 id="upgrading-to-190">Upgrading to 1.9.0</h1>
+<p><strong>One break, and only if you call <code>enableAgentInterface()</code>.</strong> Nothing else
+changes; apps that never touch the agent surface upgrade with no action.</p>
+<p><strong><code>enableAgentInterface()</code> with no manifest now exposes NOTHING.</strong> It used to
+mean &quot;read-only over the entire registry&quot; — every state root, every value, and
+every bound element on the page, reachable through <code>globalThis.tosiAgent</code> and
+published to any WebMCP host, from one unargumented call. <code>describe()</code> now
+reports an empty app (<code>roots: {}</code>, <code>wiring: []</code>, <code>actions: []</code>) and
+<code>read</code>/<code>write</code>/<code>call</code>/<code>observe</code>/<code>when</code> refuse every path.</p>
+<table>
+<thead>
+<tr>
+<th>if you had</th>
+<th>you now want</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>enableAgentInterface()</code></td>
+<td><code>enableAgentInterface({ expose: { roots: [...], actions: [...] } })</code> — name what an agent may see</td>
+</tr>
+<tr>
+<td>…and you&#39;re just exploring</td>
+<td><code>enableAgentInterface({ expose: &#39;all&#39; })</code> — everything, deliberately, with a warning</td>
+</tr>
+</tbody></table>
+<p>The surface tells you which it is: a bare call logs <em>&quot;nothing is exposed&quot;</em> and
+names both escape hatches, and <code>describe().exposure</code> reports <code>&#39;closed&#39;</code>.</p>
+<p><strong>Why:</strong> four separate secret leaks were found in 1.8.x, and every one of them
+was reachable <strong>only</strong> in that default posture — a heading printing a password,
+a token in a link, a half-typed draft. Each was patched where it was found,
+which was four symptoms of one permissive default. Undeclared state is now
+<em>absent</em> rather than redacted: it never enters the map, and the elements bound
+to it never appear in <code>wiring</code>.</p>
+<p><strong>Also renamed:</strong> <code>describe().exposure</code> values — <code>&#39;read-only&#39;</code> → <code>&#39;closed&#39;</code>,
+<code>&#39;introspection&#39;</code> → <code>&#39;all&#39;</code>. If you branched on those strings, update them;
+<code>&#39;read-only&#39;</code> in particular now describes a posture that no longer exists.</p>
+<h1 id="upgrading-to-180">Upgrading to 1.8.0</h1>
+<p><strong>Removed.</strong> Only one deprecation named 1.8.0 in its 1.7 warning, and it is
+the only thing actually removed:</p>
+<table>
+<thead>
+<tr>
+<th>was</th>
+<th>now</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>data-ref=&quot;thing&quot;</code></td>
+<td><code>part=&quot;thing&quot;</code> (bare CSS-selector refs still work)</td>
+</tr>
+<tr>
+<td><code>&lt;xin-blueprint&gt;</code>, <code>&lt;xin-loader&gt;</code> markup</td>
+<td><code>&lt;tosi-blueprint&gt;</code>, <code>&lt;tosi-loader&gt;</code>. The old tags are <strong>tombstones</strong>: still registered, render nothing, and log exactly what to rename</td>
+</tr>
+</tbody></table>
+<h2 id="deprecated-but-still-working">Deprecated but still working</h2>
+<p>Their 1.7 warnings named no version, so they survive 1.x and now warn naming
+<strong>2.0</strong>. Each warns once, with the rename and a link to this table.</p>
+<table>
+<thead>
+<tr>
+<th>still works</th>
+<th>prefer</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>xinSlot()</code></td>
+<td><code>tosiSlot()</code>. <code>xinSlot()</code> now creates a <code>&lt;tosi-slot&gt;</code>: identical composition, and the tag name differs, which only matters if you styled <code>xin-slot</code></td>
+</tr>
+<tr>
+<td><code>&lt;xin-slot&gt;</code> markup</td>
+<td><code>&lt;tosi-slot&gt;</code> (same attributes, same composition; a light-DOM <code>&lt;slot&gt;</code> is rewritten to it for you). <code>&lt;xin-slot&gt;</code> is registered only so your content keeps landing in the right place until you rename it</td>
+</tr>
+<tr>
+<td><code>blueprint()</code></td>
+<td><code>tosiBlueprint()</code>. <code>blueprint()</code> now creates a <code>&lt;tosi-blueprint&gt;</code>, the element that hydrates; <code>&lt;xin-blueprint&gt;</code> is an inert tombstone</td>
+</tr>
+<tr>
+<td><code>blueprintLoader()</code></td>
+<td><code>tosiLoader()</code>. <code>blueprintLoader()</code> now creates a <code>&lt;tosi-loader&gt;</code></td>
+</tr>
+</tbody></table>
+<blockquote>
+<p>This page listed <code>&lt;xin-slot&gt;</code> under <strong>Removed</strong> until 1.10.13. It was not
+removed: the element is still registered, composes as before, and warns once.</p>
+</blockquote>
+<p><strong>Behaviour changes worth checking even if you use no removed names</strong> —
+neither had a prior deprecation warning:</p>
+<ul>
+<li><strong>A component member named <code>on&lt;Event&gt;</code> now wins over the event sugar.</strong> If
+your component holds a <em>function</em> under, say, <code>onClose</code>, then
+<code>creator({ onClose: fn })</code> now <strong>assigns the member</strong> instead of attaching
+a <code>close</code> listener; previously the sugar won and your member was shadowed.
+Rename to <code>handle&lt;Event&gt;</code> if you want the event channel. (A member left
+<code>undefined</code>/<code>null</code> still gets event sugar.) The component page has the
+whole rule: <a href="/component/#naming-handlers">Naming handlers</a>.</li>
+<li><strong>A type-contradicting attribute write is applied and reported, not
+silently discarded.</strong> Writing <code>false</code> to an attribute declared
+<code>&#39;on&#39; | &#39;off&#39;</code> used to <em>remove</em> the attribute — so the default read back
+and a feature you turned off stayed on. It now lands as written, with one
+<code>console.error</code> naming both types.</li>
+</ul>
+<p><strong>New, and opt-in:</strong> the agent surface (<code>enableAgentInterface()</code>). In 1.8.0
+it defaulted to <strong>read-only</strong> introspection — <code>write()</code> and <code>call()</code> refused
+until you declared <code>expose: { roots, actions }</code> (production) or
+<code>expose: &#39;all&#39;</code> (development). <strong>1.9.0 closed that default entirely</strong> — see
+above. A manifest scopes what may be <strong>seen</strong>; add <code>write: true</code> to
+let an agent change it. Nothing changes for apps that never call it.</p>
+<p><strong>License:</strong> tosijs is <strong>Apache-2.0</strong> as of 1.8.0 (BSD-3-Clause through
+1.7.x) — adding an explicit patent grant and a patent-retaliation clause.
+Apache-2.0 cannot be combined with <strong>GPLv2-only</strong> code; GPLv3+ is fine.</p>
+<p><strong>One new obligation, easy to miss because semver cannot express it.</strong>
+Apache-2.0 §4(d) requires that redistributors carry the <code>NOTICE</code> text. If you
+ship a build containing tosijs to anyone else, include the contents of our
+<code>NOTICE</code> file (it also credits the vendored schematic renderer) in your
+attribution notices — a THIRD-PARTY-NOTICES file, an about screen, or
+alongside your own licence text. BSD-3-Clause imposed no equivalent duty, so
+this is genuinely new for existing users, and it applies to <em>redistribution</em>
+— using tosijs to build something you host yourself is unaffected.</p>
+<h1 id="upgrading-to-170">Upgrading to 1.7.0</h1>
+<p>1.7.0 is the <strong>correctness release</strong> — a large batch of bug fixes. Most are pure
+fixes (things that were broken now work), but a few are <strong>observable behavior
+changes</strong>. If your code depended on the old (buggy) behavior, these are the ones
+to check. No API was removed or renamed.</p>
+<h2 id="observertouch-matching-is-now-segment-exact">Observer/touch matching is now segment-exact</h2>
+<p>Before 1.7, path matching used a raw prefix test, so an observer or binding on
+<code>foo</code> also heard <code>foobar</code>, and <code>touch(&#39;foo&#39;)</code> swallowed a later <code>touch(&#39;foobar&#39;)</code>.
+Now matching respects path segment boundaries.</p>
+<pre><code>// before 1.7: this observer fired for BOTH &#39;app.user&#39; and &#39;app.username&#39;
+observe(&#39;app.user&#39;, cb)
+// 1.7+: fires only for &#39;app.user&#39; and its children (&#39;app.user.name&#39;, …),
+// NOT the sibling &#39;app.username&#39;
+</code></pre>
+<p>Hierarchical matching is unchanged (a parent still hears its children and vice
+versa). <strong>If you relied on the sloppy prefix match</strong> — e.g. an observer on <code>item</code>
+that you expected to also fire for <code>items</code> — give it the exact path, a RegExp, or
+a filter function.</p>
+<h2 id="getvalue-returns-typed-values-for-typed-inputs"><code>getValue()</code> returns typed values for typed inputs</h2>
+<p><code>getValue(element)</code> (and therefore <code>bindings.value</code>&#39;s <code>fromDOM</code>) now returns the
+control&#39;s native type instead of a string:</p>
+<ul>
+<li><code>type=&quot;number&quot;</code> / <code>type=&quot;range&quot;</code> → a <strong>number</strong> (was a string). Empty input
+still returns <code>&#39;&#39;</code>, never a fabricated <code>0</code>.</li>
+<li><code>type=&quot;date&quot;</code> / <code>datetime-local</code> / <code>month</code> / <code>week</code> → a <strong><code>Date</code></strong> (was an ISO
+string for <code>type=date</code>).</li>
+<li><code>type=&quot;time&quot;</code> → <strong>milliseconds since midnight</strong>.</li>
+</ul>
+<p>Bound numeric state now <em>stays</em> numeric across edits. <strong>If you read <code>getValue()</code>
+directly and expected a string</strong>, coerce explicitly (<code>String(getValue(el))</code>), or
+read <code>el.value</code>. If you bound a <code>type=date</code> input and stored the ISO string, note
+the stored value is now a <code>Date</code> — bind to string state and it keeps the control&#39;s
+ISO string (the H-6 two-layer coercion, in <code>src/dom.ts</code> — <code>getValue</code>
+reads typed controls natively, and <code>handleChange</code> coerces on the way back).</p>
+<h2 id="component-change-events-now-bubble-and-compose"><code>Component</code> <code>change</code> events now bubble (and compose)</h2>
+<p>A component&#39;s <code>change</code> event (fired when its <code>value</code> changes) now bubbles and
+crosses shadow boundaries — matching how native <code>&lt;input&gt;</code> <code>change</code> events behave.
+This makes a shadow-DOM component bindable <strong>like an <code>&lt;input&gt;</code></strong>, as every
+stateful component should be (bind its <code>value</code>; see
+<a href="/Building-Apps/#a-stateful-component-is-like-an-input">Building Apps</a>).</p>
+<p><strong>If you have a <code>change</code> listener on an ancestor</strong> of a tosijs component, it will
+now fire for the component&#39;s changes where before it did not. If that causes
+double-handling, scope the listener (check <code>event.target</code>) or use capture-phase
+delegation.</p>
+<h2 id="other-fixes-worth-a-glance-not-breaks-but-visible">Other fixes worth a glance (not breaks, but visible)</h2>
+<ul>
+<li>Bound <code>class</code> values now <strong>replace</strong> instead of accumulating.</li>
+<li><code>on()</code> handlers now fire inside <strong>open shadow roots</strong>.</li>
+<li>Named CSS colors (<code>Color.fromCss(&#39;red&#39;)</code>) now parse <strong>without a DOM</strong>.</li>
+<li>Component data-binding sugar placed <strong>inside shadow DOM</strong> now <strong>warns</strong> (it
+never operated there — bind the component by its <code>value</code> instead).</li>
+</ul>
+<p>See <code>CHANGELOG.md</code> for the complete list.</p>
+
+  </article>
+  <nav class="doc-nav" aria-label="Documentation">
+  <ul>
+    <li><a class="doc-link" href="./">tosijs</a></li>
+    <li><a class="doc-link" href="start-here/">Start Here</a></li>
+    <li><a class="doc-link" href="Building-Apps/">Building Apps</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-managing-state" aria-label="Managing State"></button><a class="doc-link" href="managing-state/">Managing State</a></div>
+    <ul id="tosi-nav-managing-state">
+      <li><a class="doc-link" href="xin/">The Observer Proxy</a></li>
+      <li><a class="doc-link" href="path-listener/">Path Listener</a></li>
+      <li><a class="doc-link" href="metadata/">Metadata</a></li>
+      <li><a class="doc-link" href="hot-reload/">Hot Reload</a></li>
+      <li><a class="doc-link" href="share/">Cross-Tab State</a></li>
+      <li><a class="doc-link" href="sync/">Network Sync</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-building-the-dom" aria-label="Building the DOM"></button><a class="doc-link" href="building-the-dom/">Building the DOM</a></div>
+    <ul id="tosi-nav-building-the-dom">
+      <li><a class="doc-link" href="elements/">Element Creators</a></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-css" aria-label="CSS"></button><a class="doc-link" href="css/">CSS</a></div>
+      <ul id="tosi-nav-css">
+        <li><a class="doc-link" href="color/">Color</a></li>
+      </ul></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-component" aria-label="Web Components"></button><a class="doc-link" href="component/">Web Components</a></div>
+      <ul id="tosi-nav-component">
+        <li><a class="doc-link" href="blueprint-loader/">Blueprints</a></li>
+        <li><a class="doc-link" href="form-validation/">Form Validation</a></li>
+      </ul></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-binding-to-the-dom" aria-label="Binding to the DOM"></button><a class="doc-link" href="binding-to-the-dom/">Binding to the DOM</a></div>
+    <ul id="tosi-nav-binding-to-the-dom">
+      <li><a class="doc-link" href="bind-vs-observe/">Why bind, and when to use observe</a></li>
+      <li><a class="doc-link" href="bind/">Custom Bindings and Events</a></li>
+      <li><a class="doc-link" href="bindings/">Built-in Bindings</a></li>
+      <li><a class="doc-link" href="list-binding/">Array Bindings</a></li>
+      <li><a class="doc-link" href="declarative-binding/">Bindings in Markup</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-entry-points" aria-label="Entry Points"></button><a class="doc-link" href="entry-points/">Entry Points</a></div>
+    <ul id="tosi-nav-entry-points">
+      <li><a class="doc-link" href="index-core/">tosijs/core (slim entry)</a></li>
+      <li><a class="doc-link" href="index-state/">tosijs/state (DOM-free)</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-utilities" aria-label="Utilities"></button><a class="doc-link" href="utilities/">Utilities</a></div>
+    <ul id="tosi-nav-utilities">
+      <li><a class="doc-link" href="more-math/">More Math</a></li>
+      <li><a class="doc-link" href="throttle/">Throttle &amp; Debounce</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="React/">React and tosijs</a></li>
+    <li><a class="doc-link" href="Angular/">Angular and tosijs</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-one-user-interface" aria-label="One User Interface"></button><a class="doc-link" href="one-user-interface/">One User Interface</a></div>
+    <ul id="tosi-nav-one-user-interface">
+      <li><a class="doc-link" href="derived-surface/">The Derived Surface</a></li>
+      <li><a class="doc-link" href="agent-surface/">The Agent Surface</a></li>
+      <li><a class="doc-link" href="trust-and-transports/">Trust &amp; Transports</a></li>
+      <li><a class="doc-link" href="headless-embodiment/">Headless Embodiment</a></li>
+      <li><a class="doc-link" href="plan-and-prior-art/">Plan &amp; Prior Art</a></li>
+      <li><a class="doc-link" href="audit/">Accessibility Audit</a></li>
+      <li><a class="doc-link" href="agent/">Agent API Reference</a></li>
+      <li><a class="doc-link" href="contract/">Contract Harness</a></li>
+      <li><a class="doc-link" href="contract-check/">Contract Validation</a></li>
+      <li><a class="doc-link" href="schematic/">schematic (EXPERIMENTAL)</a></li>
+      <li><a class="doc-link" href="index-agent/">tosijs/agent</a></li>
+      <li><a class="doc-link" href="webmcp/">WebMCP</a></li>
+    </ul></li>
+    <li><a class="doc-link current" href="Migration/" aria-current="page">Upgrading and Migration</a></li>
+    <li><a class="doc-link" href="development/">Development</a></li>
+    <li><a class="doc-link" href="history/">tosijs history</a></li>
+  </ul>
+  </nav>
+  <ul class="doc-navbar">
+    <li><a href="https://ui.tosijs.net" data-icon="tosi">tosijs-ui</a></li>
+    <li><a href="https://discord.com/invite/ramJ9rgky5" data-icon="discord">discord</a></li>
+    <li><a href="https://loewald.com" data-icon="blog">blog</a></li>
+    <li><a href="https://github.com/tonioloewald/tosijs" data-icon="github">github</a></li>
+    <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
+  </ul>
+  </tosi-doc-system>
+  <script src="iife.js?v=5412b281ef60"></script>
+</body>
+</html>

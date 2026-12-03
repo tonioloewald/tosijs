@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    document.documentElement.classList.add('tosi-js')
+    document.addEventListener('click', function (e) {
+      if (customElements.get('tosi-doc-system')) return
+      var b = e.target.closest && e.target.closest('.doc-nav .nav-toggle')
+      if (!b) return
+      var open = b.closest('.nav-branch').classList.toggle('-open')
+      b.setAttribute('aria-expanded', String(open))
+    })
+    try {
+      var p = JSON.parse(localStorage.getItem('tosi-doc-system-prefs') || '{}')
+      var t = p.theme || 'system'
+      if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
+        document.documentElement.classList.add('darkmode')
+      if (p.highContrast) document.documentElement.classList.add('high-contrast')
+      if (p.style && /^[a-z-]+$/.test(p.style))
+        document.documentElement.classList.add('tosi-style-' + p.style)
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="doc-system.css?v=5412b281ef60" data-tosi-doc-system />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
+  <title>Building Apps — tosijs</title>
+  <meta name="description" content="How to think about building applications with tosijs: state in a proxy, UI built with live bindings, list bindings for collections. The full guide; new readers should take the ten-minute Start Here tutorial first." />
+  <link rel="canonical" href="https://tosijs.net/Building-Apps/" />
+  <link rel="alternate" type="text/markdown" href="index.md" title="Building Apps — tosijs (markdown)" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="tosijs" />
+  <meta property="og:title" content="Building Apps — tosijs" />
+  <meta property="og:description" content="How to think about building applications with tosijs: state in a proxy, UI built with live bindings, list bindings for collections. The full guide; new readers should take the ten-minute Start Here tutorial first." />
+  <meta property="og:url" content="https://tosijs.net/Building-Apps/" />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Building Apps","description":"How to think about building applications with tosijs: state in a proxy, UI built with live bindings, list bindings for collections. The full guide; new readers should take the ten-minute Start Here tutorial first.","url":"https://tosijs.net/Building-Apps/","inLanguage":"en","dateModified":"2026-10-13T16:46:07+03:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <link rel="icon" href="favicon.svg" />
+<script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
+</head>
+<body>
+  <tosi-doc-system docs="docs.json?v=b60104bd7f91" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <article class="doc-content" data-doc="Building-Apps.md">
+<h1 id="building-apps">Building Apps</h1>
+<!--{ "pin": "top", "order": 2, "description": "How to think about building applications with tosijs: state in a proxy, UI built with live bindings, list bindings for collections. The full guide; new readers should take the ten-minute Start Here tutorial first." }-->
+
+<blockquote>
+<p>This guide explains how to think about building applications with tosijs.
+It&#39;s not an API reference — it&#39;s a mental model. If you&#39;re coming from React
+or another reactive framework, this is the most important thing to read.
+New to <code>tosijs</code>? <a href="/start-here/">Start Here</a> is a ten-minute tutorial that
+introduces the proxy and the element creators this guide builds on.</p>
+</blockquote>
+<h2 id="the-downhill-model">The Downhill Model</h2>
+<p>In React, data flows &quot;uphill.&quot; A child component needs to tell a parent something
+happened, so you lift state up, pass callbacks down, drill props through layers
+of components, and eventually something re-renders — often much more than needed.
+You fight the framework to avoid unnecessary work.</p>
+<p>tosijs works downhill. State changes at the top. The UI updates at the bottom.
+Nothing in between needs to know about it.</p>
+<pre><code>state changes → observers fire → bound DOM updates
+</code></pre>
+<p>There&#39;s no virtual DOM, no diffing, no reconciliation. When <code>user.name</code> changes,
+the one <code>&lt;span&gt;</code> bound to <code>user.name</code> updates. Nothing else re-renders.</p>
+<p>The key concept is the <strong>path</strong>. Where React thinks in terms of a component tree,
+tosijs thinks in terms of addresses: <code>app.user.name</code> is a path. Bindings watch
+paths. Mutations fire on paths. Everything in tosijs routes through paths — that&#39;s
+why binding to a specific scalar path is so much more efficient than binding to
+an object and diffing.</p>
+<h2 id="the-three-steps">The Three Steps</h2>
+<h3 id="1-put-your-state-in-a-proxy">1. Put your state in a proxy</h3>
+<pre><code>const { app } = tosi({
+  app: {
+    user: { name: &#39;Alice&#39;, email: &#39;alice@example.com&#39; },
+    messages: [],
+    prefs: { darkMode: false }
+  }
+})
+</code></pre>
+<p>This is your entire application state. It&#39;s a plain JavaScript object — your
+business logic doesn&#39;t know tosijs exists. You can add methods to it.
+You can pass pieces of it to functions. The proxy wrapping is invisible
+to your code.</p>
+<p>There&#39;s no <code>dispatch</code>, no <code>setState</code>, no action creators.
+To change state, just change it:</p>
+<pre><code>app.user.name.value = &#39;Bob&#39;
+</code></pre>
+<p>The proxy sees the mutation and notifies anyone who cares.</p>
+<blockquote>
+<p><strong>TypeScript note.</strong> <code>app.user.name</code> is a <code>BoxedScalar&lt;string&gt;</code>, not a raw
+string, so use <code>.value</code> to read or write the underlying primitive.</p>
+<p><strong>Both spellings are correct and do exactly the same thing</strong> — same write,
+same observers:</p>
+<pre><code>app.user.name = &#39;Bob&#39;          // the intended JS spelling
+app.user.name.value = &#39;Bob&#39;    // identical, and what TypeScript accepts
+</code></pre>
+<p>TypeScript rejects the first with <code>TS2322</code> and <strong>cannot be made to accept
+it</strong>: asymmetric <code>get</code>/<code>set</code> works on a hand-written interface, but
+<code>BoxedProxy&lt;T&gt;</code> is a mapped type over arbitrary <code>T</code> and mapped types have no
+such modifier — while widening the property to a union would make every read
+ambiguous, so <code>.value</code> would stop compiling. Your code is not wrong; the type
+is a lossy projection of a proxy designed for JavaScript. In <code>.ts</code>, write
+<code>.value =</code> because it is the form the checker can express.</p>
+</blockquote>
+<p>This also means <code>===</code> doesn&#39;t work on proxied scalars — JavaScript
+doesn&#39;t allow objects to be strictly equal to primitives:</p>
+<pre><code>app.user.name === &#39;Bob&#39;        // always false — comparing proxy to string
+app.user.name.value === &#39;Bob&#39;  // correct
+</code></pre>
+<p>Reach for <code>.value</code> whenever you need the raw primitive — for comparisons,
+assignments, or passing to external APIs.</p>
+<h3 id="2-build-your-ui-with-bindings">2. Build your UI with bindings</h3>
+<pre><code>const { div, h1, input, ul } = elements
+
+const view = div(
+  h1(app.user.name),
+  input({ bindValue: app.user.name }),
+  div({ class: &#39;status&#39;, hidden: app.loggedIn })
+)
+</code></pre>
+<p>This is real DOM — not a template, not JSX, not a virtual representation.
+You build it once. It doesn&#39;t re-render. You&#39;re writing a structure with
+live bindings, not a render function that gets called over and over.</p>
+<p><strong>Proxies become live bindings automatically.</strong> Pass a proxy as a child
+and it becomes a text-bound <code>&lt;span&gt;</code> — <code>h1(app.user.name)</code> just works
+(at the cost of one extra DOM element; use <code>textContent: app.user.name</code>
+if that bothers you). Pass a proxy as any property or attribute and tosijs
+detects it and binds it — <code>hidden: app.loggedIn</code> stays in sync with state.
+This eliminates the need for most custom bindings.</p>
+<p><strong>A proxy as a plain property is one-way: state to element.</strong> With
+<code>input({ value: app.user.name })</code> the field shows the name and follows it, but
+typing in the field does <strong>not</strong> change the state. When the user&#39;s edits should
+flow back, say so with <code>bindValue</code>, as above: it is two-way.
+<a href="/binding-to-the-dom/">Binding to the DOM</a> lays out the four kinds of binding.</p>
+<p><code>textContent</code> and <code>bindValue</code> bind a <strong>proxy</strong>; <code>bindValue</code> also handles <code>fromDOM</code>.
+For a path <strong>string</strong> rather than a proxy, use the inline form —
+<code>bind: { value: &#39;app.user.name&#39;, binding: &#39;text&#39; }</code> — because <code>textContent: &#39;app.user.name&#39;</code>
+would set that literal text instead of binding. (<code>bindText</code> is <strong>not</strong>
+deprecated — 1.9.0 deprecated it and 1.9.1 reversed that, precisely because it
+is the only form that takes a path string. It does not warn.)</p>
+<p>For anything truly custom, use <code>bind: { value, binding: { toDOM, fromDOM } }</code>.
+A function is also accepted as shorthand for <code>{ toDOM: fn }</code>:</p>
+<pre><code>div({ bind: {
+  value: app.prefs.darkMode,
+  binding(el, isDark) {
+    el.classList.toggle(&#39;dark&#39;, isDark)
+  }
+}})
+</code></pre>
+<p><strong>Bind individual scalar values, not objects.</strong> This is the key insight.
+When you bind <code>app.user.name</code> to a <code>&lt;span&gt;</code>, tosijs sets up a listener
+on that exact path. When only the name changes, only that <code>&lt;span&gt;</code> updates.</p>
+<p>If you bound the entire <code>app.user</code> object and pulled out <code>.name</code> in a
+<code>toDOM</code> function, the binding would fire on <em>any</em> change to user — name,
+email, whatever. You&#39;d be doing React&#39;s job of figuring out what actually
+changed. Don&#39;t. Let the path system do it for you.</p>
+<p><strong><code>fromDOM</code> bindings flow user input back to state</strong> — an <code>&lt;input&gt;</code> with
+<code>bindValue: app.user.name</code> writes directly to <code>app.user.name</code> when the
+user types. Two-way binding with zero boilerplate.</p>
+<p><strong>Conditional UI?</strong> Don&#39;t think <code>condition ? &lt;A/&gt; : &lt;B/&gt;</code>. Instead,
+build both and bind visibility:</p>
+<pre><code>div(
+  loginForm({ bind: {
+    value: app.loggedIn,
+    binding(el, loggedIn) { el.hidden = loggedIn }
+  }}),
+  dashboard({ bind: {
+    value: app.loggedIn,
+    binding(el, loggedIn) { el.hidden = !loggedIn }
+  }})
+)
+</code></pre>
+<p>Both elements exist in the DOM. Bindings show/hide them. No teardown,
+no re-creation, no lost state.</p>
+<p>For large, expensive UI branches you don&#39;t want in the initial DOM at all,
+just append them when needed — it&#39;s standard DOM manipulation:</p>
+<pre><code>const container = div()
+app.showFeature.observe(() =&gt; {
+  if (app.showFeature.value &amp;&amp; !container.children.length) {
+    container.append(buildExpensiveFeature())
+  }
+})
+</code></pre>
+<p>No lazy-loading API, no <code>Suspense</code>, no dynamic imports. A function returns
+an element, you put it in the DOM, bindings activate. That&#39;s it.</p>
+<h3 id="3-use-list-bindings-for-collections">3. Use list bindings for collections</h3>
+<pre><code>ul(
+  ...app.messages.tosi.listBinding(
+    ({li, span}, msg) =&gt; li(
+      span({ textContent: msg.sender }),
+      span({ textContent: msg.body })
+    ),
+    {
+      idPath: &#39;id&#39;,
+      virtual: { height: 60 }
+    }
+  )
+)
+</code></pre>
+<p>This looks like <code>...items.map(item =&gt; li(item.name))</code> — familiar one-shot
+rendering. It&#39;s not. The binding stays alive: additions, removals, and
+property changes on <code>app.messages</code> automatically update the DOM. The
+familiar mapping syntax is a Trojan horse for live list rendering.</p>
+<p>Virtual list bindings only render what&#39;s visible. A list of a million
+messages renders the same number of DOM nodes as a list of twenty.
+Scrolling is O(~1): the same virtual slice calculation runs regardless
+of list size, give or take the overheads any large dataset brings.</p>
+<p>Two things to know before your first long list:</p>
+<ul>
+<li><strong>A virtual list needs somewhere to scroll.</strong> Give the bound element (the
+<code>ul</code> above) a height and <code>overflow: auto</code>. If it just grows to fit its
+content there is nothing to virtualize against.</li>
+<li><strong>A list of more than 10 items that is not virtual logs a warning</strong>, once,
+naming the list. Either add <code>virtual</code>, or say the choice is deliberate with
+<code>{ nonVirtualReason: &#39;fixed list of 12 months&#39; }</code>.</li>
+</ul>
+<p><a href="/list-binding/">Array Bindings</a> has the detail, including what removing a row
+costs.</p>
+<p><strong>Always specify <code>idPath</code> for arrays of objects.</strong> This enables surgical
+updates — changing one property on one item updates one DOM element.
+Without it, the list falls back to index-based paths that break on reorder.</p>
+<blockquote>
+<p><strong>Id values must not contain <code>]</code> characters.</strong> Paths are encoded as
+<code>list[id=value]</code>, so a <code>]</code> in the value breaks the parser. Characters
+like <code>[</code>, <code>=</code>, and <code>.</code> are safe. Use numeric ids or UUIDs and you&#39;ll
+never hit this.</p>
+</blockquote>
+<h3 id="finding-updating-and-removing-list-items">Finding, updating, and removing list items</h3>
+<p>Proxied arrays have <code>listFind</code>, <code>listUpdate</code>, and <code>listRemove</code> methods
+that use the same selector pattern as <code>listBinding</code>:</p>
+<pre><code>// Find an item — returns proxied, so mutations trigger updates
+const item = app.items.tosi.listFind((item) =&gt; item.id, &#39;abc&#39;)
+if (item) item.name.value = &#39;Updated&#39;
+
+// Find by DOM element (in a click handler)
+const item = app.items.tosi.listFind(e.target)
+
+// Update in place — preserves object identity and DOM elements
+app.items.tosi.listUpdate((item) =&gt; item.id, {
+  id: &#39;abc&#39;, name: &#39;New Name&#39;, score: 100
+})
+
+// Remove
+app.items.tosi.listRemove((item) =&gt; item.id, &#39;abc&#39;)
+</code></pre>
+<p><code>listUpdate</code> is the key one: it mutates the existing object property by
+property through the proxy, so only changed properties fire observers and
+the DOM element is reused. If the item doesn&#39;t exist, it pushes a new one.</p>
+<h2 id="proxied-vs-raw">Proxied vs. Raw</h2>
+<p>The proxy is the core of tosijs, so understanding where it applies matters.</p>
+<h3 id="forof-gives-proxied-items-callbacks-give-raw-items"><code>for...of</code> gives proxied items; callbacks give raw items</h3>
+<p><code>for...of</code> on a proxied array yields proxied items — mutations trigger
+observers. But <code>forEach</code>, <code>map</code>, and <code>filter</code> pass <em>raw</em> items to callbacks.
+Mutations inside these are invisible to tosijs.</p>
+<pre><code>// for...of gives proxied items — mutations trigger observers
+for (const item of app.items) {
+  item.score.value = 100  // observers fire
+}
+
+// forEach/map/filter pass raw items — mutations are silent
+app.items.forEach(item =&gt; {
+  item.score = 100  // no observer fires
+})
+touch(app.items)  // manual touch needed after raw mutations
+</code></pre>
+<h3 id="this-in-proxied-methods"><code>this</code> in proxied methods</h3>
+<p>Methods on proxied objects receive the proxy as <code>this</code>, which means
+property access goes through the proxy. This is usually what you want —
+mutations trigger observers automatically. But be aware that <code>this.items</code>
+returns a proxied array, not a raw one:</p>
+<pre><code>const todo = {
+  items: [],
+  add(text) {
+    // `this` is the proxy — this push triggers observers
+    this.items.push({ id: Date.now(), text, done: false })
+  }
+}
+</code></pre>
+<p>If you need the raw value (e.g. for serialization), use
+<code>this.items.value</code> (or the <code>tosiValue(this.items)</code> function).</p>
+<h2 id="why-this-works">Why This Works</h2>
+<h3 id="no-component-tree-means-no-prop-drilling">No component tree means no prop drilling</h3>
+<p>State lives in the <code>tosi()</code> proxy. Any element anywhere can bind to any path. You don&#39;t
+need wrapper components to shuttle data through the hierarchy. A deeply
+nested <code>&lt;span&gt;</code> can bind directly to <code>app.user.name</code> without any of its
+ancestors knowing or caring.</p>
+<h3 id="business-logic-stays-clean">Business logic stays clean</h3>
+<p>Your data objects are just objects. They can have methods:</p>
+<pre><code>const todo = {
+  items: [],
+  add(text) {
+    this.items.push({ id: Date.now(), text, done: false })
+  },
+  toggle(id) {
+    for (const item of this.items) {
+      if (item.id.value === id) {
+        item.done.value = !item.done.value
+        break
+      }
+    }
+  }
+}
+
+const { app } = tosi({ app: todo })
+</code></pre>
+<p>Note the <code>toggle</code> method uses <code>for...of</code> (which yields proxied items) and
+<code>.value</code> for reads and writes. This ensures mutations trigger observers.
+Array callbacks like <code>find</code> and <code>forEach</code> pass raw items — see
+&quot;Proxied vs. Raw&quot; above.</p>
+<p>No imports from tosijs needed in your business logic — though methods
+called through the proxy receive proxied <code>this</code>, so your code does need
+to be proxy-aware (using <code>.value</code> and <code>for...of</code>). You can test
+<code>todo.add()</code> and <code>todo.toggle()</code> with plain unit tests.</p>
+<h3 id="deeply-async-by-default">Deeply async by default</h3>
+<p>You can set up bindings before data exists. When data arrives — from a fetch,
+a websocket, user input — the bindings just start working:</p>
+<pre><code>const { app } = tosi({ app: { posts: [] } })
+
+// UI is already bound to app.posts
+// this just works whenever the fetch completes
+fetch(&#39;/api/posts&#39;)
+  .then(r =&gt; r.json())
+  .then(posts =&gt; { app.posts.value = posts })
+</code></pre>
+<p>No suspense boundaries, no effect hooks. The real UI is already mounted —
+an empty bound list is your loading state, and it fills in with no layout
+shift when data arrives. If you want an explicit loading indicator, bind one:</p>
+<pre><code>div({ class: &#39;spinner&#39;, hidden: app.loaded })
+</code></pre>
+<p>That&#39;s a real element with a real binding, not a parallel placeholder UI
+that gets swapped out. Other frameworks have you build two versions of your
+UI and orchestrate the handoff. tosijs just has the UI, and it fills in.</p>
+<p>Note the bare <code>hidden: app.loaded</code> — when you pass a proxy value as any
+element property, tosijs detects it and creates a live binding automatically.
+No <code>bind: { value, binding }</code> needed for simple property mappings.</p>
+<p>Bindings to paths that don&#39;t exist yet are safe — they render as empty/blank
+until data arrives. No <code>TypeError: cannot read property of undefined</code>.
+The proxy intercepts the access; tosijs simply waits for the path to
+materialize before firing the first update.</p>
+<h3 id="observe-is-for-side-effects-not-rendering"><code>observe()</code> is for side effects, not rendering</h3>
+<p>In React you&#39;d use <code>useEffect</code> for everything. In tosijs, DOM rendering
+is handled by bindings. <code>observe()</code> is for <em>side effects</em> — things that
+aren&#39;t directly binding a value to a DOM property:</p>
+<pre><code>app.prefs.darkMode.observe(() =&gt; {
+  document.body.classList.toggle(&#39;dark&#39;, app.prefs.darkMode.value)
+})
+</code></pre>
+<p>The <code>.observe()</code> method on a boxed value watches that exact path. You can
+also use the standalone <code>observe()</code> function for pattern matching:</p>
+<pre><code>observe(&#39;app.prefs&#39;, () =&gt; { /* any pref changed */ })
+observe(/app\.user\./, path =&gt; { /* any user field changed */ })
+</code></pre>
+<p>Toggle a body class. Fire an analytics event. Persist to localStorage.
+That&#39;s what <code>observe()</code> is for.</p>
+<h2 id="components">Components</h2>
+<p>tosijs includes a <code>Component</code> base class for web components. A few things
+to know:</p>
+<h3 id="content-vs-render"><code>content()</code> vs <code>render()</code></h3>
+<ul>
+<li><p><strong><code>content()</code> runs once.</strong> It builds the component&#39;s DOM during hydration and
+never re-runs.</p>
+</li>
+<li><p><strong><code>render()</code> runs whenever the component&#39;s own state changes</strong>: an attribute,
+its <code>value</code>, or a call to <code>queueRender()</code>. Its job is to bring the DOM that
+<code>content()</code> built up to date, <strong>in place</strong>: set a <code>textContent</code>, toggle
+<code>hidden</code>, change an <code>&lt;input&gt;</code>&#39;s <code>type</code>, update a class.</p>
+</li>
+</ul>
+<p><strong>The anti-pattern is rebuilding.</strong> The naive web-component (most template-based
+examples you will find, MDN&#39;s included) replaces its interior whenever you
+breathe on it. That is more work, it is slower, and it destroys UI state: the
+caret position in a textarea, which element had focus, a scroll offset, a
+half-typed value. <code>render()</code> should only replace elements when the component&#39;s
+structure has genuinely changed.</p>
+<pre><code>class NameTag extends withAttributes({ caption: &#39;Hello, my name is&#39; }) {
+  content = ({ span, slot }) =&gt; [span({ part: &#39;caption&#39; }), slot()]
+
+  render() {
+    super.render()
+    // update what content() built; do not rebuild it
+    this.parts.caption.textContent = this.caption
+  }
+}
+</code></pre>
+<p><strong>A component maintains its own interior directly.</strong> Its attributes and <code>value</code>
+are its state, <code>render()</code> reflects them into its DOM, and its event handlers
+update them. As a rule it does not use bindings for that.</p>
+<p><strong>Bindings are for application state.</strong> The larger point, here and everywhere:
+do not do with hand-written code what <code>bind</code> does for you. If you find yourself
+writing an <code>updateDisplay()</code> that copies values from your app&#39;s state into
+elements, and calling it from event handlers, that is a binding you have
+written by hand, and there will be a case it misses. Bind the element (or the
+component&#39;s <code>value</code>) to the path and delete the method. See
+<a href="/bind-vs-observe/">bind or observe?</a>.</p>
+<p>So the division is: <strong>the app binds state to components and elements; a
+component looks after its own insides.</strong></p>
+<h3 id="a-stateful-component-is-like-an-input">A stateful component is like an <code>&lt;input&gt;</code></h3>
+<p>If a component holds state, model it on <code>&lt;input&gt;</code>. This is the one idea to carry
+into every component you write, light DOM or shadow DOM:</p>
+<ul>
+<li><strong>It has a <code>value</code></strong>, and that is what the rest of the app sees. The app binds
+it exactly as it would bind an input: <code>myWidget({ bindValue: app.some.path })</code>.</li>
+<li><strong>When its <code>value</code> is set, it updates its own interior.</strong> Setting <code>value</code>
+queues <code>render()</code>; <code>render()</code> reflects the value into the DOM that <code>content()</code>
+built.</li>
+<li><strong>When the user changes something, it sets its <code>value</code></strong>, which emits a
+<code>change</code> event, and that is how the edit reaches the app. A component that
+reports changes continuously (a slider being dragged) can dispatch <code>input</code>
+events as well, as <code>&lt;input&gt;</code> does.</li>
+<li><strong>It can have other properties derived from the same value</strong>, the way a
+checkbox has <code>checked</code>: an ordinary <code>get</code>/<code>set</code> on the class, or a
+<a href="/component/#computed-attributes">computed attribute</a> if markup should be
+able to set it.</li>
+</ul>
+<p>How the component represents its value internally is its own business. Nothing
+outside reaches in, and nothing inside needs to know what the value is bound to.</p>
+<pre><code>class StarRating extends Component {
+  value = 0
+
+  content = ({ button }) =&gt;
+    [1, 2, 3, 4, 5].map((n) =&gt;
+      button(&#39;★&#39;, { part: `star${n}`, onClick: () =&gt; (this.value = n) })
+    )
+
+  render() {
+    super.render()
+    for (let n = 1; n &lt;= 5; n++) {
+      this.parts[`star${n}`].classList.toggle(&#39;on&#39;, n &lt;= this.value)
+    }
+  }
+
+  // a derivative of value, like an input&#39;s `checked`
+  get rated() {
+    return this.value &gt; 0
+  }
+}
+
+const starRating = StarRating.elementCreator()
+starRating({ bindValue: app.review.stars })
+</code></pre>
+<p>The <a href="/component/#value">value property</a> has the details.</p>
+<h3 id="light-dom-is-where-the-action-is">Light DOM is where the action is</h3>
+<p>From reading most web component documentation, you&#39;d think shadow DOM was
+the only option. It isn&#39;t. tosijs components use <strong>light DOM by default</strong>,
+and this is a deliberate choice, not a limitation.</p>
+<p><strong>The key difference between the two is CSS isolation.</strong> A shadow root keeps
+the page&#39;s styles out and the component&#39;s styles in. That is worth having for
+a widget that must look the same wherever it lands, or one that displays
+content it does not control. Everywhere else it is a memory and performance
+cost, and it puts the component&#39;s content out of reach of ordinary styling and
+the usual DOM query APIs.</p>
+<p>tosijs takes the one really valuable feature of shadow DOM components —
+<code>&lt;slot&gt;</code> composition — and makes it work in the light DOM. You get:</p>
+<ul>
+<li><strong>CSS just works.</strong> Style your components the same way you style everything else.</li>
+<li><strong>Lighter weight.</strong> No shadow root overhead per instance.</li>
+<li><strong>Slot composition.</strong> tosijs rewrites <code>&lt;slot&gt;</code> elements in light DOM components.</li>
+</ul>
+<p><strong>What about binding into a light DOM component&#39;s content?</strong> You can: there is
+no boundary in the way. For most components it is not a great idea, because a
+component is <a href="#a-stateful-component-is-like-an-input">like an <code>&lt;input&gt;</code></a> and
+looks after its own insides. Where it does make sense is a <strong>high-level
+component</strong>: an app layout, or a user-preferences panel, written as a component.
+That is a piece of your application that happens to be a custom element, and
+binding its content straight to application state is the natural thing to do.</p>
+<h4 id="how-tosi-slot-works">How <code>&lt;tosi-slot&gt;</code> works</h4>
+<p>Native <code>&lt;slot&gt;</code> elements only work inside a shadow root. tosijs solves this
+by automatically replacing any <code>&lt;slot&gt;</code> in a light DOM component with an
+<code>&lt;tosi-slot&gt;</code> custom element that provides the same composition behavior:
+children with a matching <code>slot=&quot;name&quot;</code> attribute get moved into the
+corresponding <code>&lt;tosi-slot name=&quot;name&quot;&gt;</code>, and unslotted children go into the
+default (unnamed) <code>&lt;tosi-slot&gt;</code>.</p>
+<p>This happens during hydration — you write <code>&lt;slot&gt;</code> in your <code>content()</code> and
+tosijs handles the rewrite transparently. You can also use <code>tosiSlot()</code>
+directly from the <code>elements</code> proxy if you need to set attributes like
+<code>class</code> or <code>style</code> on the slot container (plain <code>&lt;slot&gt;</code> elements lose
+non-<code>name</code> attributes during the rewrite).</p>
+<pre><code>class CardLayout extends Component {
+  content = ({ h3, tosiSlot }) =&gt; [
+    h3(&#39;Header&#39;),
+    tosiSlot({ name: &#39;top&#39;, style: { background: &#39;#eee&#39; } }),
+    h3(&#39;Body&#39;),
+    tosiSlot(), // default slot
+    h3(&#39;Footer&#39;),
+    tosiSlot({ name: &#39;bottom&#39; }),
+  ]
+}
+</code></pre>
+<p>Two things to keep in mind:</p>
+<ul>
+<li><strong><code>:slotted</code> doesn&#39;t apply</strong> — there&#39;s no shadow DOM, so style slotted
+children with normal CSS selectors. You can use <code>tosi-slot</code> as a selector.</li>
+<li><strong>The rewrite is one-way.</strong> Once hydration runs, the DOM contains
+<code>&lt;tosi-slot&gt;</code> elements. If you inspect the DOM, you&#39;ll see <code>&lt;tosi-slot&gt;</code>,
+not <code>&lt;slot&gt;</code>.</li>
+</ul>
+<p>Components declare their styles via static properties:</p>
+<ul>
+<li><strong><code>static shadowStyleSpec</code></strong> — injected into the shadow DOM as a <code>&lt;style&gt;</code> element.
+Setting this causes the component to use shadow DOM.</li>
+<li><strong><code>static lightStyleSpec</code></strong> — appended to <code>document.head</code> as a global <code>&lt;style&gt;</code>.
+<code>:host</code> selectors are rewritten to the component&#39;s tag name, so
+<code>:host { display: flex }</code> becomes <code>my-tag { display: flex }</code>.</li>
+<li><strong><code>static preferredTagName</code></strong> — sets the tag name explicitly (survives minification).</li>
+</ul>
+<blockquote>
+<p>The older patterns — <code>static styleSpec</code> (alias for <code>shadowStyleSpec</code>) and
+passing <code>{ tag, styleSpec }</code> to <code>elementCreator()</code> — still work but are deprecated.</p>
+</blockquote>
+<p>Use light DOM unless you know <em>exactly</em> why you need shadow DOM.
+When you do, the mental model is:</p>
+<ul>
+<li><strong>Light DOM</strong> (default): no CSS isolation. The input model above is the right
+design; binding into the content is possible, and best kept for high-level
+components (see above).</li>
+<li><strong>Shadow DOM</strong>: CSS isolation, and the input model is the only one there is. Think of it exactly
+like an <code>&lt;input&gt;</code> or <code>&lt;textarea&gt;</code>: <strong>its <code>value</code> is the binding surface</strong>. Bind
+the component itself (e.g. <code>bindings.value</code>) from outside; setting <code>value</code>
+automatically queues <code>render()</code> and emits <code>change</code>, so implement <code>render()</code>
+to reflect <code>value</code> into the shadow DOM, and let <code>change</code> events carry edits
+back out. How the component represents its value internally is your business
+as the implementer — and that includes wiring any nested widgets manually in
+<code>render()</code>, because <strong>bindings do not compose through a shadow tree</strong>. A
+shadow DOM component is materially a different kind of thing than a light
+DOM component.</li>
+</ul>
+<p>Data-binding sugar inside shadow content doesn&#39;t operate — and as of 1.7 it
+warns instead of failing silently. Event sugar is the exception: <code>on()</code>
+handlers work inside open shadow roots (composed events cross the boundary,
+and the dispatcher resolves the true origin via <code>composedPath()</code>).</p>
+<p>A good example: an email message bubble might use Shadow DOM for the
+HTML body (CSS isolation from untrusted email styles) but keep
+everything else — sender, subject, timestamps — in Light DOM with
+normal bindings.</p>
+<h4 id="a-shadow-value-widget-bound-like-an-input">A shadow value-widget, bound like an <code>&lt;input&gt;</code></h4>
+<p>Here&#39;s the canonical shape: a <code>shadowStyleSpec</code> component whose <code>value</code> is the
+binding surface. <code>render()</code> reflects <code>value</code> into the shadow DOM; a control
+inside the shadow root writes back to <code>this.value</code> (which emits <code>change</code>). From
+outside, it binds exactly like a native input — here a plain <code>&lt;input&gt;</code> and the
+widget share one state path and stay in sync, neither one reaching into the
+other&#39;s internals:</p>
+<pre><code class="language-js">const { Component, elements, bindings, tosi } = tosijs
+const { input, label } = elements
+
+class StarRating extends Component {
+  static preferredTagName = &#39;star-rating&#39;
+  static shadowStyleSpec = {
+    &#39;:host&#39;: { display: &#39;inline-flex&#39;, gap: &#39;4px&#39;, cursor: &#39;pointer&#39; },
+    &#39;.star&#39;: { fontSize: &#39;24px&#39;, color: &#39;#ccc&#39; },
+    &#39;.star.on&#39;: { color: &#39;gold&#39; },
+  }
+  value = 0
+  content = ({ span }) =&gt;
+    [1, 2, 3, 4, 5].map((n) =&gt; span({ class: &#39;star&#39;, dataStar: n }, &#39;★&#39;))
+
+  connectedCallback() {
+    super.connectedCallback()
+    this.shadowRoot.addEventListener(&#39;click&#39;, (event) =&gt; {
+      const star = event.target.closest(&#39;[data-star]&#39;)
+      if (star) this.value = Number(star.dataset.star) // emits `change`
+    })
+  }
+
+  render() {
+    super.render()
+    for (const star of this.shadowRoot.querySelectorAll(&#39;.star&#39;)) {
+      star.classList.toggle(&#39;on&#39;, Number(star.dataset.star) &lt;= this.value)
+    }
+  }
+}
+StarRating.elementCreator()
+
+const { demo } = tosi({ demo: { rating: 3 } })
+
+preview.append(
+  // the widget: bound by VALUE, like an input
+  elements.starRating({
+    bind: { value: &#39;demo.rating&#39;, binding: bindings.value },
+  }),
+  // a plain number input on the SAME path — they stay in sync
+  label(
+    &#39; rating: &#39;,
+    input({
+      type: &#39;number&#39;,
+      min: 0,
+      max: 5,
+      bind: { value: &#39;demo.rating&#39;, binding: bindings.value },
+    })
+  )
+)
+</code></pre>
+<pre><code class="language-test">const { Component, elements, bindings, tosi, boxed, updates } = tosijs
+
+test(&#39;a shadow value-widget round-trips through its value like an input&#39;, async () =&gt; {
+  class Knob extends Component {
+    static preferredTagName = &#39;knob-widget&#39;
+    static shadowStyleSpec = { &#39;:host&#39;: { display: &#39;block&#39; } }
+    value = 0
+    content = ({ button }) =&gt; button({ part: &#39;inc&#39; }, &#39;+&#39;)
+    connectedCallback() {
+      super.connectedCallback()
+      this.shadowRoot.querySelector(&#39;[part=inc]&#39;).addEventListener(&#39;click&#39;, () =&gt; {
+        this.value = Number(this.value) + 1
+      })
+    }
+    render() {
+      super.render()
+      this.setAttribute(&#39;aria-valuenow&#39;, String(this.value))
+    }
+  }
+  Knob.elementCreator()
+  tosi({ knobDemo: { level: 2 } })
+
+  const widget = elements.knobWidget({
+    bind: { value: &#39;knobDemo.level&#39;, binding: bindings.value },
+  })
+  preview.append(widget)
+  // render() reflects value into the DOM on an animation frame; poll for it
+  // rather than assume a fixed delay (headless browsers throttle rAF for a
+  // non-visible page). state -&gt; widget.value (bound like an input):
+  await waitFor(&#39;[aria-valuenow=&quot;2&quot;]&#39;, 3000)
+  expect(Number(widget.value)).toBe(2)
+
+  // interaction inside the shadow root -&gt; value -&gt; state (change event out):
+  widget.shadowRoot.querySelector(&#39;[part=inc]&#39;).click()
+  await waitFor(&#39;[aria-valuenow=&quot;3&quot;]&#39;, 3000)
+  expect(Number(widget.value)).toBe(3)
+  expect(boxed.knobDemo.level.value).toBe(3)
+})
+</code></pre>
+<h2 id="gotchas">Gotchas</h2>
+<h3 id="observer-callbacks-receive-paths-not-values">Observer callbacks receive paths, not values</h3>
+<p>Observer callbacks are called with the <em>path</em> that changed, not the new value:</p>
+<pre><code>app.prefs.darkMode.observe((path) =&gt; {
+  // path is a string like &#39;app.prefs.darkMode&#39;
+  // to get the value, read it explicitly:
+  const isDark = app.prefs.darkMode.value
+  document.body.classList.toggle(&#39;dark&#39;, isDark)
+})
+</code></pre>
+<p>This is true for both the <code>.observe()</code> method and the standalone <code>observe()</code> function.</p>
+<h3 id="boxed-proxies-are-minted-fresh-per-access--never-key-on-their-identity">Boxed proxies are minted fresh per access — never key on their identity</h3>
+<p>Every time you read a proxied value out of state you get a <strong>new</strong> proxy object over
+the same underlying data. So identity comparisons and identity-keyed memoization do not
+work the way you might expect:</p>
+<pre><code>app.user === app.user            // false — two different proxies
+const seen = new WeakSet()
+seen.add(app.user); seen.has(app.user)   // false
+</code></pre>
+<p>Compare and key on the <strong>path</strong> (<code>.tosi.path</code> / <code>tosiPath(x)</code>) or the <strong>underlying
+value</strong> (<code>.value</code> / <code>tosiValue(x)</code>), never on the proxy object itself. This is why, for
+example, <code>share()</code>&#39;s <code>restored</code> list is compared by path rather than
+<code>restored.includes(app.user)</code>. Relatedly, <code>.map()</code>/<code>.filter()</code>/<code>.forEach()</code> over an
+observed array hand you the <strong>raw</strong>, identity-stable items (mutating them is silent —
+<code>touch()</code> after); <code>for…of</code> and <code>.find()</code> give you proxies.</p>
+<h3 id="touch-is-the-escape-hatch"><code>touch()</code> is the escape hatch</h3>
+<p>When you mutate state behind the proxy&#39;s back — from a raw reference,
+inside a <code>forEach</code>, after a bulk operation — call <code>touch()</code> to
+tell tosijs to propagate updates. Most of the time the proxy handles
+this automatically. <code>touch()</code> is for when it can&#39;t.</p>
+<p>Every boxed proxy has a <code>.touch()</code> method, and there&#39;s also a standalone
+<code>touch()</code> function you can import:</p>
+<pre><code>app.user.name.touch()     // on a scalar
+app.items[2].touch()      // on a list item
+touch(app.items)          // standalone, on an array
+touch(&#39;app.user&#39;)         // standalone, by path string
+</code></pre>
+<p>For list items with <code>idPath</code>, <code>.touch()</code> automatically synthesizes the
+equivalent id-path touch, so DOM bindings update correctly even when you&#39;ve
+mutated the raw data behind the proxy&#39;s back.</p>
+<p><code>touch()</code> is also useful for <strong>batch optimization</strong>. If you need to make
+many mutations, you can bypass the proxy, mutate the raw data directly,
+and call <code>touch()</code> once at the end — one notification instead of N:</p>
+<pre><code>const raw = app.items.value
+for (let i = 0; i &lt; raw.length; i++) {
+  raw[i].score = computeScore(raw[i])
+}
+touch(app.items)  // single update for all mutations
+</code></pre>
+<h2 id="the-react-comparison-in-short">The React Comparison, In Short</h2>
+<table>
+<thead>
+<tr>
+<th>React</th>
+<th>tosijs</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>useState</code> + <code>setState</code></td>
+<td>assign via <code>.value</code></td>
+</tr>
+<tr>
+<td><code>useEffect</code></td>
+<td><code>observe()</code> (but rarely needed)</td>
+</tr>
+<tr>
+<td><code>useMemo</code> / <code>useCallback</code></td>
+<td>not needed — no re-renders to avoid</td>
+</tr>
+<tr>
+<td>props / prop drilling</td>
+<td>bind directly to any path</td>
+</tr>
+<tr>
+<td>Context API</td>
+<td>everything is already global</td>
+</tr>
+<tr>
+<td><code>key</code> prop on lists</td>
+<td><code>idPath</code> on list bindings</td>
+</tr>
+<tr>
+<td>Virtual DOM diffing</td>
+<td>path-based direct DOM updates</td>
+</tr>
+<tr>
+<td>Component re-render</td>
+<td>individual binding updates</td>
+</tr>
+<tr>
+<td>a runtime plus a renderer</td>
+<td>one small library (<a href="/#entry-points">sizes</a>)</td>
+</tr>
+</tbody></table>
+<p>The fundamental difference: React asks &quot;what changed?&quot; after every state update
+and works backwards to figure out the minimum DOM update. tosijs knows exactly
+what changed (the path) and updates exactly the DOM nodes bound to that path.
+React is O(tree size). tosijs is O(bindings on the changed path).</p>
+
+  </article>
+  <nav class="doc-nav" aria-label="Documentation">
+  <ul>
+    <li><a class="doc-link" href="./">tosijs</a></li>
+    <li><a class="doc-link" href="start-here/">Start Here</a></li>
+    <li><a class="doc-link current" href="Building-Apps/" aria-current="page">Building Apps</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-managing-state" aria-label="Managing State"></button><a class="doc-link" href="managing-state/">Managing State</a></div>
+    <ul id="tosi-nav-managing-state">
+      <li><a class="doc-link" href="xin/">The Observer Proxy</a></li>
+      <li><a class="doc-link" href="path-listener/">Path Listener</a></li>
+      <li><a class="doc-link" href="metadata/">Metadata</a></li>
+      <li><a class="doc-link" href="hot-reload/">Hot Reload</a></li>
+      <li><a class="doc-link" href="share/">Cross-Tab State</a></li>
+      <li><a class="doc-link" href="sync/">Network Sync</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-building-the-dom" aria-label="Building the DOM"></button><a class="doc-link" href="building-the-dom/">Building the DOM</a></div>
+    <ul id="tosi-nav-building-the-dom">
+      <li><a class="doc-link" href="elements/">Element Creators</a></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-css" aria-label="CSS"></button><a class="doc-link" href="css/">CSS</a></div>
+      <ul id="tosi-nav-css">
+        <li><a class="doc-link" href="color/">Color</a></li>
+      </ul></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-component" aria-label="Web Components"></button><a class="doc-link" href="component/">Web Components</a></div>
+      <ul id="tosi-nav-component">
+        <li><a class="doc-link" href="blueprint-loader/">Blueprints</a></li>
+        <li><a class="doc-link" href="form-validation/">Form Validation</a></li>
+      </ul></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-binding-to-the-dom" aria-label="Binding to the DOM"></button><a class="doc-link" href="binding-to-the-dom/">Binding to the DOM</a></div>
+    <ul id="tosi-nav-binding-to-the-dom">
+      <li><a class="doc-link" href="bind-vs-observe/">Why bind, and when to use observe</a></li>
+      <li><a class="doc-link" href="bind/">Custom Bindings and Events</a></li>
+      <li><a class="doc-link" href="bindings/">Built-in Bindings</a></li>
+      <li><a class="doc-link" href="list-binding/">Array Bindings</a></li>
+      <li><a class="doc-link" href="declarative-binding/">Bindings in Markup</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-entry-points" aria-label="Entry Points"></button><a class="doc-link" href="entry-points/">Entry Points</a></div>
+    <ul id="tosi-nav-entry-points">
+      <li><a class="doc-link" href="index-core/">tosijs/core (slim entry)</a></li>
+      <li><a class="doc-link" href="index-state/">tosijs/state (DOM-free)</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-utilities" aria-label="Utilities"></button><a class="doc-link" href="utilities/">Utilities</a></div>
+    <ul id="tosi-nav-utilities">
+      <li><a class="doc-link" href="more-math/">More Math</a></li>
+      <li><a class="doc-link" href="throttle/">Throttle &amp; Debounce</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="React/">React and tosijs</a></li>
+    <li><a class="doc-link" href="Angular/">Angular and tosijs</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-one-user-interface" aria-label="One User Interface"></button><a class="doc-link" href="one-user-interface/">One User Interface</a></div>
+    <ul id="tosi-nav-one-user-interface">
+      <li><a class="doc-link" href="derived-surface/">The Derived Surface</a></li>
+      <li><a class="doc-link" href="agent-surface/">The Agent Surface</a></li>
+      <li><a class="doc-link" href="trust-and-transports/">Trust &amp; Transports</a></li>
+      <li><a class="doc-link" href="headless-embodiment/">Headless Embodiment</a></li>
+      <li><a class="doc-link" href="plan-and-prior-art/">Plan &amp; Prior Art</a></li>
+      <li><a class="doc-link" href="audit/">Accessibility Audit</a></li>
+      <li><a class="doc-link" href="agent/">Agent API Reference</a></li>
+      <li><a class="doc-link" href="contract/">Contract Harness</a></li>
+      <li><a class="doc-link" href="contract-check/">Contract Validation</a></li>
+      <li><a class="doc-link" href="schematic/">schematic (EXPERIMENTAL)</a></li>
+      <li><a class="doc-link" href="index-agent/">tosijs/agent</a></li>
+      <li><a class="doc-link" href="webmcp/">WebMCP</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="Migration/">Upgrading and Migration</a></li>
+    <li><a class="doc-link" href="development/">Development</a></li>
+    <li><a class="doc-link" href="history/">tosijs history</a></li>
+  </ul>
+  </nav>
+  <ul class="doc-navbar">
+    <li><a href="https://ui.tosijs.net" data-icon="tosi">tosijs-ui</a></li>
+    <li><a href="https://discord.com/invite/ramJ9rgky5" data-icon="discord">discord</a></li>
+    <li><a href="https://loewald.com" data-icon="blog">blog</a></li>
+    <li><a href="https://github.com/tonioloewald/tosijs" data-icon="github">github</a></li>
+    <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
+  </ul>
+  </tosi-doc-system>
+  <script src="iife.js?v=5412b281ef60"></script>
+</body>
+</html>

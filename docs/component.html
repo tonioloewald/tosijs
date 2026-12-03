@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    document.documentElement.classList.add('tosi-js')
+    document.addEventListener('click', function (e) {
+      if (customElements.get('tosi-doc-system')) return
+      var b = e.target.closest && e.target.closest('.doc-nav .nav-toggle')
+      if (!b) return
+      var open = b.closest('.nav-branch').classList.toggle('-open')
+      b.setAttribute('aria-expanded', String(open))
+    })
+    try {
+      var p = JSON.parse(localStorage.getItem('tosi-doc-system-prefs') || '{}')
+      var t = p.theme || 'system'
+      if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
+        document.documentElement.classList.add('darkmode')
+      if (p.highContrast) document.documentElement.classList.add('high-contrast')
+      if (p.style && /^[a-z-]+$/.test(p.style))
+        document.documentElement.classList.add('tosi-style-' + p.style)
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="doc-system.css?v=5412b281ef60" data-tosi-doc-system />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
+  <title>Web Components — tosijs</title>
+  <meta name="description" content="The Component base class for building custom elements with tosijs: light-DOM by default, automatic slot composition, form association. Declare attributes with withAttributes() so they are typed on this — since 1.10.0 Component has no index signature, so an undeclared this.foo is a type error. static initAttributes is not deprecated (withAttributes sets it, and it adds attributes to an existing class); see Migration." />
+  <link rel="canonical" href="https://tosijs.net/component/" />
+  <link rel="alternate" type="text/markdown" href="index.md" title="Web Components — tosijs (markdown)" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="tosijs" />
+  <meta property="og:title" content="Web Components — tosijs" />
+  <meta property="og:description" content="The Component base class for building custom elements with tosijs: light-DOM by default, automatic slot composition, form association. Declare attributes with withAttributes() so they are typed on this — since 1.10.0 Component has no index signature, so an undeclared this.foo is a type error. static initAttributes is not deprecated (withAttributes sets it, and it adds attributes to an existing class); see Migration." />
+  <meta property="og:url" content="https://tosijs.net/component/" />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Web Components","description":"The Component base class for building custom elements with tosijs: light-DOM by default, automatic slot composition, form association. Declare attributes with withAttributes() so they are typed on this — since 1.10.0 Component has no index signature, so an undeclared this.foo is a type error. static initAttributes is not deprecated (withAttributes sets it, and it adds attributes to an existing class); see Migration.","url":"https://tosijs.net/component/","inLanguage":"en","dateModified":"2026-11-27T21:19:06+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Building the DOM","item":"https://tosijs.net/building-the-dom/"},{"@type":"ListItem","position":2,"name":"Web Components","item":"https://tosijs.net/component/"}]}</script>
+  <link rel="icon" href="favicon.svg" />
+<script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
+</head>
+<body>
+  <tosi-doc-system docs="docs.json?v=b60104bd7f91" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <article class="doc-content" data-doc="component.ts">
+<h1 id="web-components-component">Web Components (Component)</h1>
+<p><strong>tosijs</strong> provides the abstract <code>Component</code> class to make defining
+<a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements">custom elements</a> easier. Everything
+here is the platform&#39;s own machinery (<a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_shadow_DOM">shadow DOM</a>,
+<a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Element/slot">slots</a>,
+<a href="https://developer.mozilla.org/en-US/docs/Web/API/ElementInternals">form-associated elements</a>) with the boilerplate removed.</p>
+<pre data-example-options="{&quot;view&quot;:&quot;code&quot;}"><code class="language-js">import { withAttributes } from &#39;tosijs&#39;
+
+class NameTag extends withAttributes({ caption: &#39;Hello, my name is&#39; }) {
+  static preferredTagName = &#39;name-tag&#39;
+  static lightStyleSpec = {
+    &#39;:host&#39;: {
+      display: &#39;inline-flex&#39;,
+      flexDirection: &#39;column&#39;,
+      margin: &#39;4px&#39;,
+      border: &#39;2px solid #c00&#39;,
+      borderRadius: &#39;8px&#39;,
+      overflow: &#39;hidden&#39;,
+      textAlign: &#39;center&#39;,
+    },
+    &#39;:host [part=&quot;caption&quot;]&#39;: {
+      background: &#39;#c00&#39;,
+      color: &#39;white&#39;,
+      padding: &#39;4px 12px&#39;,
+      fontSize: &#39;80%&#39;,
+    },
+    &#39;:host tosi-slot&#39;: {
+      padding: &#39;8px 12px&#39;,
+      fontSize: &#39;150%&#39;,
+    },
+  }
+
+  // what goes inside every &lt;name-tag&gt;: a caption, then whatever it is given
+  content = ({ span, slot }) =&gt; [span({ part: &#39;caption&#39; }), slot()]
+
+  // runs when the element is first shown and whenever an attribute changes
+  render() {
+    super.render()
+    this.parts.caption.textContent = this.caption
+  }
+}
+
+const nameTag = NameTag.elementCreator()
+
+preview.append(
+  nameTag(&#39;Ada&#39;),
+  nameTag({ caption: &#39;Bonjour, je m’appelle&#39; }, &#39;Grace&#39;)
+)
+</code></pre>
+<pre><code class="language-test">test(&#39;a light-DOM component renders its attribute and its children&#39;, async () =&gt; {
+  const [ada, grace] = preview.querySelectorAll(&#39;name-tag&#39;)
+  // render() runs on an animation frame, which a background page can delay
+  const until = async (check) =&gt; {
+    for (let i = 0; i &lt; 40 &amp;&amp; !check(); i++) {
+      await new Promise((resolve) =&gt; setTimeout(resolve, 50))
+    }
+  }
+  const captionOf = (el) =&gt; el.querySelector(&#39;[part=&quot;caption&quot;]&#39;)?.textContent
+  await until(() =&gt; captionOf(ada) === &#39;Hello, my name is&#39;)
+  expect(ada.shadowRoot).toBe(null)
+  expect(ada.querySelector(&#39;[part=&quot;caption&quot;]&#39;).textContent).toBe(&#39;Hello, my name is&#39;)
+  expect(ada.querySelector(&#39;tosi-slot&#39;).textContent).toBe(&#39;Ada&#39;)
+  grace.caption = &#39;Hi, I am&#39;
+  await until(() =&gt; captionOf(grace) === &#39;Hi, I am&#39;)
+  expect(grace.querySelector(&#39;[part=&quot;caption&quot;]&#39;).textContent).toBe(&#39;Hi, I am&#39;)
+  expect(grace.getAttribute(&#39;caption&#39;)).toBe(&#39;Hi, I am&#39;)
+  grace.caption = &#39;Bonjour, je m’appelle&#39;
+})
+</code></pre>
+<p>That is a complete custom element: <code>&lt;name-tag caption=&quot;…&quot;&gt;</code> works in HTML, and
+<code>nameTag()</code> creates one from JavaScript.</p>
+<ul>
+<li><strong>The example above has no shadow DOM, and that is the default.</strong> Its content
+is ordinary DOM that you style with ordinary CSS (<code>lightStyleSpec</code>), and
+<code>&lt;slot&gt;</code> still works, so components compose. What a shadow DOM adds is CSS
+isolation; a component only gets one if you give it a <code>shadowStyleSpec</code>.</li>
+<li><code>Component</code> leverages the <a href="/elements/">elements</a> proxy and <a href="/css/">css</a> to make
+defining elements very efficient.</li>
+<li>Attributes are declared once, with their defaults, and become typed properties
+(<code>this.caption</code> above).</li>
+<li>It solves friction points like allowing element tagNames to be changed on-the-fly to avoid registry clashes.</li>
+<li>It allows you to deploy <code>Component</code> classes as zero dependency <a href="/blueprint-loader/">blueprints</a> functions.</li>
+</ul>
+<h2 id="component">Component</h2>
+<p>To define a custom-element you can subclass <code>Component</code>, simply add the properties
+and methods you want, with some help from <code>Component</code> itself, and then simply
+export your new class&#39;s <code>elementCreator()</code> which is a function that defines your
+new component&#39;s element and produces instances of it as needed.</p>
+<pre><code>import {Component} from &#39;tosijs&#39;
+
+class ToolBar extends Component {
+  static preferredTagName = &#39;tool-bar&#39;
+  static lightStyleSpec = {
+    &#39;:host&#39;: {
+      display: &#39;flex&#39;,
+      gap: &#39;10px&#39;,
+    },
+  }
+}
+
+export const toolBar = ToolBar.elementCreator()
+</code></pre>
+<blockquote>
+<p><strong>Note</strong>: Custom elements default to <code>display: inline</code>, which often causes them to
+appear dimensionless. Unless you want this (e.g., for content-holder elements),
+set an explicit <code>display</code> value (e.g., <code>block</code>, <code>inline-block</code>, <code>flex</code>) in your
+<code>:host</code> styles.</p>
+</blockquote>
+<p>This component is just a structural element. By default a <code>Component</code> subclass will
+comprise itself and a <code>&lt;slot&gt;</code>. You can change this by giving your subclass its
+own <code>content</code> template.</p>
+<p><code>static preferredTagName</code> sets the desired tag name for the custom element.
+If omitted, it is derived from the class name (e.g. <code>ToolBar</code> → <code>tool-bar</code>),
+but this does not survive minification. <code>elementCreator()</code> returns an
+<code>ElementCreator</code> function that creates instances of the element.</p>
+<p>See <a href="/elements/">elements</a> for more information on <code>ElementCreator</code> functions.</p>
+<h2 id="component-properties">Component properties</h2>
+<p>The properties of a component instance, most important first. Each has a section
+below, in the same order.</p>
+<table>
+<thead>
+<tr>
+<th>property</th>
+<th>what it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>content</code></td>
+<td>The template for the inside of the element: elements, or a function that is handed element creators and returns them. Defaults to a single <code>&lt;slot&gt;</code>.</td>
+</tr>
+<tr>
+<td><code>value</code></td>
+<td>Optional. Give a component a <code>value</code> and it behaves like an <code>&lt;input&gt;</code>: setting it re-renders the component and emits <code>change</code>.</td>
+</tr>
+<tr>
+<td><code>parts</code></td>
+<td>Finds elements in your content by name: <code>this.parts.caption</code> is the element with <code>part=&quot;caption&quot;</code>.</td>
+</tr>
+<tr>
+<td><code>hydrated</code>, <code>whenHydrated</code></td>
+<td>Whether the content has been built yet, and a promise that resolves once it has.</td>
+</tr>
+<tr>
+<td><code>internals</code></td>
+<td>The <code>ElementInternals</code> of a form-associated component.</td>
+</tr>
+<tr>
+<td><code>styleNode</code></td>
+<td>Deprecated: a <code>&lt;style&gt;</code> element of your own to use in the shadow root. Use <code>static shadowStyleSpec</code>.</td>
+</tr>
+</tbody></table>
+<h3 id="content">content</h3>
+<pre><code>content: ((elements: ElementsProxy) =&gt; ContentType) | ContentType | null = slot()
+</code></pre>
+<p>A component&#39;s content <code>property</code> can either be static content (it defaults to being a <code>&lt;slot&gt;</code> element) or an arrow function
+that creates the basic content of the element on hydration. Static content will be deep-cloned.</p>
+<p>By using an arrow function the content created can refer to the custom-element&#39;s properties and attributes (and this occurs post-initialization). This also means you can bind event-handlers in the component (which should also be arrow functions unless they don&#39;t need to refer to the element)</p>
+<p>Because a <code>content</code> function is passed the <code>elements</code> proxy, you can easily destructure any element creators you need:</p>
+<pre><code>content = ({div}) =&gt; div(&#39;hello world&#39;)
+</code></pre>
+<p>Here&#39;s a simple example of a custom-element that simply produces a
+<code>&lt;label&gt;</code> wrapped around <code>&lt;span&gt;</code> and an <code>&lt;input&gt;</code>. Its value is synced
+to that of its <code>&lt;input&gt;</code> so the user doesn&#39;t need to care about how
+it works internally.</p>
+<pre><code class="language-js">import { withAttributes } from &#39;tosijs&#39;
+
+class LabeledInput extends withAttributes({ caption: &#39;untitled&#39; }) {
+  value = &#39;&#39;
+
+  content = ({label, span, input}) =&gt; label(span(), input())
+
+  connectedCallback() {
+    super.connectedCallback()
+    const {input} = this.parts
+    input.addEventListener(&#39;input&#39;, () =&gt; {
+      this.value = input.value
+    })
+  }
+
+  render() {
+    super.render()
+    const {span, input} = this.parts
+    span.textContent = this.caption
+    if (input.value !== this.value) {
+      input.value = this.value
+    }
+  }
+}
+
+const labeledInput = LabeledInput.elementCreator()
+
+preview.append(
+  labeledInput({caption: &#39;A text field&#39;, value: &#39;some text&#39;})
+)
+</code></pre>
+<p><code>content</code> is, in essence, a template for the internals of the element. By default
+it&#39;s a single <code>&lt;slot&gt;</code> element. If you explicitly want an element with no content
+you can set your subclass&#39;s content to <code>null</code> or omit any <code>&lt;slot&gt;</code> from its template.</p>
+<p>By setting content to be a function that returns elements instead of a collection
+of elements you can take customize elements based on the component&#39;s properties.
+In particular, you can use <code>onXxxx</code> syntax sugar to bind events.</p>
+<p>(Note that <strong>data bindings do not operate inside a shadowDOM</strong> — binding dispatch
+cannot &quot;see&quot; elements there, and a component that tries now gets a console warning
+instead of silent failure. The semantically correct model is the one for <strong>any</strong>
+stateful component, shadowDOM or not: <strong>it is bound like an <code>&lt;input&gt;</code> or
+<code>&lt;textarea&gt;</code> — its <code>value</code> is the binding surface.</strong> With a shadowDOM it is
+simply the only option. Bind the component itself (e.g. <code>bindings.value</code>) from outside; setting
+<code>value</code> automatically queues <code>render()</code> and emits <code>change</code>, so implement <code>render()</code>
+to reflect <code>value</code> into the shadow DOM and let <code>change</code> events carry edits back out.
+How the component represents its value internally is the implementer&#39;s business —
+which also means shadow components don&#39;t compose <em>bindings</em> internally: wiring
+nested widgets inside a shadow tree is manual (set their <code>value</code> in <code>render()</code>,
+listen to their events). A shadowDOM component is materially a different thing than
+a lightDOM component. For non-value internal state, <code>observe()</code> + <code>parts</code>, with
+<code>unobserve()</code> on disconnect. <strong>Event sugar is the exception</strong>: <code>on()</code> handlers work
+inside open shadow roots — composed events cross the boundary and the dispatcher
+resolves the true origin via <code>composedPath()</code>.)</p>
+<h4 id="elementprops-in-content-arrays">ElementProps in content arrays</h4>
+<p>When <code>content</code> returns an array, any plain objects (ElementProps) in the array are
+applied to the <strong>host element</strong> itself, just as they would be applied to the element
+being created by <code>div()</code>, <code>span()</code>, etc. This provides a clean way to set up styles,
+event handlers, classes, and bindings on the component from within <code>content</code>:</p>
+<pre><code>class MyButton extends Component {
+  static preferredTagName = &#39;my-button&#39;
+
+  content = ({span}) =&gt; [
+    { onClick: () =&gt; console.log(&#39;clicked!&#39;), style: { cursor: &#39;pointer&#39; } },
+    span({part: &#39;label&#39;}, &#39;Click me&#39;),
+  ]
+}
+</code></pre>
+<p>Multiple ElementProps objects are merged (later values override earlier ones).</p>
+<p>Each item is classified exactly as <code>elements.div()</code> classifies its positional
+arguments — the same code, so the two cannot drift:</p>
+<table>
+<thead>
+<tr>
+<th>item</th>
+<th>result</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>a node, string or number</td>
+<td>a child, in place</td>
+</tr>
+<tr>
+<td>a tosijs proxy</td>
+<td>a <strong>live</strong> child (a bound <code>&lt;span&gt;</code>)</td>
+</tr>
+<tr>
+<td>a <code>Date</code>, <code>bigint</code>, <code>boolean</code>, or anything with its own <code>toString</code></td>
+<td>text, in place</td>
+</tr>
+<tr>
+<td>a plain object or a <code>Map</code></td>
+<td>props applied to the host</td>
+</tr>
+<tr>
+<td><code>null</code> / <code>undefined</code></td>
+<td>nothing, deliberately</td>
+</tr>
+<tr>
+<td>an array</td>
+<td>a warning — spread it</td>
+</tr>
+</tbody></table>
+<p>A single non-array <code>content</code> is classified the same way, so <code>content = proxy</code>
+works rather than throwing.</p>
+<blockquote>
+<p><strong>In shadow DOM a bound child renders nothing.</strong> Data bindings are inert
+inside a shadow root by design, so a proxy in the <code>content</code> of a
+shadow-DOM component produces an empty span and a warning. Bind the
+component&#39;s <code>value</code> from outside and implement <code>render()</code> instead.</p>
+</blockquote>
+<p>If you&#39;d like to see a more complex example along the same lines, look at
+<a href="https://ui.tosijs.net/form/">form and field</a>.</p>
+<h4 id="names-and-the-slot-attribute"><slot> names and the <code>slot</code> attribute</h4>
+<pre><code>class MenuBar extends Component {
+  static shadowStyleSpec = {
+    &#39;:host, :host &gt; slot&#39;: {
+      display: &#39;flex&#39;,
+    },
+    &#39;:host &gt; slot:nth-child(1)&#39;: {
+      flex: &#39;1 1 auto&#39;
+    },
+  }
+
+  content = ({slot}) =&gt; [slot(), slot({name: &#39;gadgets&#39;})]
+}
+
+export const menuBar = MenuBar.elementCreator()
+</code></pre>
+<p>One of the neat things about custom-elements is that you can give them <em>multiple</em>
+<code>&lt;slot&gt;</code>s with different <code>name</code> attributes and then have children target a specific
+slot using the <code>slot</code> attribute.</p>
+<p>This app&#39;s layout (the nav sidebar that disappears if the app is in a narrow space, etc.)
+is built using just such a custom-element.</p>
+<h4 id="tosi-slot"><code>&lt;tosi-slot&gt;</code></h4>
+<p>If you put <code>&lt;slot&gt;</code> elements inside a <code>Component</code> subclass that doesn&#39;t have a
+shadowDOM, they will automatically be replaced with <code>&lt;tosi-slot&gt;</code> elements that
+have the expected behavior (i.e. sucking in children in based on their <code>&lt;slot&gt;</code>
+attribute).</p>
+<p><code>&lt;tosi-slot&gt;</code> doesn&#39;t support <code>:slotted</code> but since there&#39;s no shadowDOM, just
+style such elements normally, or use <code>tosi-slot</code> as a CSS-selector.</p>
+<p>Note that you cannot give a <code>&lt;slot&gt;</code> element attributes (other than <code>name</code>) so if
+you want to give a <code>&lt;tosi-slot&gt;</code> attributes (such as <code>class</code> or <code>style</code>), create it
+explicitly (e.g. using <code>elements.tosiSlot()</code>) rather than using <code>&lt;slot&gt;</code> elements
+and letting them be switched out (because they&#39;ll lose any attributes you give them).</p>
+<blockquote>
+<p>The legacy name <code>&lt;xin-slot&gt;</code> still composes, and warns once: it is
+deprecated and goes away in 2.0.</p>
+</blockquote>
+<p>Here&#39;s a very simple example:</p>
+<pre><code class="language-js">import { Component, elements } from &#39;tosijs&#39;
+
+class FauxSlotExample extends Component {
+  content = ({h4, h5, tosiSlot}) =&gt; [
+    h4(&#39;This is a web-component with no shadow DOM and working slots!&#39;),
+    h5(&#39;top slot&#39;),
+    tosiSlot({name: &#39;top&#39;}),
+    h5(&#39;middle slot&#39;),
+    tosiSlot(),
+    h5(&#39;bottom slot&#39;),
+    tosiSlot({name: &#39;bottom&#39;}),
+  ]
+}
+
+FauxSlotExample.preferredTagName = &#39;faux-slot-example&#39;
+FauxSlotExample.lightStyleSpec = {
+  &#39;:host&#39;: {
+    display: &#39;flex&#39;,
+    flexDirection: &#39;column&#39;
+  },
+  &#39;:host h4, :host h5&#39;: {
+    margin: 0,
+  },
+  &#39;:host tosi-slot&#39;: {
+    border: &#39;2px solid grey&#39;
+  }
+}
+const fauxSlotExample = FauxSlotExample.elementCreator()
+
+const { div } = elements
+
+preview.append(
+  fauxSlotExample(
+    div({slot: &#39;bottom&#39;}, &#39;I should be on the bottom&#39;),
+    div({slot: &#39;top&#39;}, &#39;I should be on the top&#39;),
+    div(&#39;I should be in the middle&#39;)
+  )
+)
+</code></pre>
+<blockquote>
+<h5 id="background">Background</h5>
+<p><code>&lt;slot&gt;</code> elements do not work as expected in shadowDOM-less components. This is
+hugely annoying since it prevents components from composing nicely unless they
+have a shadowDOM, and while the shadowDOM is great for small widgets, it&#39;s
+terrible for composite views and excludes <code>tosijs</code>&#39;s data bindings (inside the
+shadow DOM you manage state updates yourself with <code>observe()</code> + <code>parts</code>;
+<code>on()</code> event handlers do work there via <code>composedPath()</code>).</p>
+</blockquote>
+<h3 id="value">value</h3>
+<p><strong>If your component has a <code>value</code>, it should behave like an <code>&lt;input&gt;</code>.</strong>
+That is the model for every stateful component, with or without a shadow DOM:
+the app binds its <code>value</code>, the component reflects <code>value</code> into its own content in
+<code>render()</code>, and a user&#39;s edit sets <code>value</code>, which emits <code>change</code>. See
+<a href="/Building-Apps/#a-stateful-component-is-like-an-input">A stateful component is like an <code>&lt;input&gt;</code></a>.</p>
+<p>The <code>value</code> property is special in Component. It is NOT an attribute - it&#39;s a property
+that can be <em>initialized</em> from an attribute. Here&#39;s what you need to know:</p>
+<ol>
+<li><strong>Declare it with a default</strong>: Simply assign a non-undefined default (e.g., <code>value = &#39;&#39;</code>)</li>
+<li><strong>Initialization</strong>: If a <code>value</code> attribute is present, it initializes the property (as a string)</li>
+<li><strong>Setting value</strong>: You can set it to any type directly (e.g., objects, arrays)</li>
+<li><strong>Change events</strong>: When <code>value</code> changes, a <code>change</code> event is automatically dispatched</li>
+<li><strong>Auto-render</strong>: When <code>value</code> changes, <code>render()</code> is automatically called</li>
+<li><strong>Computed values</strong>: If your value is computed, call <code>queueRender(true)</code> to trigger change + render</li>
+</ol>
+<p><strong>Do NOT put <code>value</code> in <code>static initAttributes</code></strong> - it will be rejected with a warning.
+The Component class handles <code>value</code> specially to provide form-like behavior automatically.</p>
+<p><strong>If you write <code>value</code> as your own getter and setter</strong>, the component is in
+charge of it: where it is kept, what it accepts, and when to render or emit
+<code>change</code>. The base class does one thing for it. If the element has a <code>value</code>
+attribute when it is first connected, that string is handed to your setter,
+once, after <code>content</code> has been built. Keep the value wherever you like
+(<code>private _value</code> is the usual place); the base class does not read or write
+your store. A component with a getter and no setter is not handed anything.</p>
+<h3 id="parts">parts</h3>
+<pre><code>parts: {[key:string]: Element | undefined}
+</code></pre>
+<p><code>this.parts</code> returns a proxy that provides elements conveniently and efficiently. It
+is intended to facilitate access to static elements (it memoizes its values the
+first time they are computed).</p>
+<p><code>this.parts.foo</code> finds a content element by, in order: <code>part=&quot;foo&quot;</code> (the preferred
+form — it&#39;s also what <code>::part()</code> styling targets), and finally <code>foo</code> as a css
+selector — so <code>this.parts[&#39;.foo&#39;]</code> finds a content element with <code>class=&quot;foo&quot;</code>
+while <code>this.parts.h1</code> finds an <code>&lt;h1&gt;</code>.</p>
+<pre><code>render() {
+  super.render() // see note
+  const {span, input} = this.parts
+  span.textContent = this.caption
+  if (input.value !== this.value) {
+    input.value = this.value
+  }
+}
+</code></pre>
+<blockquote>
+<p><strong>Note</strong>: For form-associated components, <code>super.render()</code> syncs the form value
+automatically when the value changes. Always call <code>super.render()</code> if you override
+<code>render()</code> in a form-associated component.</p>
+<p>It is <em>necessary</em> to call <code>super.connectedCallback</code>, <code>super.disconnectedCallback</code>,
+<code>super.render()</code> (for form-associated), and <code>super()</code> in the <code>constructor()</code>
+should you override them.</p>
+</blockquote>
+<p>A component&#39;s <code>[part]</code> elements are captured from its content when it hydrates, so
+<code>this.parts.foo</code> always resolves to <strong>your own</strong> part — never a matching <code>[part]</code>
+inside a nested component or slotted content.</p>
+<p><code>parts</code> only resolves after <strong>hydration</strong> — the content it looks through is
+instantiated on <code>connectedCallback</code>, not at construction. Reading <code>parts</code> on an
+uninserted element (e.g. one just back from <code>elementCreator()</code>) has nothing to find.
+If a public getter needs a ref before the element is guaranteed inserted, gate it on
+<code>this.hydrated</code> or <code>await this.whenHydrated</code> first. (Prior to this you could not ask
+whether an element was hydrated without probing <code>parts</code>, and that probe permanently
+bound the proxy to the light DOM.)</p>
+<h3 id="hydrated-whenhydrated">hydrated, whenHydrated</h3>
+<p>A component&#39;s content is built when the element is first connected to a document,
+not when it is constructed. <code>this.hydrated</code> is <code>true</code> once that has happened, and
+<code>await this.whenHydrated</code> waits for it (it resolves immediately if it already has).
+Use them before reading <code>parts</code> on an element that may not have been inserted yet.</p>
+<h3 id="internals">internals</h3>
+<p>Present when the class sets <code>static formAssociated = true</code>: the element&#39;s
+<a href="https://developer.mozilla.org/en-US/docs/Web/API/ElementInternals"><code>ElementInternals</code></a>,
+used for form values, validation, ARIA and custom states. See
+<a href="#static-formassociated-boolean"><code>static formAssociated</code></a> below.</p>
+<h3 id="stylenode-deprecated">styleNode (deprecated)</h3>
+<pre><code>styleNode?: HTMLStyleElement
+</code></pre>
+<p><strong>Deprecated: give the class a <code>static shadowStyleSpec</code> instead</strong> (below).
+Setting <code>styleNode</code> on an instance still works, and warns: that <code>&lt;style&gt;</code>
+element is cloned into a shadow root in place of one built from
+<code>shadowStyleSpec</code>. It is not set for you, so on a component styled with
+<code>shadowStyleSpec</code> it is <code>undefined</code>; the style element is the first child of
+<code>this.shadowRoot</code>.</p>
+<p>A component gets a shadow root only if it has a <code>shadowStyleSpec</code> (or this
+deprecated <code>styleNode</code>). Without one its content is ordinary DOM, which avoids
+the memory and performance cost of a shadow root for an element that needs no
+style isolation.</p>
+<h4 id="notes">Notes</h4>
+<p>Styling custom-elements can be tricky, and it&#39;s worth learning about
+how the <code>:host</code> and <code>:slotted()</code> selectors work.</p>
+<p>It&#39;s also very useful to understand how CSS-Variables interact with the
+<code>shadowDOM</code>. In particular, CSS-variables are passed into the <code>shadowDOM</code>
+when other CSS rules are not. You can use css rules to modify css-variables
+which will then penetrate the <code>shadowDOM</code>.</p>
+<h2 id="component-static-properties">Component static properties</h2>
+<p>What you declare on the class. Each has a section below, in the same order.</p>
+<table>
+<thead>
+<tr>
+<th>static property</th>
+<th>what it does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>preferredTagName</code></td>
+<td>The tag name, e.g. <code>&#39;name-tag&#39;</code>.</td>
+</tr>
+<tr>
+<td><code>withAttributes()</code>, <code>initAttributes</code></td>
+<td>Declare the attributes that are kept in sync with typed properties.</td>
+</tr>
+<tr>
+<td><code>lightStyleSpec</code></td>
+<td>Styles for a component with no shadow DOM, added to the document once.</td>
+</tr>
+<tr>
+<td><code>shadowStyleSpec</code></td>
+<td>Styles placed inside a shadow root. Setting it is what gives the component a shadow DOM.</td>
+</tr>
+<tr>
+<td><code>formAssociated</code></td>
+<td>Set to <code>true</code> to take part in forms.</td>
+</tr>
+<tr>
+<td><code>extends</code></td>
+<td>For customized built-in elements.</td>
+</tr>
+<tr>
+<td><code>contract</code> 🚧</td>
+<td>The component&#39;s description of itself: constraints, parts and a test fixture. In flux.</td>
+</tr>
+<tr>
+<td><code>Component.elements</code></td>
+<td>The <a href="/elements/">elements</a> proxy, for convenience.</td>
+</tr>
+</tbody></table>
+<h3 id="static-preferredtagname-string"><code>static preferredTagName?: string</code></h3>
+<p>Sets the desired tag name for the custom element. If omitted, it is derived
+from the class name (e.g. <code>ToolBar</code> → <code>tool-bar</code>), but this does <strong>not</strong> survive
+minification. If the tag is already in use, a unique anonymous tag is generated.</p>
+<h3 id="withattributes-and-static-initattributes"><code>withAttributes()</code> and <code>static initAttributes</code></h3>
+<p><code>static initAttributes</code> installs <em>instance</em> properties at hydration, and
+TypeScript cannot derive an instance type from a static declared in the same
+class. Declare the map as a <strong>value</strong> instead and inference does the work:</p>
+<pre><code>import { withAttributes } from &#39;tosijs&#39;
+
+export class Stepper extends withAttributes({
+  count: 0,
+  mode: &#39;add&#39;,
+})&lt;StepperParts&gt; {
+  static preferredTagName = &#39;my-stepper&#39;
+
+  render() {
+    this.count + 1        // number
+    this.mode.trim()      // string
+    this.nope()           // a type error, as it should be
+  }
+}
+</code></pre>
+<p>This is a <strong>move</strong> of the <code>static initAttributes = {…}</code> you already had, not an
+extra declaration — the same object, somewhere inference can see it. It is the
+recommended form for new components.</p>
+<p>Until 1.10.0 <code>Component</code> carried <code>[key: string]: any</code> so those properties would
+compile, which had the side effect of accepting <em>every</em> typo in <em>every</em>
+component anyone wrote (tosijs#36). Removing it is why this exists.</p>
+<ul>
+<li><p><strong><code>static initAttributes</code> still works and is not deprecated.</strong>
+<code>withAttributes()</code> sets it, and it remains the only way to add attributes to
+an <strong>existing</strong> component class — <code>withAttributes</code> always extends
+<code>Component</code>. Build a base with one, extend and add with the other; they
+compose at runtime, and the subclass&#39;s own declaration wins per key:</p>
+<pre><code>class Base extends withAttributes({ label: &#39;base&#39; }) { … }
+class Sub extends Base {
+  static initAttributes = { extra: 7 }   // declare ONLY what you add
+}
+export interface Sub extends ComponentAttrs&lt;typeof Sub.initAttributes&gt; {}
+</code></pre>
+<p><strong>Declare only the new keys</strong> — do not spread the base&#39;s map in. tosijs
+merges the whole prototype chain, so spreading is redundant, and it hides
+the case the merge exists for.</p>
+<p><strong>The interface line is required on the subclass</strong>, and it is the one place
+it cannot be avoided: <code>withAttributes</code> types the instance for the class it
+creates, and it cannot reach back into a class it did not create, so
+<code>this.extra</code> has no type without it. <code>this.label</code> is inherited and typed
+already.</p>
+</li>
+<li><p><strong>Computed attributes are excluded from the declared type, deliberately.</strong>
+<code>Component.computed()</code> means your class implements the property itself,
+normally as <code>get</code>/<code>set</code>, so declaring it here as well is what breaks. Its
+setter may call <code>this.queueRender()</code>.</p>
+</li>
+<li><p><strong>If you cannot restructure the class</strong>, <code>ComponentAttrs&lt;T&gt;</code> says the same
+thing in one line:
+<code>export interface Widget extends ComponentAttrs&lt;typeof Widget.initAttributes&gt; {}</code></p>
+</li>
+</ul>
+<h4 id="static-initattributes-recordstring-any">static initAttributes: Record&lt;string, any&gt;</h4>
+<p>Declares attributes that should be watched and synced with properties. The keys are
+property names (camelCase), and the values are the defaults which also determine the type.</p>
+<blockquote>
+<p>This is the stable, terse way to declare attributes, and it is what most
+components use. To add <em>constraints</em> (<code>enum</code>, <code>const</code>, …) to an attribute,
+see <code>static contract</code> above — the two compose, and you do not have to move a
+declaration to constrain it.</p>
+</blockquote>
+<pre><code>import { Component } from &#39;tosijs&#39;
+
+class MyWidget extends Component {
+  static initAttributes = {
+    caption: &#39;&#39;,      // string attribute
+    count: 0,         // number attribute (auto-parsed)
+    disabled: false,  // boolean attribute (presence/absence)
+  }
+
+  render() {
+    // this.caption, this.count, this.disabled are automatically available
+    // and synced with HTML attributes
+  }
+}
+</code></pre>
+<p>This replaces both the old <code>initAttributes()</code> method call AND the instance property
+declarations. A single static object now defines which properties are attributes,
+their default values, and their types:</p>
+<ul>
+<li><strong>All-in-one</strong>: Attributes, defaults, and types defined in one place</li>
+<li><strong>Declarative</strong>: No constructor needed</li>
+<li><strong>Type inference</strong>: Default values determine parsing (boolean attributes just work)</li>
+</ul>
+<h5 id="attribute-types">Attribute Types</h5>
+<ul>
+<li><strong>string</strong> (default <code>&#39;&#39;</code>): Attribute value used as-is</li>
+<li><strong>number</strong> (default <code>0</code>): Attribute value parsed with <code>parseFloat()</code></li>
+<li><strong>boolean</strong> (default <code>false</code>): Presence means <code>true</code>, absence means <code>false</code></li>
+</ul>
+<p>For non-attribute properties (e.g. objects), just declare them as regular instance
+properties on your class.</p>
+<h5 id="computed-attributes">Computed attributes</h5>
+<p><code>Component.computed(shape)</code> declares an attribute your class implements itself with
+an ordinary <code>get</code>/<code>set</code>. tosijs wraps your setter so a change always re-renders — you
+never call <code>queueRender()</code> — and the name joins <code>observedAttributes</code>, so markup and
+<code>setAttribute</code> reach your setter too.</p>
+<p>The argument is a <strong>shape</strong>, not a default: <code>&#39;&#39;</code> for string-valued, <code>false</code> for
+presence-valued. There is no number shape, because markup has no numbers — take the
+string and parse it. A getter with no setter is a read-only derived attribute. A
+native DOM property name (<code>title</code>, <code>id</code>, <code>hidden</code>, …) throws rather than shadowing
+the platform&#39;s accessor.</p>
+<pre><code class="language-test">import { Component } from &#39;tosijs&#39;
+
+// THE REAL-BROWSER TIER MATTERS FOR THIS ONE. The mechanism is
+// markup → attributeChangedCallback → your setter, which rides custom-element
+// UPGRADE TIMING — what happy-dom models most loosely, and where this project
+// has been bitten before. Every unit test for computed attributes runs under
+// happy-dom; this fence is what pins the feature in Chromium and Firefox.
+test(&#39;a computed attribute is set from markup, in a real browser&#39;, async () =&gt; {
+  class NameTag extends Component {
+    static preferredTagName = &#39;doc-name-tag&#39;
+    static initAttributes = { fullName: Component.computed(&#39;&#39;) }
+    first = &#39;?&#39;
+    last = &#39;?&#39;
+    get fullName() {
+      return `${this.first} ${this.last}`
+    }
+    set fullName(v) {
+      const [f, ...rest] = String(v).split(&#39; &#39;)
+      this.first = f
+      this.last = rest.join(&#39; &#39;)
+    }
+    content = null
+  }
+  NameTag.elementCreator()
+
+  // parsed from MARKUP, then upgraded — the ordering that matters
+  preview.innerHTML = &#39;&lt;doc-name-tag full-name=&quot;Grace Hopper&quot;&gt;&lt;/doc-name-tag&gt;&#39;
+  const el = preview.querySelector(&#39;doc-name-tag&#39;)
+  await new Promise((resolve) =&gt; setTimeout(resolve, 60))
+  expect(el.fullName).toBe(&#39;Grace Hopper&#39;)
+  expect(el.first).toBe(&#39;Grace&#39;)
+
+  // a post-upgrade setAttribute reaches the setter too
+  el.setAttribute(&#39;full-name&#39;, &#39;Ada Lovelace&#39;)
+  await new Promise((resolve) =&gt; setTimeout(resolve, 60))
+  expect(el.fullName).toBe(&#39;Ada Lovelace&#39;)
+
+  // and a property write must NOT fire `change` — that is the value-commit
+  // signal, and an attribute is not a value
+  let changes = 0
+  el.addEventListener(&#39;change&#39;, () =&gt; changes++)
+  el.fullName = &#39;Alan Turing&#39;
+  await new Promise((resolve) =&gt; setTimeout(resolve, 60))
+  expect(el.fullName).toBe(&#39;Alan Turing&#39;)
+  expect(changes).toBe(0)
+})
+</code></pre>
+<h5 id="migration-from-initattributes">Migration from initAttributes()</h5>
+<p>Old (deprecated):</p>
+<pre><code>class MyComponent extends Component {
+  caption = &#39;&#39;
+  count = 0
+
+  constructor() {
+    super()
+    this.initAttributes(&#39;caption&#39;, &#39;count&#39;)
+  }
+}
+</code></pre>
+<p>New:</p>
+<pre><code>class MyComponent extends Component {
+  static initAttributes = { caption: &#39;&#39;, count: 0 }
+}
+</code></pre>
+<h3 id="static-lightstylespec-tosistylesheet"><code>static lightStyleSpec?: TosiStyleSheet</code></h3>
+<p>Global styles appended to <code>document.head</code> when the first instance is inserted
+in the DOM. <code>:host</code> selectors are automatically rewritten to the tag name, e.g.:</p>
+<pre><code>class ToolBar extends Component {
+  static preferredTagName = &#39;tool-bar&#39;
+  static lightStyleSpec = {
+    &#39;:host&#39;: {
+      display: &#39;flex&#39;,
+      padding: &#39;var(--toolbar-padding, 0 8px)&#39;,
+      gap: &#39;4px&#39;
+    }
+  }
+}
+</code></pre>
+<p>produces <code>tool-bar { display: flex; ... }</code> in a global <code>&lt;style&gt;</code> element.</p>
+<h3 id="static-shadowstylespec-tosistylesheet"><code>static shadowStyleSpec?: TosiStyleSheet</code></h3>
+<p>Styles injected into the component&#39;s shadow DOM as a <code>&lt;style&gt;</code> element.
+Setting this property causes the component to use shadow DOM.</p>
+<h3 id="static-formassociated-boolean">static formAssociated: boolean</h3>
+<p>Set <code>static formAssociated = true</code> in your subclass to enable form participation
+via <code>ElementInternals</code>. When true, the component will have <code>this.internals</code> available
+for form integration, validation, ARIA properties, and custom states.</p>
+<p>Form-associated components are automatically made focusable (<code>tabindex=&quot;0&quot;</code>) unless
+you explicitly set a different <code>tabindex</code>. This is required for form validation to
+work correctly (the browser needs to focus invalid elements).</p>
+<p>See <a href="/form-validation/">web-component-validation</a> for the complete validation
+API documentation, including:</p>
+<ul>
+<li>Validation methods (<code>checkValidity()</code>, <code>reportValidity()</code>, <code>setValidity()</code>)</li>
+<li>Automatic validation against HTML attributes (<code>required</code>, <code>minlength</code>, <code>maxlength</code>, <code>pattern</code>)</li>
+<li>Form lifecycle callbacks (<code>formResetCallback</code>, <code>formDisabledCallback</code>, <code>formStateRestoreCallback</code>)</li>
+<li>Custom states via <code>this.internals.states</code></li>
+<li>Complete examples</li>
+</ul>
+<h3 id="static-extends-string"><code>static extends?: string</code></h3>
+<p>For customized built-in elements. Passed as <code>{ extends }</code> to <code>customElements.define()</code>.</p>
+<h3 id="static-contract-componentmap---in-flux">static contract: ComponentMap  🚧 IN FLUX</h3>
+<blockquote>
+<p><strong>🚧 THE CONTRACT API IS IN FLUX — expect it to change without a deprecation
+cycle.</strong> Not &quot;experimental&quot; in the shrug sense: the <em>idea</em> is settled and the
+feature works. What is unsettled is its shape, and we would rather get that
+right than freeze it early and carry a mistake. Changes will land in patch
+and minor releases, and the CHANGELOG will say so. <strong>Nothing else in
+<code>Component</code> is in flux</strong> — <code>initAttributes</code>, <code>content</code>, <code>parts</code>, form
+association and the rest are stable.</p>
+<p>Specifically open: how <code>contract.attributes</code> and <code>initAttributes</code> divide the
+work; whether an integrator&#39;s overlay may <em>embellish</em> a component&#39;s own
+declaration rather than replace it wholesale; and the precedence between the
+two (tosijs#29, #30). It settles when those close.</p>
+<p>If you need stability today, declare attributes with <code>initAttributes</code> — it is
+stable, it is terser, and since 1.8.1 it is described to agents identically.</p>
+</blockquote>
+<p>A component&#39;s self-declaration: what it is, what its attributes and value are
+allowed to be, which <code>part</code>s it exposes, and a test fixture — in one structure.
+It feeds the docs, the agent surface, and <code>exerciseComponent()</code>, so a
+declaration that lies breaks visibly.</p>
+<pre><code>class Stepper extends Component {
+  static preferredTagName = &#39;my-stepper&#39;
+  static initAttributes = { count: 0, mode: &#39;add&#39; }
+  static contract = {
+    description: &#39;increments a counter&#39;,
+    attributes: { mode: { enum: [&#39;add&#39;, &#39;subtract&#39;] } },
+  }
+}
+</code></pre>
+<p><strong><code>initAttributes</code> DECLARES; <code>contract.attributes</code> ENRICHES.</strong> They compose —
+declaring both is the intended shape, not an error. <code>initAttributes</code> gives a
+name, a default and an inferred type; the contract adds constraints the
+built-in checker enforces (<code>enum</code>, <code>const</code>) plus anything a registered schema
+engine understands. A contract entry may omit <code>default</code> when <code>initAttributes</code>
+already supplies one, so constraining one attribute costs one line rather than
+a rewrite. The contract wins per key.</p>
+<p>Both forms are described identically to an agent. (Before 1.8.1 they were not:
+attributes were read from the contract alone, so a component using
+<code>initAttributes</code> — nearly all of them — appeared in the map with no attribute
+description at all. tosijs#29.)</p>
+<h3 id="componentelements">Component.elements</h3>
+<pre><code>const {label, span, input} = Component.elements
+</code></pre>
+<p>This is simply provided as a convenient way to get to <a href="/elements/">elements</a></p>
+<h2 id="component-methods">Component methods</h2>
+<h3 id="queuerendertriggerchangeevent--false-void">queueRender(triggerChangeEvent = false): void</h3>
+<p>Uses <code>requestAnimationFrame</code> to queue a call to the component&#39;s <code>render</code> method. If
+called with <code>true</code> it will also trigger a <code>change</code> event.</p>
+<h3 id="private-initvalue-void">private initValue(): void</h3>
+<p><strong>Don&#39;t call this!</strong> Sets up expected behavior for an <code>HTMLElement</code> with
+a value (i.e. triggering a <code>change</code> events and <code>render</code> when the <code>value</code> changes).</p>
+<h3 id="private-hydrate-void">private hydrate(): void</h3>
+<p><strong>Don&#39;t call this</strong> Appends <code>content</code> to the element (or to its <code>shadowRoot</code>, which it gets if the class has a <code>shadowStyleSpec</code>)</p>
+<h3 id="connectedcallback-void">connectedCallback(): void</h3>
+<p>If the class has a <code>handleResize</code> handler then a ResizeObserver will trigger
+<code>resize</code> events on the element when its size changes and <code>handleResize</code> will be
+set up to respond to them. (The legacy name <code>onResize</code> still works but is
+deprecated: see <em>Naming handlers</em> below.)</p>
+<p>Also, if the subclass has defined <code>value</code>, calls <code>initValue()</code>.</p>
+<p><code>connectedCallback</code> is a great place to attach <strong>event-handlers</strong> to elements in your component.</p>
+<p>Be sure to call <code>super.connectedCallback()</code> if you implement <code>connectedCallback</code> in the subclass.</p>
+<h3 id="disconnectedcallback-void">disconnectedCallback(): void</h3>
+<p>Be sure to call <code>super.disconnectedCallback()</code> if you implement <code>disconnectedCallback</code> in the subclass.</p>
+<h3 id="render-void">render(): void</h3>
+<p>Called (on an animation frame) when the component is first shown and whenever
+an attribute or its <code>value</code> changes, or you call <code>queueRender()</code>. Use it to bring
+the DOM that <code>content</code> built up to date <strong>in place</strong>: set a <code>textContent</code>, toggle
+<code>hidden</code>, update a class. Do not rebuild the content here unless the component&#39;s
+structure has genuinely changed: replacing elements throws away focus, caret
+position and scroll state, and is slower. See
+<a href="/Building-Apps/#content-vs-render">Building Apps</a>.</p>
+<p>Be sure to call <code>super.render()</code> if you implement <code>render</code> in the subclass.</p>
+<h3 id="naming-handlers">Naming handlers</h3>
+<p>Do not give a component a member named <code>on&lt;Event&gt;</code> (<code>onClick</code>, <code>onClose</code>, …).
+That prefix is reserved for event-handler sugar in the <a href="/elements/">elements</a>
+factory, where <code>creator({ onClick: fn })</code> attaches a <code>click</code> listener, so a
+member with such a name collides with it. A component warns once per class
+when it finds one, naming the members.</p>
+<p>What happens when the two collide depends on initialisation. Since 1.8.0, if
+the member holds a function when the creator runs, the member wins:
+<code>creator({ onClose: fn })</code> assigns it rather than attaching a <code>close</code> listener
+(tosijs#22), and then that name can no longer carry event sugar. A member
+declared but left <code>undefined</code> or <code>null</code> still gets event sugar.</p>
+<p>So give the member a function default, or, better, rename it by intent:</p>
+<ul>
+<li><code>handle&lt;Event&gt;</code> for a handler function the component invokes (e.g.
+<code>handleResize</code>, <code>handleClick</code>)</li>
+<li><code>add&lt;Event&gt;Listener</code> for a method that registers listeners for a synthetic
+event the component dispatches (e.g. <code>addClickListener</code>)</li>
+</ul>
+<p><code>onResize</code> is the one such name the base class still honours, as the legacy
+resize hook. It works and warns that it is deprecated: rename it to
+<code>handleResize</code>. The <code>on&lt;Event&gt;</code> prefix is being retired for component
+callbacks in favor of the <code>handle&lt;Event&gt;</code> convention, because
+<code>creator({ onResize })</code> would attach a <code>resize</code> listener.</p>
+<p>The collision warning is advice about a naming choice, so <code>settings.quiet</code>
+silences it.</p>
+<h3 id="adoptedcallback">adoptedCallback</h3>
+<p>The <code>adoptedCallback</code> lifecycle method is called when a component is moved to a different
+document, such as into or out of an iframe. Subclasses can implement this directly.</p>
+<pre><code class="language-js">import { Component, elements } from &#39;tosijs&#39;
+
+class AdoptableWidget extends Component {
+  docCount = 0
+
+  content = ({span}) =&gt; span({part: &#39;info&#39;})
+
+  adoptedCallback() {
+    this.docCount++
+    this.queueRender()
+  }
+
+  render() {
+    this.parts.info.textContent = `Adopted ${this.docCount} time(s). Document: ${this.ownerDocument.title || &#39;untitled&#39;}`
+  }
+}
+
+AdoptableWidget.preferredTagName = &#39;adoptable-widget&#39;
+const adoptableWidget = AdoptableWidget.elementCreator()
+const {iframe, button, div, span} = elements
+
+const widget = adoptableWidget()
+const widgetSlot = span({class: &#39;widget-slot&#39;}, widget)
+const frame = iframe()
+const moveBtn = button(&#39;Move to iframe&#39;)
+const backBtn = button(&#39;Move back&#39;)
+
+moveBtn.addEventListener(&#39;click&#39;, () =&gt; {
+  frame.contentDocument.body.append(frame.contentDocument.adoptNode(widget))
+})
+backBtn.addEventListener(&#39;click&#39;, () =&gt; {
+  widgetSlot.append(document.adoptNode(widget))
+})
+
+preview.append(widgetSlot, div(moveBtn, backBtn), frame)
+</code></pre>
+<pre><code class="language-css">.preview .widget-slot {
+  display: block;
+  min-height: 40px;
+  border: 2px dashed #888;
+  margin-bottom: 10px;
+}
+.preview adoptable-widget {
+  display: block;
+  padding: 10px;
+  background: #666;
+  color: white;
+}
+.preview &gt; div { display: flex; gap: 8px; margin-bottom: 10px; }
+.preview iframe {
+  width: 100%;
+  height: 60px;
+  border: 2px dashed #888;
+  background: #fff;
+}
+</code></pre>
+<h2 id="component-static-methods">Component static methods</h2>
+<h3 id="componentelementcreator-elementcreator">Component.elementCreator(): ElementCreator</h3>
+<pre><code>export const toolBar = ToolBar.elementCreator()
+</code></pre>
+<p>Returns a function that creates the custom-element. Registration uses
+<code>preferredTagName</code>, <code>lightStyleSpec</code>, <code>shadowStyleSpec</code>, and <code>extends</code>
+from the class&#39;s static properties.</p>
+<p><code>elementCreator</code> is memoized and only generated once.</p>
+<p><strong>Naming the creator&#39;s type: use <code>ElementCreator&lt;YourComponent&gt;</code>.</strong></p>
+<pre><code>import type { ElementCreator } from &#39;tosijs&#39;
+
+let toolBar: ElementCreator&lt;ToolBar&gt;
+toolBar = ToolBar.elementCreator()
+toolBar().someMethodOfYours()      // typed
+</code></pre>
+<p>The natural-looking alternative silently loses the type:</p>
+<pre><code>// DON&#39;T — resolves to unknown
+let toolBar: ReturnType&lt;typeof ToolBar.elementCreator&gt;
+toolBar().someMethodOfYours()      // TS18046: &#39;toolBar()&#39; is of type &#39;unknown&#39;
+</code></pre>
+<p><code>elementCreator</code> is declared <code>static elementCreator&lt;C = Component&gt;(this: new () =&gt; C)</code>, so the component type is inferred from <code>this</code>. <code>ReturnType&lt;&gt;</code> does not
+bind <code>this</code>, so <code>C</code> falls back and the result is <code>unknown</code> — with no error at
+the declaration, only later at every use. This accounted for 156 of the
+type errors in tosijs&#39;s own test suite before it was noticed.</p>
+<blockquote>
+<p><strong>Deprecated:</strong> Passing <code>{ tag, styleSpec, extends }</code> as options to
+<code>elementCreator()</code> still works but emits deprecation warnings.
+Use the static properties instead.</p>
+</blockquote>
+<h2 id="the-contractviolation-event">The <code>contractviolation</code> event</h2>
+<p>When a component declares <code>contract.value</code> and a <strong>binding</strong> writes a value
+that violates it, the write is applied and reported rather than thrown — state
+is authoritative on that path, and throwing inside the binding-dispatch loop
+would strand every element bound after this one. Alongside the one-time
+<code>console.error</code>, the component dispatches a bubbling <code>contractviolation</code> event
+so an app can react programmatically:</p>
+<pre><code>el.addEventListener(&#39;contractviolation&#39;, (event) =&gt; {
+  const { reason, value, schema } = event.detail
+  telemetry.record(&#39;contract&#39;, { tag: el.tagName, reason })
+})
+</code></pre>
+<p><strong>It fires once per element per distinct reason, per bad-state episode</strong> — not
+once per binding pass, and not only once ever.</p>
+<p>Not per pass, because for an object- or array-valued contract the upstream
+<code>value !== newValue</code> guard never matches (the proxy returns a fresh object on
+every access), so an unthrottled dispatch fired on every pass for the life of
+the page.</p>
+<p><strong>The latch clears the moment the value stops violating</strong> — a valid value, an
+empty field, or <code>null</code>. So re-entering a bad state fires again, which is what
+makes this usable for a validation banner that hides on correction and has to
+come back if the user re-breaks the field:</p>
+<pre><code>el.addEventListener(&#39;contractviolation&#39;, ({ detail }) =&gt; showBanner(detail.reason))
+// and clear the banner on your own valid-input path
+</code></pre>
+<p>A listener therefore counts <em>episodes</em>, not binding-dispatch frequency — which
+is the number you actually wanted.</p>
+<p>A <strong>direct</strong> write (<code>el.value = bad</code>) still throws instead — no event, because
+the caller is right there to catch it.</p>
+<h2 id="examples">Examples</h2>
+<p><a href="https://ui.tosijs.net">tosijs-ui</a> is a component library built using this <code>Component</code> class
+that provides the essential additions to standard HTML elements needed to build many
+user-interfaces.</p>
+<ul>
+<li><a href="https://ui.tosijs.net/live-example/">live-example</a> uses multiple named slots to implement
+powers the interactive examples used for this site.</li>
+<li><a href="https://ui.tosijs.net/side-nav/">side-nav</a> implements the sidebar navigation
+used on this site.</li>
+<li><a href="https://ui.tosijs.net/data-table/">data-table</a> implements virtualized tables
+with resizable, reorderable, sortable columns that can handle more data
+than you&#39;re probably willing to load.</li>
+<li><a href="https://ui.tosijs.net/form/">form and field</a> allow you to
+quickly create forms that leverage all the built-in functionality of <code>&lt;input&gt;</code>
+elements (including powerful validation) even for custom-fields.</li>
+<li><a href="https://ui.tosijs.net/markdown-viewer/">markdown-viewer</a> uses <code>marked</code> to render
+markdown.</li>
+<li><a href="https://ui.tosijs.net/babylon-3d/">babylon-3d</a> lets you easily embed 3d scenes
+in your application using <a href="https://babylonjs.com/">babylonjs</a></li>
+</ul>
+
+  </article>
+  <nav class="doc-nav" aria-label="Documentation">
+  <ul>
+    <li><a class="doc-link" href="./">tosijs</a></li>
+    <li><a class="doc-link" href="start-here/">Start Here</a></li>
+    <li><a class="doc-link" href="Building-Apps/">Building Apps</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-managing-state" aria-label="Managing State"></button><a class="doc-link" href="managing-state/">Managing State</a></div>
+    <ul id="tosi-nav-managing-state">
+      <li><a class="doc-link" href="xin/">The Observer Proxy</a></li>
+      <li><a class="doc-link" href="path-listener/">Path Listener</a></li>
+      <li><a class="doc-link" href="metadata/">Metadata</a></li>
+      <li><a class="doc-link" href="hot-reload/">Hot Reload</a></li>
+      <li><a class="doc-link" href="share/">Cross-Tab State</a></li>
+      <li><a class="doc-link" href="sync/">Network Sync</a></li>
+    </ul></li>
+    <li class="nav-branch -open"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="true" aria-controls="tosi-nav-building-the-dom" aria-label="Building the DOM"></button><a class="doc-link" href="building-the-dom/">Building the DOM</a></div>
+    <ul id="tosi-nav-building-the-dom">
+      <li><a class="doc-link" href="elements/">Element Creators</a></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-css" aria-label="CSS"></button><a class="doc-link" href="css/">CSS</a></div>
+      <ul id="tosi-nav-css">
+        <li><a class="doc-link" href="color/">Color</a></li>
+      </ul></li>
+      <li class="nav-branch -open"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="true" aria-controls="tosi-nav-component" aria-label="Web Components"></button><a class="doc-link current" href="component/" aria-current="page">Web Components</a></div>
+      <ul id="tosi-nav-component">
+        <li><a class="doc-link" href="blueprint-loader/">Blueprints</a></li>
+        <li><a class="doc-link" href="form-validation/">Form Validation</a></li>
+      </ul></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-binding-to-the-dom" aria-label="Binding to the DOM"></button><a class="doc-link" href="binding-to-the-dom/">Binding to the DOM</a></div>
+    <ul id="tosi-nav-binding-to-the-dom">
+      <li><a class="doc-link" href="bind-vs-observe/">Why bind, and when to use observe</a></li>
+      <li><a class="doc-link" href="bind/">Custom Bindings and Events</a></li>
+      <li><a class="doc-link" href="bindings/">Built-in Bindings</a></li>
+      <li><a class="doc-link" href="list-binding/">Array Bindings</a></li>
+      <li><a class="doc-link" href="declarative-binding/">Bindings in Markup</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-entry-points" aria-label="Entry Points"></button><a class="doc-link" href="entry-points/">Entry Points</a></div>
+    <ul id="tosi-nav-entry-points">
+      <li><a class="doc-link" href="index-core/">tosijs/core (slim entry)</a></li>
+      <li><a class="doc-link" href="index-state/">tosijs/state (DOM-free)</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-utilities" aria-label="Utilities"></button><a class="doc-link" href="utilities/">Utilities</a></div>
+    <ul id="tosi-nav-utilities">
+      <li><a class="doc-link" href="more-math/">More Math</a></li>
+      <li><a class="doc-link" href="throttle/">Throttle &amp; Debounce</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="React/">React and tosijs</a></li>
+    <li><a class="doc-link" href="Angular/">Angular and tosijs</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-one-user-interface" aria-label="One User Interface"></button><a class="doc-link" href="one-user-interface/">One User Interface</a></div>
+    <ul id="tosi-nav-one-user-interface">
+      <li><a class="doc-link" href="derived-surface/">The Derived Surface</a></li>
+      <li><a class="doc-link" href="agent-surface/">The Agent Surface</a></li>
+      <li><a class="doc-link" href="trust-and-transports/">Trust &amp; Transports</a></li>
+      <li><a class="doc-link" href="headless-embodiment/">Headless Embodiment</a></li>
+      <li><a class="doc-link" href="plan-and-prior-art/">Plan &amp; Prior Art</a></li>
+      <li><a class="doc-link" href="audit/">Accessibility Audit</a></li>
+      <li><a class="doc-link" href="agent/">Agent API Reference</a></li>
+      <li><a class="doc-link" href="contract/">Contract Harness</a></li>
+      <li><a class="doc-link" href="contract-check/">Contract Validation</a></li>
+      <li><a class="doc-link" href="schematic/">schematic (EXPERIMENTAL)</a></li>
+      <li><a class="doc-link" href="index-agent/">tosijs/agent</a></li>
+      <li><a class="doc-link" href="webmcp/">WebMCP</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="Migration/">Upgrading and Migration</a></li>
+    <li><a class="doc-link" href="development/">Development</a></li>
+    <li><a class="doc-link" href="history/">tosijs history</a></li>
+  </ul>
+  </nav>
+  <ul class="doc-navbar">
+    <li><a href="https://ui.tosijs.net" data-icon="tosi">tosijs-ui</a></li>
+    <li><a href="https://discord.com/invite/ramJ9rgky5" data-icon="discord">discord</a></li>
+    <li><a href="https://loewald.com" data-icon="blog">blog</a></li>
+    <li><a href="https://github.com/tonioloewald/tosijs" data-icon="github">github</a></li>
+    <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
+  </ul>
+  </tosi-doc-system>
+  <script src="iife.js?v=5412b281ef60"></script>
+</body>
+</html>

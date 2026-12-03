@@ -4,17 +4,28 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <script>
+    document.documentElement.classList.add('tosi-js')
+    document.addEventListener('click', function (e) {
+      if (customElements.get('tosi-doc-system')) return
+      var b = e.target.closest && e.target.closest('.doc-nav .nav-toggle')
+      if (!b) return
+      var open = b.closest('.nav-branch').classList.toggle('-open')
+      b.setAttribute('aria-expanded', String(open))
+    })
     try {
       var p = JSON.parse(localStorage.getItem('tosi-doc-system-prefs') || '{}')
       var t = p.theme || 'system'
       if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
         document.documentElement.classList.add('darkmode')
       if (p.highContrast) document.documentElement.classList.add('high-contrast')
+      if (p.style && /^[a-z-]+$/.test(p.style))
+        document.documentElement.classList.add('tosi-style-' + p.style)
     } catch (e) {}
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="../doc-system.css?v=ae66c06fbc30" data-tosi-doc-system />
+  <link rel="stylesheet" href="../doc-system.css?v=5412b281ef60" data-tosi-doc-system />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Blueprints — tosijs</title>
   <meta name="description" content="Dynamically load tosijs components as zero-dependency blueprints from CDN URLs, letting consumers choose tag names and avoid name collisions." />
   <link rel="canonical" href="https://tosijs.net/blueprint-loader/" />
@@ -25,7 +36,8 @@
   <meta property="og:description" content="Dynamically load tosijs components as zero-dependency blueprints from CDN URLs, letting consumers choose tag names and avoid name collisions." />
   <meta property="og:url" content="https://tosijs.net/blueprint-loader/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Blueprints","description":"Dynamically load tosijs components as zero-dependency blueprints from CDN URLs, letting consumers choose tag names and avoid name collisions.","url":"https://tosijs.net/blueprint-loader/","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Blueprints","description":"Dynamically load tosijs components as zero-dependency blueprints from CDN URLs, letting consumers choose tag names and avoid name collisions.","url":"https://tosijs.net/blueprint-loader/","inLanguage":"en","dateModified":"2026-11-27T18:11:56+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Building the DOM","item":"https://tosijs.net/building-the-dom/"},{"@type":"ListItem","position":2,"name":"Web Components","item":"https://tosijs.net/component/"},{"@type":"ListItem","position":3,"name":"Blueprints","item":"https://tosijs.net/blueprint-loader/"}]}</script>
   <link rel="icon" href="../favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
@@ -296,57 +308,50 @@ E.g. you could maintain a list of all the instances of any version of the bluepr
     <li><a class="doc-link" href="../">tosijs</a></li>
     <li><a class="doc-link" href="../start-here/">Start Here</a></li>
     <li><a class="doc-link" href="../Building-Apps/">Building Apps</a></li>
-    <li><details><summary><a class="doc-link" href="../managing-state/">Managing State</a></summary>
-    <ul>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-managing-state" aria-label="Managing State"></button><a class="doc-link" href="../managing-state/">Managing State</a></div>
+    <ul id="tosi-nav-managing-state">
       <li><a class="doc-link" href="../xin/">The Observer Proxy</a></li>
       <li><a class="doc-link" href="../path-listener/">Path Listener</a></li>
       <li><a class="doc-link" href="../metadata/">Metadata</a></li>
       <li><a class="doc-link" href="../hot-reload/">Hot Reload</a></li>
       <li><a class="doc-link" href="../share/">Cross-Tab State</a></li>
       <li><a class="doc-link" href="../sync/">Network Sync</a></li>
-    </ul>
-    </details></li>
-    <li><details open><summary><a class="doc-link" href="../building-the-dom/">Building the DOM</a></summary>
-    <ul>
+    </ul></li>
+    <li class="nav-branch -open"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="true" aria-controls="tosi-nav-building-the-dom" aria-label="Building the DOM"></button><a class="doc-link" href="../building-the-dom/">Building the DOM</a></div>
+    <ul id="tosi-nav-building-the-dom">
       <li><a class="doc-link" href="../elements/">Element Creators</a></li>
-      <li><details><summary><a class="doc-link" href="../css/">CSS</a></summary>
-      <ul>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-css" aria-label="CSS"></button><a class="doc-link" href="../css/">CSS</a></div>
+      <ul id="tosi-nav-css">
         <li><a class="doc-link" href="../color/">Color</a></li>
-      </ul>
-      </details></li>
-      <li><details open><summary><a class="doc-link" href="../component/">Web Components</a></summary>
-      <ul>
+      </ul></li>
+      <li class="nav-branch -open"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="true" aria-controls="tosi-nav-component" aria-label="Web Components"></button><a class="doc-link" href="../component/">Web Components</a></div>
+      <ul id="tosi-nav-component">
         <li><a class="doc-link current" href="../blueprint-loader/" aria-current="page">Blueprints</a></li>
         <li><a class="doc-link" href="../form-validation/">Form Validation</a></li>
-      </ul>
-      </details></li>
-    </ul>
-    </details></li>
-    <li><details><summary><a class="doc-link" href="../binding-to-the-dom/">Binding to the DOM</a></summary>
-    <ul>
+      </ul></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-binding-to-the-dom" aria-label="Binding to the DOM"></button><a class="doc-link" href="../binding-to-the-dom/">Binding to the DOM</a></div>
+    <ul id="tosi-nav-binding-to-the-dom">
       <li><a class="doc-link" href="../bind-vs-observe/">Why bind, and when to use observe</a></li>
       <li><a class="doc-link" href="../bind/">Custom Bindings and Events</a></li>
       <li><a class="doc-link" href="../bindings/">Built-in Bindings</a></li>
       <li><a class="doc-link" href="../list-binding/">Array Bindings</a></li>
       <li><a class="doc-link" href="../declarative-binding/">Bindings in Markup</a></li>
-    </ul>
-    </details></li>
-    <li><details><summary><a class="doc-link" href="../entry-points/">Entry Points</a></summary>
-    <ul>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-entry-points" aria-label="Entry Points"></button><a class="doc-link" href="../entry-points/">Entry Points</a></div>
+    <ul id="tosi-nav-entry-points">
       <li><a class="doc-link" href="../index-core/">tosijs/core (slim entry)</a></li>
       <li><a class="doc-link" href="../index-state/">tosijs/state (DOM-free)</a></li>
-    </ul>
-    </details></li>
-    <li><details><summary><a class="doc-link" href="../utilities/">Utilities</a></summary>
-    <ul>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-utilities" aria-label="Utilities"></button><a class="doc-link" href="../utilities/">Utilities</a></div>
+    <ul id="tosi-nav-utilities">
       <li><a class="doc-link" href="../more-math/">More Math</a></li>
       <li><a class="doc-link" href="../throttle/">Throttle &amp; Debounce</a></li>
-    </ul>
-    </details></li>
+    </ul></li>
     <li><a class="doc-link" href="../React/">React and tosijs</a></li>
     <li><a class="doc-link" href="../Angular/">Angular and tosijs</a></li>
-    <li><details><summary><a class="doc-link" href="../one-user-interface/">One User Interface</a></summary>
-    <ul>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-one-user-interface" aria-label="One User Interface"></button><a class="doc-link" href="../one-user-interface/">One User Interface</a></div>
+    <ul id="tosi-nav-one-user-interface">
       <li><a class="doc-link" href="../derived-surface/">The Derived Surface</a></li>
       <li><a class="doc-link" href="../agent-surface/">The Agent Surface</a></li>
       <li><a class="doc-link" href="../trust-and-transports/">Trust &amp; Transports</a></li>
@@ -359,8 +364,7 @@ E.g. you could maintain a list of all the instances of any version of the bluepr
       <li><a class="doc-link" href="../schematic/">schematic (EXPERIMENTAL)</a></li>
       <li><a class="doc-link" href="../index-agent/">tosijs/agent</a></li>
       <li><a class="doc-link" href="../webmcp/">WebMCP</a></li>
-    </ul>
-    </details></li>
+    </ul></li>
     <li><a class="doc-link" href="../Migration/">Upgrading and Migration</a></li>
     <li><a class="doc-link" href="../development/">Development</a></li>
     <li><a class="doc-link" href="../history/">tosijs history</a></li>
@@ -374,6 +378,6 @@ E.g. you could maintain a list of all the instances of any version of the bluepr
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="../iife.js?v=ae66c06fbc30"></script>
+  <script src="../iife.js?v=5412b281ef60"></script>
 </body>
 </html>

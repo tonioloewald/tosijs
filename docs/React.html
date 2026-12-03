@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    document.documentElement.classList.add('tosi-js')
+    document.addEventListener('click', function (e) {
+      if (customElements.get('tosi-doc-system')) return
+      var b = e.target.closest && e.target.closest('.doc-nav .nav-toggle')
+      if (!b) return
+      var open = b.closest('.nav-branch').classList.toggle('-open')
+      b.setAttribute('aria-expanded', String(open))
+    })
+    try {
+      var p = JSON.parse(localStorage.getItem('tosi-doc-system-prefs') || '{}')
+      var t = p.theme || 'system'
+      if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
+        document.documentElement.classList.add('darkmode')
+      if (p.highContrast) document.documentElement.classList.add('high-contrast')
+      if (p.style && /^[a-z-]+$/.test(p.style))
+        document.documentElement.classList.add('tosi-style-' + p.style)
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="doc-system.css?v=5412b281ef60" data-tosi-doc-system />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
+  <title>React and tosijs</title>
+  <meta name="description" content="Use tosijs state in React with the useTosi hook (useState-shaped, works outside React), render web components via reactWebComponents, and treat React as an off-ramp." />
+  <link rel="canonical" href="https://tosijs.net/React/" />
+  <link rel="alternate" type="text/markdown" href="index.md" title="React and tosijs (markdown)" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="tosijs" />
+  <meta property="og:title" content="React and tosijs" />
+  <meta property="og:description" content="Use tosijs state in React with the useTosi hook (useState-shaped, works outside React), render web components via reactWebComponents, and treat React as an off-ramp." />
+  <meta property="og:url" content="https://tosijs.net/React/" />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"React and tosijs","description":"Use tosijs state in React with the useTosi hook (useState-shaped, works outside React), render web components via reactWebComponents, and treat React as an off-ramp.","url":"https://tosijs.net/React/","inLanguage":"en","dateModified":"2026-08-17T06:26:59+03:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <link rel="icon" href="favicon.svg" />
+<script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
+</head>
+<body>
+  <tosi-doc-system docs="docs.json?v=b60104bd7f91" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <article class="doc-content" data-doc="React.md">
+<h1 id="react-and-tosijs">React and tosijs</h1>
+<!--{ "pin": "bottom", "order": 300, "description": "Use tosijs state in React with the useTosi hook (useState-shaped, works outside React), render web components via reactWebComponents, and treat React as an off-ramp." }-->
+
+<p>A lot of developers are using React — and <code>tosijs</code> is very much relevant to them. The
+tiny <a href="https://react.tosijs.net">react-tosijs</a> library is <strong>insanely simple state
+management for React — and an off-ramp from React.</strong></p>
+<p>If you just want the state management, <code>useTosi</code> has <code>useState</code>&#39;s shape and works better:
+state isn&#39;t trapped in component lifecycles, closures, or hook rules, and you can change
+it from <em>outside</em> React — a timer, a socket handler, the browser console — and views just
+follow. No reducers, no providers, no prop-drilling. If you want the off-ramp, your state
+lives in <a href="/">tosijs</a> as plain observable objects with no framework attached, and React
+becomes just one way of looking at it.</p>
+<h2 id="usetosi--a-usestate-shaped-hook"><code>useTosi</code> — a <code>useState</code>-shaped hook</h2>
+<p>Put any object in a <code>tosi</code> proxy, then read it like <code>useState</code> via its path. It&#39;s built
+on <code>useSyncExternalStore</code>, so it&#39;s concurrent-rendering safe.</p>
+<pre><code class="language-jsx" data-highlighted><span class="token keyword">import</span> <span class="token punctuation">{</span> tosi <span class="token punctuation">}</span> <span class="token keyword">from</span> <span class="token string">'tosijs'</span>
+<span class="token keyword">import</span> <span class="token punctuation">{</span> useTosi <span class="token punctuation">}</span> <span class="token keyword">from</span> <span class="token string">'react-tosijs'</span>
+
+<span class="token keyword">const</span> <span class="token punctuation">{</span> clock <span class="token punctuation">}</span> <span class="token operator">=</span> <span class="token function">tosi</span><span class="token punctuation">(</span><span class="token punctuation">{</span>
+  <span class="token literal-property property">clock</span><span class="token operator">:</span> <span class="token punctuation">{</span> <span class="token literal-property property">time</span><span class="token operator">:</span> <span class="token keyword">new</span> <span class="token class-name">Date</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">toLocaleTimeString</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">}</span><span class="token punctuation">,</span>
+<span class="token punctuation">}</span><span class="token punctuation">)</span>
+
+<span class="token function">setInterval</span><span class="token punctuation">(</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token operator">=></span> <span class="token punctuation">{</span>
+  clock<span class="token punctuation">.</span>time <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Date</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">toLocaleTimeString</span><span class="token punctuation">(</span><span class="token punctuation">)</span>
+<span class="token punctuation">}</span><span class="token punctuation">,</span> <span class="token number">1000</span><span class="token punctuation">)</span>
+
+<span class="token keyword">const</span> <span class="token function-variable function">Clock</span> <span class="token operator">=</span> <span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token operator">=></span> <span class="token punctuation">{</span>
+  <span class="token keyword">const</span> <span class="token punctuation">[</span>time<span class="token punctuation">]</span> <span class="token operator">=</span> <span class="token function">useTosi</span><span class="token punctuation">(</span><span class="token string">'clock.time'</span><span class="token punctuation">)</span>
+  <span class="token keyword">return</span> <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>div</span><span class="token punctuation">></span></span><span class="token punctuation">{</span>time<span class="token punctuation">}</span><span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>div</span><span class="token punctuation">></span></span>
+<span class="token punctuation">}</span>
+</code></pre>
+<p><code>useTosi</code> returns <code>[value, setValue]</code> just like <code>useState</code>, but the state is updated
+<em>outside</em> React and it just works. One difference: <code>setValue</code> takes the next <strong>value</strong>,
+not an updater function — <code>setCount(c =&gt; c + 1)</code> would store the function itself (tosijs
+state legitimately holds functions, so they are never auto-invoked).</p>
+<p>Because the state is a plain observable object, your logic is testable without rendering
+anything, the console can poke it directly, and swapping a React view for a web component
+later doesn&#39;t touch it at all. That&#39;s the off-ramp.</p>
+<h2 id="reactwebcomponents--web-components-as-react-components"><code>reactWebComponents</code> — web components as React components</h2>
+<p><code>reactWebComponents.fooBar</code> gives you a React component that renders a <code>&lt;foo-bar&gt;</code> custom
+element, so web components (e.g. from <a href="https://ui.tosijs.net">tosijs-ui</a>) drop into React
+with no wrappers — bound to the same state as your React views.</p>
+<pre><code class="language-jsx" data-highlighted><span class="token keyword">import</span> <span class="token string">'tosijs-ui'</span>
+<span class="token keyword">import</span> <span class="token punctuation">{</span> reactWebComponents <span class="token punctuation">}</span> <span class="token keyword">from</span> <span class="token string">'react-tosijs'</span>
+
+<span class="token keyword">const</span> Markdown <span class="token operator">=</span> reactWebComponents<span class="token punctuation">.</span>tosiMd
+
+<span class="token keyword">const</span> <span class="token function-variable function">Doc</span> <span class="token operator">=</span> <span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token operator">=></span> <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span><span class="token class-name">Markdown</span></span> <span class="token attr-name">class</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>doc<span class="token punctuation">"</span></span> <span class="token attr-name">src</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>/README.md<span class="token punctuation">"</span></span> <span class="token punctuation">/></span></span>
+</code></pre>
+<p>On React 18 pass <code>class</code> (not <code>className</code>) to custom elements — React 18 sets props on
+them as attributes verbatim; React 19 handles <code>className</code> on custom elements natively.</p>
+<h2 id="typed-paths-persistence-devtools">Typed paths, persistence, DevTools</h2>
+<p>All framework-free — they work whether a path is rendered by React, a web component, or
+nothing at all:</p>
+<pre><code class="language-typescript" data-highlighted><span class="token keyword">import</span> <span class="token punctuation">{</span> typedTosi<span class="token punctuation">,</span> persist<span class="token punctuation">,</span> connectDevTools <span class="token punctuation">}</span> <span class="token keyword">from</span> <span class="token string">'react-tosijs'</span>
+
+<span class="token keyword">type</span> <span class="token class-name">AppState</span> <span class="token operator">=</span> <span class="token punctuation">{</span>
+  app<span class="token operator">:</span> <span class="token punctuation">{</span> count<span class="token operator">:</span> <span class="token builtin">number</span><span class="token punctuation">;</span> todos<span class="token operator">:</span> <span class="token punctuation">{</span> id<span class="token operator">:</span> <span class="token builtin">string</span><span class="token punctuation">;</span> text<span class="token operator">:</span> <span class="token builtin">string</span> <span class="token punctuation">}</span><span class="token punctuation">[</span><span class="token punctuation">]</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+<span class="token keyword">const</span> <span class="token punctuation">{</span> useTosi <span class="token punctuation">}</span> <span class="token operator">=</span> <span class="token generic-function"><span class="token function">typedTosi</span><span class="token generic class-name"><span class="token operator">&lt;</span>AppState<span class="token operator">></span></span></span><span class="token punctuation">(</span><span class="token punctuation">)</span>
+<span class="token keyword">const</span> <span class="token punctuation">[</span>text<span class="token punctuation">]</span> <span class="token operator">=</span> <span class="token function">useTosi</span><span class="token punctuation">(</span><span class="token string">'app.todos[0].text'</span><span class="token punctuation">)</span> <span class="token comment">// string</span>
+<span class="token keyword">const</span> <span class="token punctuation">[</span>oops<span class="token punctuation">]</span> <span class="token operator">=</span> <span class="token function">useTosi</span><span class="token punctuation">(</span><span class="token string">'app.cuont'</span><span class="token punctuation">)</span> <span class="token comment">// compile error</span>
+
+<span class="token function">persist</span><span class="token punctuation">(</span><span class="token string">'app.todos'</span><span class="token punctuation">)</span> <span class="token comment">// localStorage, coalesced writes</span>
+<span class="token function">connectDevTools</span><span class="token punctuation">(</span><span class="token punctuation">{</span> roots<span class="token operator">:</span> <span class="token punctuation">[</span><span class="token string">'app'</span><span class="token punctuation">]</span> <span class="token punctuation">}</span><span class="token punctuation">)</span> <span class="token comment">// Redux DevTools tap</span>
+</code></pre>
+<h2 id="observant-not-reactive">Observant, not reactive</h2>
+<p>React answers <em>&quot;did it change?&quot;</em> at the subscription source and re-renders from there;
+<code>tosijs</code> does change detection at the DOM-update seam — an unchanged bound value is a
+no-op at write time. <code>react-tosijs</code>&#39;s internal machinery exists to pay React&#39;s toll on
+React&#39;s behalf. Delete React and the toll goes with it — which is what makes it a genuine
+off-ramp, not just another React-state library that deepens the commitment.</p>
+<p><code>react-tosijs</code> needs <strong>React <code>^18.2</code> or <code>^19</code></strong> (the hook is built on
+<code>useSyncExternalStore</code>). See <a href="https://react.tosijs.net">react.tosijs.net</a> for the full
+guide — and <a href="https://angular.tosijs.net">angular.tosijs.net</a> runs the same app in React
+<em>and</em> Angular side by side, bound to one shared state, neither framework aware of the other.</p>
+
+  </article>
+  <nav class="doc-nav" aria-label="Documentation">
+  <ul>
+    <li><a class="doc-link" href="./">tosijs</a></li>
+    <li><a class="doc-link" href="start-here/">Start Here</a></li>
+    <li><a class="doc-link" href="Building-Apps/">Building Apps</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-managing-state" aria-label="Managing State"></button><a class="doc-link" href="managing-state/">Managing State</a></div>
+    <ul id="tosi-nav-managing-state">
+      <li><a class="doc-link" href="xin/">The Observer Proxy</a></li>
+      <li><a class="doc-link" href="path-listener/">Path Listener</a></li>
+      <li><a class="doc-link" href="metadata/">Metadata</a></li>
+      <li><a class="doc-link" href="hot-reload/">Hot Reload</a></li>
+      <li><a class="doc-link" href="share/">Cross-Tab State</a></li>
+      <li><a class="doc-link" href="sync/">Network Sync</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-building-the-dom" aria-label="Building the DOM"></button><a class="doc-link" href="building-the-dom/">Building the DOM</a></div>
+    <ul id="tosi-nav-building-the-dom">
+      <li><a class="doc-link" href="elements/">Element Creators</a></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-css" aria-label="CSS"></button><a class="doc-link" href="css/">CSS</a></div>
+      <ul id="tosi-nav-css">
+        <li><a class="doc-link" href="color/">Color</a></li>
+      </ul></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-component" aria-label="Web Components"></button><a class="doc-link" href="component/">Web Components</a></div>
+      <ul id="tosi-nav-component">
+        <li><a class="doc-link" href="blueprint-loader/">Blueprints</a></li>
+        <li><a class="doc-link" href="form-validation/">Form Validation</a></li>
+      </ul></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-binding-to-the-dom" aria-label="Binding to the DOM"></button><a class="doc-link" href="binding-to-the-dom/">Binding to the DOM</a></div>
+    <ul id="tosi-nav-binding-to-the-dom">
+      <li><a class="doc-link" href="bind-vs-observe/">Why bind, and when to use observe</a></li>
+      <li><a class="doc-link" href="bind/">Custom Bindings and Events</a></li>
+      <li><a class="doc-link" href="bindings/">Built-in Bindings</a></li>
+      <li><a class="doc-link" href="list-binding/">Array Bindings</a></li>
+      <li><a class="doc-link" href="declarative-binding/">Bindings in Markup</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-entry-points" aria-label="Entry Points"></button><a class="doc-link" href="entry-points/">Entry Points</a></div>
+    <ul id="tosi-nav-entry-points">
+      <li><a class="doc-link" href="index-core/">tosijs/core (slim entry)</a></li>
+      <li><a class="doc-link" href="index-state/">tosijs/state (DOM-free)</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-utilities" aria-label="Utilities"></button><a class="doc-link" href="utilities/">Utilities</a></div>
+    <ul id="tosi-nav-utilities">
+      <li><a class="doc-link" href="more-math/">More Math</a></li>
+      <li><a class="doc-link" href="throttle/">Throttle &amp; Debounce</a></li>
+    </ul></li>
+    <li><a class="doc-link current" href="React/" aria-current="page">React and tosijs</a></li>
+    <li><a class="doc-link" href="Angular/">Angular and tosijs</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-one-user-interface" aria-label="One User Interface"></button><a class="doc-link" href="one-user-interface/">One User Interface</a></div>
+    <ul id="tosi-nav-one-user-interface">
+      <li><a class="doc-link" href="derived-surface/">The Derived Surface</a></li>
+      <li><a class="doc-link" href="agent-surface/">The Agent Surface</a></li>
+      <li><a class="doc-link" href="trust-and-transports/">Trust &amp; Transports</a></li>
+      <li><a class="doc-link" href="headless-embodiment/">Headless Embodiment</a></li>
+      <li><a class="doc-link" href="plan-and-prior-art/">Plan &amp; Prior Art</a></li>
+      <li><a class="doc-link" href="audit/">Accessibility Audit</a></li>
+      <li><a class="doc-link" href="agent/">Agent API Reference</a></li>
+      <li><a class="doc-link" href="contract/">Contract Harness</a></li>
+      <li><a class="doc-link" href="contract-check/">Contract Validation</a></li>
+      <li><a class="doc-link" href="schematic/">schematic (EXPERIMENTAL)</a></li>
+      <li><a class="doc-link" href="index-agent/">tosijs/agent</a></li>
+      <li><a class="doc-link" href="webmcp/">WebMCP</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="Migration/">Upgrading and Migration</a></li>
+    <li><a class="doc-link" href="development/">Development</a></li>
+    <li><a class="doc-link" href="history/">tosijs history</a></li>
+  </ul>
+  </nav>
+  <ul class="doc-navbar">
+    <li><a href="https://ui.tosijs.net" data-icon="tosi">tosijs-ui</a></li>
+    <li><a href="https://discord.com/invite/ramJ9rgky5" data-icon="discord">discord</a></li>
+    <li><a href="https://loewald.com" data-icon="blog">blog</a></li>
+    <li><a href="https://github.com/tonioloewald/tosijs" data-icon="github">github</a></li>
+    <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
+  </ul>
+  </tosi-doc-system>
+  <script src="iife.js?v=5412b281ef60"></script>
+</body>
+</html>
