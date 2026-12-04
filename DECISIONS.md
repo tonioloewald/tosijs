@@ -83,6 +83,26 @@ A `sideEffects` array shipped bundles whose exports had been shaken away, caught
 only by executing the built bundle. Opt-in weight is split by entry point
 (`tosijs/core`, `tosijs/state`) instead. Archive § "Bundle diet".
 
+## The agent surface's gates compare places, never spellings
+
+Settled 2026-12-04 (1.10.15, board #4312; tosijs#32 and #52). A gate decides
+"is this the same place as that" by resolving both paths with the engine's
+own walk at the moment of the operation and comparing the last step's
+container (by identity) and key. Two alternatives are ruled out, each by a
+release that shipped or nearly shipped it:
+
+- **Comparing the caller's spelling** (1.8.0 to 1.10.14): every other valid
+  spelling got past a gate, and each review found another one.
+- **Rewriting every spelling to one canonical string** (1.10.14's first cut,
+  reverted before the tag): a canonical spelling depends on live state, so a
+  filed one goes stale; and a rewriter that emits engine syntax accepts paths
+  the engine refuses (`reviews/1.10.14-pre-release.md`).
+
+Refusing every non-canonical spelling instead was also rejected (owner,
+2026-11-27): `rows[0]` and `rows[prop=value]` are documented spellings, and
+refusing one to hide a string comparison removes a feature. What is refused
+is what names nothing (a malformed index) and a selector on a secret field.
+
 ## Breaking changes wait for 2.0
 
 Maintainer policy (2026-09-01): the great purge is 2.0; until then, don't break

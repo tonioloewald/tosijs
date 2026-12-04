@@ -243,25 +243,28 @@ a secret control marks the path bound on its own **host**, which is where such
 a binding actually lives. Closed shadow roots stay invisible, correctly:
 nothing outside can bind into one either.
 
-> **Matching is by spelling (tosijs#32 and #52; board #4312).** Every gate
-> here compares the path as the caller spelled it. A place named by a
-> different spelling from the one its binding or declaration used gets past
-> the gates in `read()`, `describe()`, `changes()` and `write()`: an index, a
-> dotted index, an id selector, `[=key]` or any `[prop=value]` selector, in
-> either direction, with or without an `idPath`. So
-> `read('app[=login].password')` returns what `read('app.login.password')`
-> withholds, and `write('app[=checkout]', x)` turns a declared action into
-> data. What is covered: a secret learned as `rows[id=r1].pw` is withheld
-> from `read('rows')`, `read('rows[0]')` and `read('rows[0].pw')`. SECURITY.md
-> keeps the one list of known routes. Treat the redaction as defence in depth
-> beneath manifest scoping, not as the boundary itself.
+> **Matching is by place, not by spelling (1.10.15; tosijs#32 and #52).** A
+> place has many valid spellings (`app.login` or `app[=login]`; `rows[0]`,
+> `rows.0`, `rows[id=r1]` or `rows[label=work]`), and every gate here (secret
+> redaction, manifest scope, declared actions, inline and curated contracts)
+> resolves the path it is given, and each path it holds, to the place it
+> reaches right now, and compares those. So any spelling of a secret reads
+> `⟨secret⟩`, in `read()`, `describe()`, `changes()` and `when()`, and any
+> spelling of a declared action is refused as a write and accepted as a
+> call. The places are worked out again for every operation, so a sort, an
+> inserted row, a list registering an idPath later or an edited id cannot
+> move a query off a secret. A secret field is withheld in every row of its
+> list, including rows a virtual list has not rendered.
 >
-> One canonical form at this surface's boundary was tried for 1.10.14 and
-> reverted before the tag: a path's canonical spelling depends on live state
-> (row order, ids, which lists have an `idPath`), so what the gates held on
-> file went stale, and the resolver turned a path the engine refuses into a
-> valid one. The fix planned compares the places paths resolve to, at the
-> moment of the check.
+> Two rules follow from comparing places. A `[field=value]` selector on a
+> secret field is refused whatever the value, because whether it finds a row
+> would tell you if a guess was right. And a read returns what the engine
+> reads at that path, which the gates just judged; for `[=text]` on an array
+> the proxy answers differently (board #4261).
+>
+> Treat the redaction as defence in depth beneath manifest scoping, not as
+> the boundary itself: it covers what tosijs learned is secret, and SECURITY.md
+> lists what is known not to be covered.
 
 > **Scope withholds what tosijs can trace to a path — not text you wrote into
 > the page.** Under a manifest, `describe()`'s structural tier maps headings and

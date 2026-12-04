@@ -169,7 +169,11 @@ export const BUNDLES: BundleSpec[] = [
     // 52_000 -> 51_150, 2026-12-04: that canonicaliser was reverted before
     // the 1.10.14 tag (its review found two regressions,
     // reviews/1.10.14-pre-release.md), so the budget goes back with it.
-    budget: 51_150,
+    // 51_150 -> 52_250, 2026-12-04: the agent surface's gates compare the
+    // places paths resolve to, not spellings (1.10.15, #4312; closes
+    // tosijs#32 and #52), about 1,430 gz after a slimming pass the owner
+    // asked for first. Owner approved the raise (2026-12-04).
+    budget: 52_250,
     probe: 'import',
     stage: 'main',
   },
@@ -232,7 +236,11 @@ export const BUNDLES: BundleSpec[] = [
     // 52_000 -> 51_150, 2026-12-04: that canonicaliser was reverted before
     // the 1.10.14 tag (its review found two regressions,
     // reviews/1.10.14-pre-release.md), so the budget goes back with it.
-    budget: 51_150,
+    // 51_150 -> 52_500, 2026-12-04: the agent surface's gates compare the
+    // places paths resolve to, not spellings (1.10.15, #4312; closes
+    // tosijs#32 and #52), about 1,380 gz after a slimming pass the owner
+    // asked for first. Owner approved the raise (2026-12-04).
+    budget: 52_500,
     probe: 'require',
     stage: 'main',
   },

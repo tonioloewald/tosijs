@@ -192,31 +192,44 @@ function byKey(obj: TosiObject, key: string, valueToInsert?: any): any {
   return Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : undefined
 }
 
+/**
+ * The key an id segment reads: a `[=key]`'s key, or the index of the row a
+ * `[field=value]` selector names (undefined if none). Shared by `byIdPath`
+ * and `getByPath`, so a read, a write and the agent surface's gates agree on
+ * which row a selector means.
+ */
+function idSegmentIndex(
+  array: any[] | TosiObject,
+  idPath: string,
+  idValue: string
+): any {
+  if (idPath === '') {
+    // `__proto__` is refused for a READ too (1.10.13), like every other use
+    // of it: see getByPath. `constructor` and `prototype` stay readable here,
+    // because refusing them made a [=constructor] data key writable but
+    // unreadable (so share and sync silently stopped sending it).
+    assertSafeLeafKey(idValue)
+    return idValue
+  }
+  for (const key of idPath.split('.')) assertSafeKey(key)
+  return keyToIndex(array as any[], idPath, idValue)
+}
+
 function byIdPath(
   array: any[] | TosiObject,
   idPath: string,
   idValue: string,
   valueToInsert?: any
 ): any {
-  if (idPath === '') {
-    // `[=key]` is a KEY, spelled as an id-path, so it takes the same guard as
-    // a dotted key. It took none: `x[=constructor].y = 1` wrote onto Object,
-    // `x[=constructor].assign` replaced Object.assign, and `x[=__proto__] =
-    // {...}` swapped a prototype, through agent.write, share and sync alike
-    // (found in the 1.10.10 review; in every release since the 1.8.0 guard).
-    // Descending goes through byKey, which is where the dotted form is guarded.
-    if (valueToInsert === _newObject_)
-      return byKey(array as TosiObject, idValue, {})
-    // `__proto__` is refused for a READ too (1.10.13), like every other use
-    // of it: see getByPath. `constructor` and `prototype` stay readable here,
-    // because refusing them made a [=constructor] data key writable but
-    // unreadable (so share and sync silently stopped sending it).
-    assertSafeLeafKey(idValue)
-  } else {
-    for (const key of idPath.split('.')) assertSafeKey(key)
-  }
-  let idx =
-    idPath !== '' ? keyToIndex(array as any[], idPath, idValue) : idValue
+  // `[=key]` is a KEY, spelled as an id-path, so it takes the same guard as
+  // a dotted key. It took none: `x[=constructor].y = 1` wrote onto Object,
+  // `x[=constructor].assign` replaced Object.assign, and `x[=__proto__] =
+  // {...}` swapped a prototype, through agent.write, share and sync alike
+  // (found in the 1.10.10 review; in every release since the 1.8.0 guard).
+  // Descending goes through byKey, which is where the dotted form is guarded.
+  if (idPath === '' && valueToInsert === _newObject_)
+    return byKey(array as TosiObject, idValue, {})
+  let idx = idSegmentIndex(array, idPath, idValue)
   if (valueToInsert === _delete_) {
     // splice(undefined, 1) coerces to splice(0, 1) — deleting a nonexistent
     // id must be a no-op, not the silent removal of the first item
@@ -283,12 +296,31 @@ function expectObject(obj: any): void {
  * The test is that the number prints back as the text it came from, which is
  * true of exactly one spelling per row.
  */
-const arrayIndex = (part: string): number => {
+export const arrayIndex = (part: string): number => {
   const index = parseInt(part, 10)
   return index >= 0 && String(index) === part ? index : -1
 }
 
-function getByPath(obj: TosiObject | TosiArray, path: string): any {
+/**
+ * One segment of a path as the engine read it: the container it was read
+ * from, and the property key it used there (undefined when the segment names
+ * nothing: a malformed index, a selector with no match). Recorded by
+ * `getByPath` when it is handed an array, for the agent surface, which
+ * compares places by these where it cannot compare spellings (board #4312;
+ * `agent-places.ts` completes and compares them).
+ */
+export interface PathStep {
+  parent: any
+  key: string | undefined
+  /** the segment's text, for a bracketed one */
+  part?: string
+}
+
+function getByPath(
+  obj: TosiObject | TosiArray,
+  path: string,
+  steps?: PathStep[]
+): any {
   const parts = pathParts(path)
   let found: TosiObject | TosiArray | TosiScalar = obj
   let i, iMax, j, jMax
@@ -315,20 +347,42 @@ function getByPath(obj: TosiObject | TosiArray, path: string): any {
         // (assertSafeLeafKey's rule, written inline: this is the hottest
         // loop in the library. byIdPath's `[=key]` read calls the function.)
         if (key === '__proto__') throw new UnsafePathError(key)
+        steps?.push({ parent: found, key })
         found = (found as TosiObject)[key]
       }
     } else {
       if ((found as TosiArray).length === 0) {
+        steps?.push({
+          parent: found,
+          key: part[0] === '=' ? String(Number(part.slice(1))) : undefined,
+          part,
+        })
         found = (found as TosiArray)[Number(part.slice(1))]
         if (part[0] !== '=') {
           return undefined
         }
       } else if (part.includes('=')) {
-        found = byIdSegment(found as any[], part)
+        const at = part.indexOf('=')
+        const idx = idSegmentIndex(
+          found as any[],
+          part.slice(0, at),
+          part.slice(at + 1)
+        )
+        steps?.push({
+          parent: found,
+          key: idx === undefined ? undefined : String(idx),
+          part,
+        })
+        found = (found as any)[idx]
       } else {
         // a malformed index names no row (see arrayIndex). Not `found[-1]`:
         // that would read a property called "-1" if something had one
         j = arrayIndex(part)
+        steps?.push({
+          parent: found,
+          key: j === -1 ? undefined : String(j),
+          part,
+        })
         found = j === -1 ? undefined : (found as TosiArray)[j]
       }
     }

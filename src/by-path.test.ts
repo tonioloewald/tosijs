@@ -1,5 +1,6 @@
 import { test, expect, describe } from 'bun:test'
 import { getByPath, setByPath, deleteByPath, pathParts } from './by-path'
+import { resolvePath } from './agent-places'
 import { TosiObject } from './xin-types'
 import { tosi } from './xin-proxy'
 import { xin } from './xin'
@@ -476,5 +477,91 @@ describe('a malformed array index names no row (#4312)', () => {
     }
     expect(badIndex.rows.value).toEqual(['zero', 'one', 'two'])
     expect((xin as any)['badIndex.rows[1]']).toBe('one')
+  })
+})
+
+describe('resolvePath: the steps getByPath takes (board #4312)', () => {
+  const state = () => ({
+    app: { login: { password: 'p' }, 'a.b': { c: 1 } },
+    rows: [
+      { id: 'r1', label: 'work' },
+      { id: 'r2', label: 'home' },
+    ],
+    dict: { 42: { v: 'x' }, '01': { v: 'y' } },
+    empty: null as any,
+  })
+
+  const last = (root: any, path: string) => {
+    const { steps } = resolvePath(root, path)
+    return steps[steps.length - 1]
+  }
+
+  test('every spelling of a place ends on the same step', () => {
+    const root = state()
+    const groups = [
+      ['app.login.password', 'app[=login].password', '[=app].login[=password]'],
+      [
+        'rows[0].label',
+        'rows.0.label',
+        'rows[=0].label',
+        'rows[id=r1].label',
+        'rows[label=work].label',
+      ],
+      ['dict.42.v', 'dict[42].v', 'dict[=42].v'],
+      ['dict.01.v', 'dict[=01].v'],
+      ['app[=a.b].c'],
+    ]
+    for (const group of groups) {
+      const ends = group.map((path) => last(root, path))
+      for (const end of ends) {
+        expect(end.parent).toBe(ends[0].parent)
+        expect(end.key).toBe(ends[0].key)
+      }
+    }
+  })
+
+  test('the value is what getByPath reads, and there is one step per segment', () => {
+    const root = state()
+    for (const path of ['rows[id=r2].label', 'app[=a.b].c', 'dict[42].v']) {
+      const { steps, value } = resolvePath(root, path)
+      expect(value).toBe(getByPath(root, path))
+      expect(steps.length).toBe(
+        pathParts(path).reduce(
+          (n: number, part: any) => n + (Array.isArray(part) ? part.length : 1),
+          0
+        )
+      )
+    }
+  })
+
+  test('a segment that names nothing has no key; steps past a stop have no container', () => {
+    const root = state()
+    expect(last(root, 'rows[0x1]').key).toBeUndefined()
+    expect(last(root, 'dict[01]').key).toBeUndefined()
+    const noMatch = resolvePath(root, 'rows[id=zz].label').steps
+    expect(noMatch[1]).toMatchObject({ key: undefined, part: 'id=zz' })
+    expect(noMatch[1].parent).toBe(root.rows)
+    expect(noMatch[2]).toEqual({ parent: undefined, key: 'label' })
+    const pastNull = resolvePath(root, 'empty.a[3][=b][k=v]').steps
+    expect(pastNull.map((s) => s.parent === undefined)).toEqual([
+      false,
+      true,
+      true,
+      true,
+      true,
+    ])
+    expect(pastNull.map((s) => s.key)).toEqual([
+      'empty',
+      'a',
+      '3',
+      'b',
+      undefined,
+    ])
+  })
+
+  test('it refuses what getByPath refuses', () => {
+    const root = state()
+    expect(() => resolvePath(root, 'app.__proto__.x')).toThrow()
+    expect(() => resolvePath(root, 'app[=__proto__]')).toThrow()
   })
 })

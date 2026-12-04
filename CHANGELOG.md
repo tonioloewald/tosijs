@@ -6,6 +6,91 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 For releases before 1.6.0, see the git history (`git log`) and tags.
 
+## [1.10.15] - 2026-12-04
+
+The agent surface's gates compare places, not spellings. That closes
+tosijs#32 and #52 (board #4312), the fix 1.10.14 shipped without: its first
+cut was reverted before that tag. **Breaking only for code that relied on a
+leak**, which is why this is a patch: each change below is a gate now doing
+what it said. [Upgrading to
+1.10.15](https://tosijs.net/Migration/#upgrading-to-11015) lists what to
+check.
+
+What the release costs, gzipped, from the build of the release commit:
+
+| bundle | 1.10.14 | 1.10.15 | Δ gz |
+| --- | --- | --- | --- |
+| `index.js` | 31_151 | 31_232 | **+81** |
+| `module.js` | 49_695 | 51_125 | **+1_430** |
+| `main.js` | 50_014 | 51_391 | **+1_377** |
+| `core.js` | 28_541 | 28_614 | **+73** |
+| `state.js` | 18_952 | 19_010 | **+58** |
+
+`module.js` and `main.js` carry the agent surface, and the place comparison
+is their growth, after a slimming pass. The others grow by the steps the path
+engine now records when asked. Budgets: `module.js` 51_150 to 52_250 and
+`main.js` 51_150 to 52_500, approved by the owner (2026-12-04). The npm
+package is 2.41 MB unpacked.
+
+### Security
+
+- **The agent surface's gates compared the path as the caller spelled it**
+  (tosijs#32 and #52; board #4312). A place has many valid spellings
+  (`app.login` or `app[=login]`; `rows[0]`, `rows.0`, `rows[id=r1]` or
+  `rows[label=work]`), and each gate recognised only the one a binding or
+  declaration used. So any other spelling got past secret redaction, a
+  declared action, an inline contract or a curated contract, in `read()`,
+  `describe()`, `changes()`, `when()` and `write()`. The routes are listed
+  in 1.10.14's entry below and in its SECURITY.md.
+  **Affected: 1.8.0 to 1.10.14**, every release with the agent surface.
+  Every gate now resolves the path it is given, and each path it holds
+  (learned secrets, manifest roots and actions, inline contract bindings,
+  curated contract keys), to the place it reaches right now, by the path
+  engine's own walk, and compares places by identity: the container and the
+  key. Nothing is rewritten, and nothing resolved is kept from one operation
+  to the next; those are the two ways 1.10.14's first cut failed (a key
+  holding `]` respelt into a deeper path, and a filed spelling gone stale
+  after a sort). `src/agent-places.test.ts` generates every valid spelling of
+  each protected place and asks every verb, before and after the rows are
+  sorted, a row is inserted, an idPath registers late and an id is edited,
+  plus 4,000 paths generated over the path syntax. Removing any one part of
+  the change fails at least one of its tests.
+  **Behaviour changes:**
+  - a secret field is withheld in every row of its list, rows a virtual list
+    has not rendered included (1.10.14 did this only for a list with an
+    idPath, and only when the row was named by index);
+  - a `[field=value]` selector on a secret field is refused, right guess or
+    wrong, as kind `scope`: whether it found a row told you if a guess was
+    right (`cards[pin=0917]`);
+  - `call()` accepts every spelling of a declared action, and a write over
+    one is refused in every spelling;
+  - a curated contract is asked about a write under any spelling of its key,
+    with the proposal keyed by the key as its `describe()` spells it, and a
+    write whose relation to a key cannot be told (a selector that matches no
+    row) is refused;
+  - `read()`, `when()` and `call()` read through the path engine, the walk
+    the gates judged. Where the proxy reads a spelling differently (`[=text]`
+    on an array, board #4261) the answer is the engine's;
+  - `changes()` withholds an entry under a refused spelling instead of
+    stopping.
+
+  **Still open:** a write to a parent path skips an inline contract on a
+  field beneath it (#4288), and a read through an inherited `constructor`
+  returns it (#4271). Outside the gates, the ledger records a touch under
+  the spelling the app wrote (#4395), and core `observe()` and `bind` match
+  a path by spelling (#4744).
+  **npm notice and advisory:** decided once this version is published (board
+  #4323).
+
+### Changed
+
+- **The agent surface resolves each secret once per operation.** A
+  `describe()` over 2,000 bindings with a secret on the page measured 4.7 ms,
+  against 6.1 ms for 1.10.14, and reading an 800-row list of secrets 0.8 ms
+  against 1.6 ms. A single read on a page with 800 learned secrets costs
+  more, 0.57 ms against 0.21 ms, because every operation resolves them
+  afresh. (Under happy-dom, on this machine.)
+
 ## [1.10.14] - 2026-12-04
 
 One security fix in how a path is read (a malformed array index), two
