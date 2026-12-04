@@ -57,22 +57,31 @@ the decreases that followed the messages and the dead code down.
   other spelling names no row: a read answers `undefined`, and a write or a
   delete throws and changes nothing.
 - **Known, and not fixed here: the agent surface's gates still compare the
-  path as the caller spelled it** (board #4312; tosijs#32 and #52). A place
-  has several valid spellings (`app.login` or `app[=login]`; `rows[0]`,
-  `rows.0` or `rows[label=work]`), and each gate recognises only the one a
-  binding happened to use. Under a manifest, on 1.10.13 and on this release:
+  path as the caller spelled it** (board #4312; tosijs#32 and #52). The rule:
+  a place named by a different spelling from the one its binding or
+  declaration used gets past the gates in `read()`, `describe()`,
+  `changes()` and `write()`. That holds for an index, a dotted index
+  (`rows.0`), an id selector (`rows[id=r1]`), `[=key]` and any
+  `[prop=value]` selector, in either direction, whether or not the list has
+  an `idPath`. Under a manifest, on 1.10.13 and on this release, for example:
   - `read('app[=login].password')` returns a secret that
-    `read('app.login.password')` withholds;
-  - `read('list[label=work]')` returns a row with its password, and a
-    selector on the secret field itself (`cards[pin=0917]`) answers whether a
-    guess is right;
+    `read('app.login.password')` withholds, and `read('list[label=work]')`
+    returns a row with its password;
+  - with a password field bound to `rows[0].pw`, `read('rows.0.pw')` and
+    `read('rows[id=r1].pw')` return it, and the id spelling still does after
+    the rows are sorted or the row's id is edited;
   - a dictionary with digit keys has two spellings (`users[42]` and
     `users.42`), and the one the binding did not use reads the secret;
-  - for a list with no `idPath`, `read('rows.0.pw')` and
-    `read('rows[id=a1].pw')` return the secret;
-  - `write('app[=checkout]', x)` replaces a declared action with data, and
-    `write('app.gate[=level]', x)` skips an inline contract, as does a write
-    to a parent path (board #4288).
+  - a selector on the secret field itself (`cards[pin=0917]`) answers whether
+    a guess is right;
+  - `describe()` publishes a secret through a second element that binds it
+    under another spelling (`span({ bindText: 'list[label=work].pw' })`), and
+    `changes()` reports a secret under a row's id spelling after the rows
+    move and the app writes it;
+  - `write('app[=checkout]', x)` replaces a declared action with data, and so
+    does `write('rows[id=r1].go', x)` for an action declared as
+    `rows[0].go`; `write('app.gate[=level]', x)` skips an inline contract,
+    as does a write to a parent path (board #4288).
 
   **Affected: 1.8.0 to 1.10.14**, every release with the agent surface.
   This release's candidate resolved every spelling to one string before the
@@ -81,7 +90,10 @@ the decreases that followed the messages and the dead code down.
   holding `]` turned a path the engine refuses into a valid one a level
   deeper, past a declared action and both kinds of contract; and a secret
   filed under one spelling read in cleartext once the rows were sorted. Tests
-  in `src/agent.test.ts` now pin both. A path's canonical spelling depends on
+  in `src/agent.test.ts` pin both regressions back to 1.10.13's behaviour, for
+  the spellings they used: the sorted-rows test asks by index, and the id
+  spelling of the same row is one of the open routes above. A path's
+  canonical spelling depends on
   live state (row order, id values, which lists have an `idPath`), so the
   planned fix compares the places paths resolve to at the moment of the
   check, not their spellings.

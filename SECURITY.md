@@ -76,15 +76,22 @@ Fixed in 1.10.14, with the detail in `CHANGELOG.md`:
 Known and still open, so not news if you find them:
 
 - **The agent surface's gates compare the path as the caller spelled it**,
-  1.8.0 to 1.10.14 (tosijs#32 and #52). Under a manifest, a respelled path
-  reads a secret the usual spelling withholds: `app[=login].password`,
-  `list[label=work]`, `rows.0.pw` on a list with no `idPath`, and
-  `users.42.password` where the binding spells `users[42]`. A selector on
-  the secret field itself (`cards[pin=0917]`) answers whether a guess is
-  right. `write('app[=checkout]', x)` overwrites a declared action, and
-  `write('app.gate[=level]', x)` skips an inline contract. A fix that
-  resolved every spelling to one string was reverted before the 1.10.14 tag,
-  because its review found it opened worse routes (`CHANGELOG.md`, 1.10.14).
+  1.8.0 to 1.10.14 (tosijs#32 and #52). The rule: a place named by a
+  different spelling from the one its binding or declaration used gets past
+  the gates in `read()`, `describe()`, `changes()` and `write()`. That holds
+  for an index, a dotted index, an id selector, `[=key]` and any
+  `[prop=value]` selector, in either direction, whether or not the list has
+  an `idPath`. Examples: `app[=login].password`; `list[label=work]`;
+  `rows.0.pw` or `rows[id=r1].pw` where the binding spells `rows[0].pw`, also
+  after a sort or an id edit; `users.42.password` where it spells
+  `users[42]`; a selector on the secret field (`cards[pin=0917]`) that
+  answers whether a guess is right; `describe()` through a second element
+  bound under another spelling; `changes()` under a row's id spelling after
+  the rows move; `write('app[=checkout]', x)` and `write('rows[id=r1].go', x)`
+  over a declared action; `write('app.gate[=level]', x)` past an inline
+  contract. A fix that resolved every spelling to one string was reverted
+  before the 1.10.14 tag, because its review found it opened worse routes
+  (`CHANGELOG.md`, 1.10.14).
 - **A read through an inherited `constructor`** returns the built-in
   constructor, and from it the prototype (`boxed.x.constructor.prototype.value`).
   Writes through the proxy are refused; the hand-out is to code that mutates
@@ -93,7 +100,7 @@ Known and still open, so not news if you find them:
   it: `agent.write('app.form', {...})` where an element binds `app.form.level`
   with a contract.
 
-A respelling or a route NOT listed here is a bug worth reporting.
+A route outside these classes is a bug worth reporting.
 
 ### Disclosed in 1.10.13
 

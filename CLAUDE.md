@@ -475,11 +475,14 @@ to hide a bug.
   spellings. Resolve the query, and each protected entry as it was bound, to
   the place it reaches NOW (parent object and key, by the engine's own walk),
   and compare places, never strings.
-- **Generate the spelling table, with a time dimension.** The reverted
-  `src/agent-spellings.test.ts` (in git at de53398d) generated every spelling
-  of each place and was green over both regressions, because nothing changed
-  state between learning a secret and asking about it. The fix's tests must:
-  sort, unshift, register an idPath late and edit an id in between.
+- **Generate the inputs as well as the spellings, and add time.** The
+  reverted `src/agent-spellings.test.ts` (in git at de53398d) generated every
+  valid spelling of each place and was green over both regressions, for two
+  different reasons. B2 got through because nothing changed state between
+  learning a secret and asking about it; B1 because no generated key held a
+  `]`, so nothing exercised what the engine refuses. The fix's tests need
+  both: sort, unshift, register an idPath late and edit an id in between, and
+  generate paths over an alphabet with `]`, `[`, `=` and `.` in it.
   `src/agent.test.ts` pins B1's and B2's inputs to the 1.10.13 behaviour now.
 - **Measure before you ship a resolver on a hot path.** The canonicaliser's
   first version resolved paths that were already canonical: a read went from

@@ -245,26 +245,25 @@ a secret control marks the path bound on its own **host**, which is where such
 a binding actually lives. Closed shadow roots stay invisible, correctly:
 nothing outside can bind into one either.
 
-> **Matching is by spelling (tosijs#32).** A secret learned as
-> `rows[id=r1].pw` is withheld from `read('rows')`, `read('rows[0])`, and
-> `read('rows[0].pw')` — descent and index-aliasing are both covered. The
-> known gap is narrower: exotic spellings of a *direct* query that no
-> canonicalisation resolves. Treat the redaction as defence in depth beneath
-> manifest scoping, not as the boundary itself.
+> **Matching is by spelling (tosijs#32 and #52; board #4312).** Every gate
+> here compares the path as the caller spelled it. A place named by a
+> different spelling from the one its binding or declaration used gets past
+> the gates in `read()`, `describe()`, `changes()` and `write()`: an index, a
+> dotted index, an id selector, `[=key]` or any `[prop=value]` selector, in
+> either direction, with or without an `idPath`. So
+> `read('app[=login].password')` returns what `read('app.login.password')`
+> withholds, and `write('app[=checkout]', x)` turns a declared action into
+> data. What is covered: a secret learned as `rows[id=r1].pw` is withheld
+> from `read('rows')`, `read('rows[0]')` and `read('rows[0].pw')`. SECURITY.md
+> keeps the one list of known routes. Treat the redaction as defence in depth
+> beneath manifest scoping, not as the boundary itself.
 >
-> **One of those spellings is not exotic: `[=key]`** (found in the 1.10.13
-> review, present in every release). `read('app[=login].password')` returns
-> what `read('app.login.password')` withholds. The same respelling gets a
-> `write()` past the guard on a declared action (`write('app[=checkout]', x)`
-> turns the action into data) and past an inline contract
-> (`write('app.gate[=level]', x)`), and a write to a PARENT path skips an
-> inline contract too. Every gate here compares the path as the caller
-> spelled it. Not fixed yet (board #4312). One canonical form at this
-> surface's boundary was tried for 1.10.14 and reverted before the tag: a
-> path's canonical spelling depends on live state (row order, ids, which
-> lists have an `idPath`), so what the gates held on file went stale, and
-> the resolver turned a path the engine refuses into a valid one. The fix
-> planned compares the places paths resolve to, at the moment of the check.
+> One canonical form at this surface's boundary was tried for 1.10.14 and
+> reverted before the tag: a path's canonical spelling depends on live state
+> (row order, ids, which lists have an `idPath`), so what the gates held on
+> file went stale, and the resolver turned a path the engine refuses into a
+> valid one. The fix planned compares the places paths resolve to, at the
+> moment of the check.
 
 > **Scope withholds what tosijs can trace to a path — not text you wrote into
 > the page.** Under a manifest, `describe()`'s structural tier maps headings and
@@ -1426,20 +1425,19 @@ const isSecretPath = (path: string): boolean => {
     if (secretPaths.has(ancestor)) return true
   }
   if (indexSpellingAliasesSecret(path, true)) return true
-  // ⚠️ NARROWED, NOT CLOSED — tosijs#32 (history: reviews/TODO-archive-2026-09-26.md
+  // ⚠️ NARROWED, NOT CLOSED: tosijs#32 (history: reviews/TODO-archive-2026-09-26.md
   // "Agent surface — secret-path matching is spelling-sensitive"). Matching is by SPELLING and
-  // the rule above is a conservative containment, not canonicalisation. An
-  // earlier version of this comment claimed ancestor descent was fully
-  // covered; that was FALSE, and it was load-bearing — it was the stated
-  // reason the remaining gap was accepted. A secret learned as
-  // `list[id=a1].pw` is not matched by a DIRECT read spelled `list[0].pw`.
-  // Descending from an ancestor IS covered — redactWithin tries every
-  // spelling — so `read('list')` is safe; it is the direct index-spelled
-  // query that is not. Fixing it means comparing the places the query and
-  // each secret resolve to NOW, not their spellings (board #4312: a
-  // canonicaliser that filed spellings was reverted from 1.10.14). It must
-  // fail closed: an error resolving has to mean "possibly secret", never
-  // "not secret".
+  // the rule above is a conservative containment, not a resolution. It covers
+  // ONE direction: a secret learned as `list[id=a1].pw`, on a list that
+  // registered that idPath, is withheld from `list[0].pw`. It does not cover a
+  // secret learned by index and asked for as `list[id=a1].pw` or `list.0.pw`,
+  // an id-spelled secret on a list with no registered idPath, `[=key]`, or a
+  // `[label=…]` selector (1.10.14 re-review, n1). Descending from an ancestor
+  // tries every spelling, so `read('list')` is safe. Fixing it means comparing
+  // the places the query and each secret resolve to NOW, not their spellings
+  // (board #4312: a canonicaliser that filed spellings was reverted from
+  // 1.10.14). It must fail closed: an error resolving has to mean "possibly
+  // secret", never "not secret".
   return false
 }
 
