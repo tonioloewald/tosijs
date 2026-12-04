@@ -449,28 +449,44 @@ Still open on this axis: a read through an inherited `constructor` (#4271).
 the first plan was to refuse every non-canonical path. The owner's objection
 settled it: `rows[0]` and `rows[prop=value]` are both intended, documented
 spellings, so refusing one to cover for a string comparison removes a feature
-to hide a bug. What landed:
+to hide a bug.
 
-- **A spelling that names nothing is refused where it is resolved.** The path
-  engine read an index with `parseInt`, so `rows[0x2]` wrote row 0 and
-  deleting `rows[abc]` deleted row 0. An index is digits now (`arrayIndex` in
-  `by-path.ts`); anything else reads `undefined` and throws on a write.
-- **Every valid spelling is resolved to one before a gate sees it.**
-  `canonicalPath()` in `by-path.ts` walks live state and writes the path back
-  one way (dotted keys; a row as its list binding spells it). The surface
-  calls it where a path enters (`toPath`) and on what the gates hold on file.
-- **`src/agent-spellings.test.ts` generates the spellings** of each place and
-  requires the canonical answer. A new verb, gate or path syntax goes into
-  that table.
-- **Measure before you ship a resolver on a hot path.** The first version
-  resolved paths that were already canonical: a read went from 0.26 ms to
-  0.79 ms, a 1,000-row read from 3.6 ms to 13 ms. `isCanonicalSpelling()`
-  answers from the text and the idPath registry for the common case, and it
-  must only ever say yes to a path the walk would leave unchanged.
+- **A spelling that names nothing is refused where it is resolved** (shipped
+  in 1.10.14). The path engine read an index with `parseInt`, so `rows[0x2]`
+  wrote row 0 and deleting `rows[abc]` deleted row 0. An index is digits now
+  (`arrayIndex` in `by-path.ts`); anything else reads `undefined` and throws
+  on a write.
+- **"Resolve every valid spelling to one string before the gates" was tried
+  and REVERTED before the 1.10.14 tag** (de53398d; the review is
+  `reviews/1.10.14-pre-release.md`). `canonicalPath()` walked live state and
+  wrote the path back one way, and the gates compared the results. Its review
+  found two regressions against 1.10.13, and both are general:
+  - **A canonical spelling depends on live state, so it cannot be filed.**
+    A row's canonical form changed with row order, id values and which lists
+    had registered an idPath. Secrets and manifest actions filed under the
+    form worked out once went stale, so after a sort `read('rows[0].pw')`
+    returned the password 1.10.13 withheld (B2).
+  - **A resolver that re-emits engine syntax must invert the parser exactly,
+    or it launders.** A key holding `]` was written back as `[=key]`, which
+    re-parses as two segments: a path the engine refuses became a valid one a
+    level deeper, past a declared action and both kinds of contract (B1).
+  So the gates still compare spellings (tosijs#32, #52 stay open). The plan on
+  #4312 is the rule above applied once more: guard the operation, not the
+  spellings. Resolve the query, and each protected entry as it was bound, to
+  the place it reaches NOW (parent object and key, by the engine's own walk),
+  and compare places, never strings.
+- **Generate the spelling table, with a time dimension.** The reverted
+  `src/agent-spellings.test.ts` (in git at de53398d) generated every spelling
+  of each place and was green over both regressions, because nothing changed
+  state between learning a secret and asking about it. The fix's tests must:
+  sort, unshift, register an idPath late and edit an id in between.
+  `src/agent.test.ts` pins B1's and B2's inputs to the 1.10.13 behaviour now.
+- **Measure before you ship a resolver on a hot path.** The canonicaliser's
+  first version resolved paths that were already canonical: a read went from
+  0.26 ms to 0.79 ms, a 1,000-row read from 3.6 ms to 13 ms. Those are the
+  figures to hold the next fix to.
 
-Known and not done: the ledger records a touch under the spelling the app
-used, and `describe()` treats a binding respelled at its root as out of scope
-(it fails closed). A write to a parent path still skips an inline contract
+Known and not done: a write to a parent path still skips an inline contract
 (#4288).
 
 ### Two rules about redaction, both paid for in 1.10.2

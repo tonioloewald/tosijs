@@ -166,7 +166,10 @@ export const BUNDLES: BundleSpec[] = [
     // #52), about 670 gz on the two bundles that carry the agent surface.
     // That left this one under the 1 kB floor. Owner approved the raise
     // (2026-11-28).
-    budget: 52_000,
+    // 52_000 -> 51_150, 2026-12-04: that canonicaliser was reverted before
+    // the 1.10.14 tag (its review found two regressions,
+    // reviews/1.10.14-pre-release.md), so the budget goes back with it.
+    budget: 51_150,
     probe: 'import',
     stage: 'main',
   },
@@ -226,7 +229,10 @@ export const BUNDLES: BundleSpec[] = [
     // #52), about 670 gz on the two bundles that carry the agent surface.
     // That left this one under the 1 kB floor. Owner approved the raise
     // (2026-11-28).
-    budget: 52_000,
+    // 52_000 -> 51_150, 2026-12-04: that canonicaliser was reverted before
+    // the 1.10.14 tag (its review found two regressions,
+    // reviews/1.10.14-pre-release.md), so the budget goes back with it.
+    budget: 51_150,
     probe: 'require',
     stage: 'main',
   },

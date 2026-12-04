@@ -68,12 +68,6 @@ ones most likely to be real, in particular:
 
 Fixed in 1.10.14, with the detail in `CHANGELOG.md`:
 
-- **The agent surface's gates compared the path as the caller spelled it**,
-  1.8.0 to 1.10.13 (tosijs#32 and #52). Under a manifest, a respelled path
-  (`app[=login].password`, `list[label=work]`, `rows.0.pw`) read a secret
-  the usual spelling withholds, `write('app[=checkout]', x)` overwrote a
-  declared action, and `write('app.gate[=level]', x)` skipped an inline
-  contract. Every valid spelling now resolves to one before any gate.
 - **A malformed array index named a row.** The path engine read an index
   with `parseInt`, so `agent.read('rows[ 0].pw')` returned a secret that
   `rows[0].pw` withholds (1.8.0 to 1.10.13), and in any app `rows[0x2] = x`
@@ -81,6 +75,16 @@ Fixed in 1.10.14, with the detail in `CHANGELOG.md`:
 
 Known and still open, so not news if you find them:
 
+- **The agent surface's gates compare the path as the caller spelled it**,
+  1.8.0 to 1.10.14 (tosijs#32 and #52). Under a manifest, a respelled path
+  reads a secret the usual spelling withholds: `app[=login].password`,
+  `list[label=work]`, `rows.0.pw` on a list with no `idPath`, and
+  `users.42.password` where the binding spells `users[42]`. A selector on
+  the secret field itself (`cards[pin=0917]`) answers whether a guess is
+  right. `write('app[=checkout]', x)` overwrites a declared action, and
+  `write('app.gate[=level]', x)` skips an inline contract. A fix that
+  resolved every spelling to one string was reverted before the 1.10.14 tag,
+  because its review found it opened worse routes (`CHANGELOG.md`, 1.10.14).
 - **A read through an inherited `constructor`** returns the built-in
   constructor, and from it the prototype (`boxed.x.constructor.prototype.value`).
   Writes through the proxy are refused; the hand-out is to code that mutates

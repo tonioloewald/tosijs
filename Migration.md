@@ -1,6 +1,6 @@
 # Upgrading and Migration
 
-<!--{ "pin": "bottom", "description": "Upgrading tosijs: the 1.10.14 fixes (array indexes are plain digits, the agent surface resolves every spelling of a path, derived colours, contrasting(), a component's own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." }-->
+<!--{ "pin": "bottom", "description": "Upgrading tosijs: the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component's own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." }-->
 
 In a nutshell:
 
@@ -15,7 +15,7 @@ should be the module names.
 
 # Upgrading to 1.10.14
 
-Two security fixes, two colour fixes and a `Component` fix. Each item below
+A security fix, two colour fixes and a `Component` fix. Each item below
 changes what you get back. The
 [changelog](https://github.com/tonioloewald/tosijs/blob/main/CHANGELOG.md) has
 the detail.
@@ -25,16 +25,6 @@ the detail.
   read gives `undefined`, and a write or a delete throws and changes nothing.
   They used to pick a row (`rows[0x1]` was row 0, deleting `rows[-1]` deleted
   the last one). Write the index as plain digits.
-- **If you use the agent surface:** every valid spelling of a place resolves
-  to one before a gate sees it, so `app[=login]`, `rows.0` and
-  `rows[label=work]` are protected exactly as `app.login` and `rows[0]` are.
-  What you may notice:
-  - a refusal, and a `write rejected` entry in the ledger, quotes the
-    canonical spelling, not the one you passed;
-  - `call('app[=checkout]')` calls the declared action instead of refusing
-    the spelling;
-  - `observe('rows[0]', …)` and `when('rows[0].done', …)` on a list with an
-    `idPath` follow that row by its id.
 - **Colours you derive through HSL come out more saturated**, as they should
   have: `brighten`, `darken`, `saturate`, `desaturate`, `rotate`,
   `inverseLuminance`, `opacity`, the HSL blends and the `.hsl` / `.hsla`

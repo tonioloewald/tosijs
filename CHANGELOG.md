@@ -8,9 +8,12 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
 
 ## [1.10.14] - 2026-12-04
 
-Two security fixes in how a path is read (tosijs#32 and #52), two `Color`
-fixes, and `Component` no longer writing a component's private `_value`.
-`tosijs/debug` and `tosijs/safe` are retired, and both still resolve.
+One security fix in how a path is read (a malformed array index), two
+`Color` fixes, and `Component` no longer writing a component's private
+`_value`. `tosijs/debug` and `tosijs/safe` are retired, and both still
+resolve. **The agent surface's spelling gates (tosijs#32 and #52) are not
+fixed here:** the candidate fix was reverted before the tag, and the
+Security section says what stays open.
 
 **Breaking only for code that relied on a defect**, which is why this is a
 patch: compatibility there would preserve the defect (`DECISIONS.md`,
@@ -25,66 +28,67 @@ What the release costs, gzipped, from the build of the release commit:
 
 | bundle | 1.10.13 | 1.10.14 | Δ gz |
 | --- | --- | --- | --- |
-| `index.js` | 31_271 | 31_150 | **-121** |
-| `module.js` | 49_914 | 50_374 | **+460** |
-| `main.js` | 50_221 | 50_687 | **+466** |
+| `index.js` | 31_271 | 31_151 | **-120** |
+| `module.js` | 49_914 | 49_695 | **-219** |
+| `main.js` | 50_221 | 50_014 | **-207** |
 | `core.js` | 28_648 | 28_541 | **-107** |
-| `state.js` | 18_799 | 18_951 | **+152** |
+| `state.js` | 18_799 | 18_952 | **+153** |
 
-`module.js` and `main.js` carry the agent surface, and its path resolver is
-most of their growth: `index.js`, which leaves the agent surface out, got
-smaller. `state.js` grew with the colour and path-engine fixes. The npm
-package is 2.38 MB unpacked.
+The shortened messages and the deleted dead code (below) took more out than
+the colour and path-engine fixes put in, except in `state.js`, which carried
+almost none of either. The npm package is 2.36 MB unpacked.
+
+Budgets, against 1.10.13: `module.js` and `main.js` come down 350 each, and
+`index.js`, `core.js` and `state.js` go up 250, 150 and 550. The raises are
+the owner-approved room for WCAG `contrasting()` (2026-11-29, #4405), net of
+the decreases that followed the messages and the dead code down.
 
 ### Security
 
-- **A malformed array index named a row, and got past redaction** (#4312,
+- **A malformed array index named a row, and got past redaction** (board
   #4338). The path engine read a bracket segment with `parseInt`, which takes
   the digits it finds and ignores the rest. So `rows[ 0]`, `rows[0x0]` and
   `rows[0abc]` were all row 0, under spellings the agent surface's redaction
   did not recognise: `agent.read('rows[ 0].pw')` returned a password that
-  `agent.read('rows[0].pw')` withholds. Reproduced on 1.10.13.
+  `agent.read('rows[0].pw')` withholds.
+  **Affected: 1.8.0 to 1.10.13**, every release with the agent surface
+  (reproduced on 1.10.13).
   An index is now `0`, or digits with no sign, space or leading zero. Any
   other spelling names no row: a read answers `undefined`, and a write or a
   delete throws and changes nothing.
-- **The agent surface's gates compared the path as the caller spelled it**
-  (#4312; tosijs#32 and #52). A place has several valid spellings, and all of
-  them resolve: a key is `app.login` or `app[=login]`; a row is `rows[0]`,
-  `rows.0`, or `rows[label=work]` for any property. Each gate recognised the
-  spelling a binding happened to use and let the others through. Under a
-  manifest, all reproduced on 1.10.13:
-  - `read('app[=login].password')` returned a secret that
+- **Known, and not fixed here: the agent surface's gates still compare the
+  path as the caller spelled it** (board #4312; tosijs#32 and #52). A place
+  has several valid spellings (`app.login` or `app[=login]`; `rows[0]`,
+  `rows.0` or `rows[label=work]`), and each gate recognises only the one a
+  binding happened to use. Under a manifest, on 1.10.13 and on this release:
+  - `read('app[=login].password')` returns a secret that
     `read('app.login.password')` withholds;
-  - `read('list[label=work]')` returned a row with its password, where
-    `read('list[0]')` and `read('list[id=a1]')` withhold it;
-  - `describe()` published a secret through an element bound to that row
-    under a selector;
-  - `write('app[=checkout]', x)` replaced a declared action with data;
-  - `write('app.gate[=level]', x)` skipped an inline contract;
+  - `read('list[label=work]')` returns a row with its password, and a
+    selector on the secret field itself (`cards[pin=0917]`) answers whether a
+    guess is right;
+  - a dictionary with digit keys has two spellings (`users[42]` and
+    `users.42`), and the one the binding did not use reads the secret;
   - for a list with no `idPath`, `read('rows.0.pw')` and
-    `read('rows[id=a1].pw')` returned the secret (the remainder of tosijs#32).
+    `read('rows[id=a1].pw')` return the secret;
+  - `write('app[=checkout]', x)` replaces a declared action with data, and
+    `write('app.gate[=level]', x)` skips an inline contract, as does a write
+    to a parent path (board #4288).
 
-  Now `read`, `write`, `call`, `observe` and `when` resolve the path they are
-  given to one canonical spelling before any check, and use that spelling
-  for the operation too. What the gates hold on file (a learned secret, an
-  inline contract's bound path, a manifest's roots and actions) is resolved
-  the same way, because a binding can be spelled any way too.
-  `src/agent-spellings.test.ts` generates every valid spelling of each place
-  (224 probes) and requires the canonical answer for each; with the change
-  removed, all of them fail.
-  **Affected: 1.8.0 to 1.10.13**, every release with the agent surface.
-  **Behaviour changes:**
-  - a respelling is no longer refused for being one: `call('app[=checkout]')`
-    calls the declared action, and a curated contract is asked about a
-    respelled write (it used to arrive "without a proposal");
-  - a refusal, and a `write rejected` entry in the ledger, quotes the
-    canonical spelling, not the one you passed;
-  - `observe('rows[0]', …)` and `when('rows[0].done', …)` on a list with an
-    `idPath` follow the row that was first when you called them, by its id.
-
-  **Still open:** a write to a parent path skips an inline contract on a
-  field beneath it (#4288), and a read through an inherited `constructor`
-  (#4271).
+  **Affected: 1.8.0 to 1.10.14**, every release with the agent surface.
+  This release's candidate resolved every spelling to one string before the
+  gates, and was reverted before the tag. Its review
+  (`reviews/1.10.14-pre-release.md`) found two regressions in it: a key
+  holding `]` turned a path the engine refuses into a valid one a level
+  deeper, past a declared action and both kinds of contract; and a secret
+  filed under one spelling read in cleartext once the rows were sorted. Tests
+  in `src/agent.test.ts` now pin both. A path's canonical spelling depends on
+  live state (row order, id values, which lists have an `idPath`), so the
+  planned fix compares the places paths resolve to at the moment of the
+  check, not their spellings.
+  Until then, as in 1.10.13: treat redaction as defence in depth beneath the
+  manifest's scope, and do not count on an inline contract or a declared
+  action to stop a writer you gave `write: true`. A model host needs
+  `write: true` and `allowWrites: true` to write.
 
 ### Fixed
 
