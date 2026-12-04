@@ -4,6 +4,32 @@ Newest first. **Facts, not analysis** — 3–6 bullets, five minutes. The whys 
 asked periodically, by the Tier 3 quarterly audit reading these across projects
 (`practices/releasing.md` step 10). Do not root-cause here.
 
+## 1.10.14 — 2026-12-04
+
+- **Went well:** the full review BLOCKed on two regressions inside the
+  release's own security headline (the #4312 canonicaliser) before the tag.
+  Both were reproduced, reverted rather than patched, and pinned by six tests
+  that fail against the reverted commit. The revert's re-review took eight
+  agents and found the known-open list undercounted, which was fixed before
+  the tag.
+- **Went well:** the owner checked both Color fixes on the dev site through
+  the test checklist, and a downstream check (tosijs-ui's 82 pages built
+  against 1.10.13 and 1.10.14, both editors) found no regression and two
+  existing editor bugs (tosijs-editor #4737, #4738).
+- **Didn't:** the canonicaliser was green over its own generated table (224
+  probes) and the unit suite; the table had no state change between learning
+  and asking, and no key holding `]`.
+- **Didn't:** after the revert my first rewrite of the known-open list left
+  out live routes and limited one to "no idPath"; I also wrote a commit hash
+  that does not exist into the practices write-back (corrected in the next
+  commit).
+- **Surprised:** the tunnel registered its hostname before its ssh forward
+  succeeded, so a port collision pointed the hostname at another project for
+  about three minutes (#1599).
+- **Friction:** the dev server's build lock refused `bun run build` and
+  release-doctor until it was stopped, several times; a checklist wait's exit
+  code read through a pipe looked like a pass when it had timed out.
+
 ## 1.10.13 — 2026-11-27
 
 - **Went well:** four defects from the lean plan fixed with tests that fail on
