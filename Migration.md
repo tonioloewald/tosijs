@@ -25,16 +25,23 @@ another spelling is refused or withheld now. What you may notice:
   list, so `read('rows')` shows that field as `⟨secret⟩` in rows you never
   bound to a password control, including rows a virtual list has not
   rendered.
-- **A selector on a secret field is refused**: `read('cards[pin=0917]')`
-  throws a refusal of kind `scope`, whether or not the PIN is right. Name the
-  row by index or by another field.
+- **A selector on a secret field is refused by every verb**:
+  `read('cards[pin=0917]')`, a `write()` or `call()` through it and an
+  `observe()` of it throw a refusal of kind `scope`, and a `when()` rejects
+  with one, whether or not the PIN is right. Name the row by index or by
+  another field.
 - **A declared action is one place**: `call('app[=checkout]')` calls it, and a
   write over it is refused in every spelling, including through a row's id
-  (`write('rows[id=r1].go', x)` for an action declared as `rows[0].go`).
+  (`write('rows[id=r1].go', x)` for an action declared as `rows[0].go`) and
+  by truncating the array that holds it (`write('rows.length', 0)`).
 - **A curated contract governs every spelling of its key**, and its
-  `check()` gets a proposal keyed by the key as your `describe()` spells it.
-  A write whose relation to a key cannot be told (a selector that matches no
-  row) is refused.
+  `check()` gets a proposal keyed by the key as the contract's `describe()`
+  spells it. A write is refused when it and a contract key both name a row
+  that is not there, and when `check()` changes state so that the write's
+  path no longer names the place it checked.
+- **`call()` runs the action after the surface's checks**, so a `read()` or
+  `write()` inside the action is checked against the state the action made.
+- **`changes()` leaves out an entry whose place has left scope.**
 - **`read()`, `when()` and `call()` read through the path engine**. For
   `[=text]` on an array that means the property, as a write has always done,
   not the item whose text is `text`.

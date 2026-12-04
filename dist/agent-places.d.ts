@@ -20,6 +20,12 @@ export declare const resolveLive: (path: string) => Resolved;
  * overlap (a write to one touches the other) unless both directions say no.
  */
 export declare const reach: (q: PathStep[], p: PathStep[]) => number | null | undefined;
+/**
+ * The steps a WRITE to a resolved path changes. A write to an array's
+ * `length` rewrites the array (truncating it removes rows, and whatever the
+ * rows held), so it is judged as a write to the array itself.
+ */
+export declare const writeSteps: (steps: PathStep[]) => PathStep[];
 /** q is p, or inside it (cannot tell: no) */
 export declare const atOrBelow: (q: PathStep[], p: PathStep[]) => boolean;
 /** q is the same place as p, or it cannot tell */
@@ -36,17 +42,14 @@ export interface SecretIndex {
     places: Map<any, Set<string>>;
     /** containers held AT a secret place: everything inside one is secret */
     values: Set<any>;
-    /** containers some secret's walk passes through: a read of one descends */
-    through: Set<any>;
     /**
-     * array -> the keys below one of its elements that lead to a secret. The
-     * same keys under EVERY element are secret: a password column is a
-     * password in every row, including rows a virtual list has not rendered
-     * and rows that moved since the binding was learned. (1.10.13 had this rule
-     * for arrays with an idPath, as a containment for spellings it could not
-     * resolve; by identity it needs no condition.) Each distinct rest is kept
-     * once: every row of a list teaches the same one, and 800 copies made
-     * redacting an 800-row list quadratic.
+     * container -> the keys below it that lead to a secret, relative to it,
+     * each distinct one kept once. A secret below a row is a secret of EVERY
+     * row: the array carries the rest with ANY_ROW at its head, and each row
+     * object carries it too, so the field is withheld wherever that row object
+     * turns up (another array, a `selected` field: the 1.10.15 review's M3),
+     * in rows a virtual list has not rendered, and in rows that moved. An
+     * index into a nested list is ANY_ROW as well (m2).
      */
     rests: Map<any, Map<string, string[]>>;
 }
@@ -58,12 +61,13 @@ export declare const emptySecretIndex: () => SecretIndex;
  */
 export declare const indexSecret: (index: SecretIndex, path: string) => void;
 /**
- * What a resolved path is to the secrets, in one pass: `true` if its place,
- * or a place above it, is secret; `false` if its value holds none; otherwise
- * the rests still to match inside its value (it holds a secret somewhere
- * below, and those are the keys of the ones it is already inside a row of).
+ * What a resolved path is to the secrets: `true` if its place, or a place
+ * above it, is secret; otherwise the rests still to match inside its value
+ * (keys below it that lead to a secret, from the rows it is inside).
  */
-export declare const secretState: (query: Resolved, index: SecretIndex) => boolean | string[][];
+export declare const secretState: (query: Resolved, index: SecretIndex) => true | string[][];
+/** does a live value hold a secret anywhere inside it? (cycles are skipped) */
+export declare const holdsInside: (live: any, carried: string[][], index: SecretIndex, seen?: Set<any>) => boolean;
 /**
  * The value at a resolved path as it may leave the surface: the sentinel if
  * the place is secret, otherwise the serialized value with every secret

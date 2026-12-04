@@ -565,3 +565,114 @@ describe('resolvePath: the steps getByPath takes (board #4312)', () => {
     expect(() => resolvePath(root, 'app[=__proto__]')).toThrow()
   })
 })
+
+describe('the place a check judges is the place a write lands (1.10.15 B2)', () => {
+  /*
+   * The agent surface's gates judge a path by the steps getByPath records;
+   * the write lands through setByPath. If the two walks disagree anywhere,
+   * a gate approves one place while the write changes another. They did: on
+   * any object with `length: 0`, getByPath read `[=key]` as `[Number(key)]`.
+   * This generates paths over shapes that once split them and requires
+   * agreement on every path the write accepts.
+   */
+  const fixture = () => {
+    const fn: any = function () {
+      return 0
+    }
+    fn.m = { v: 1 }
+    return {
+      box: { length: 0, foo: { v: 1 }, '0': { v: 2 } },
+      fn,
+      empty: [] as any[],
+      rows: [
+        { id: 'a', label: 'x', length: 0 },
+        { id: 'b', label: 'y' },
+      ],
+      dict: { 42: { v: 3 }, '01': { v: 4 } },
+      plain: { a: { b: { c: 1 } } },
+      gone: null as any,
+    }
+  }
+  const SEGMENTS = [
+    'box',
+    'fn',
+    'empty',
+    'rows',
+    'dict',
+    'plain',
+    'gone',
+    'foo',
+    'm',
+    'v',
+    'a',
+    'b',
+    'c',
+    'id',
+    'label',
+    'length',
+    '0',
+    '1',
+    '42',
+    '01',
+    'x',
+    'new',
+  ]
+  let seed = 0x1015b2
+  const rand = (n: number): number => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff
+    return seed % n
+  }
+  const segment = (): string => {
+    const s = SEGMENTS[rand(SEGMENTS.length)]
+    switch (rand(5)) {
+      case 0:
+        return `[=${s}]`
+      case 1:
+        return `[${s}]`
+      case 2:
+        return `[id=${SEGMENTS[rand(SEGMENTS.length)]}]`
+      default:
+        return `.${s}`
+    }
+  }
+  const paths: string[] = []
+  for (let i = 0; i < 20000; i++) {
+    let path = SEGMENTS[rand(7)]
+    for (let n = 1 + rand(4); n > 0; n--) path += segment()
+    paths.push(path)
+  }
+
+  test('every write lands on the place the check recorded, and nothing the check refuses is written', () => {
+    const mismatches: string[] = []
+    let landed = 0
+    for (const path of paths) {
+      const root: any = fixture()
+      let steps: any[] | undefined
+      try {
+        steps = resolvePath(root, path).steps
+      } catch {
+        steps = undefined
+      }
+      const value = { written: path }
+      try {
+        setByPath(root, path, value)
+      } catch {
+        continue // the write refused it: nothing to compare
+      }
+      if (steps === undefined) {
+        mismatches.push(`${path}: the check refused it, the write accepted it`)
+        continue
+      }
+      const last = steps[steps.length - 1]
+      const at =
+        last.parent !== undefined && last.key !== undefined
+          ? last.parent[last.key]
+          : getByPath(root, path)
+      if (at !== value) mismatches.push(`${path}: written elsewhere`)
+      else landed++
+    }
+    expect(mismatches.slice(0, 10)).toEqual([])
+    // the generator must actually exercise writes, or this proves nothing
+    expect(landed).toBeGreaterThan(2000)
+  })
+})

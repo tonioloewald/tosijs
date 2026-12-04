@@ -24,7 +24,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="doc-system.css?v=96bec563f2e5" data-tosi-doc-system />
+  <link rel="stylesheet" href="doc-system.css?v=0edf57830015" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Agent API Reference — tosijs</title>
   <meta name="description" content="EXPERIMENTAL agent interface: expose a tosijs app&#39;s state, wiring, and actions to AI agents (and test harnesses) as a described, observable, path-addressed surface." />
@@ -36,13 +36,13 @@
   <meta property="og:description" content="EXPERIMENTAL agent interface: expose a tosijs app&#39;s state, wiring, and actions to AI agents (and test harnesses) as a described, observable, path-addressed surface." />
   <meta property="og:url" content="https://tosijs.net/agent/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Agent API Reference","description":"EXPERIMENTAL agent interface: expose a tosijs app's state, wiring, and actions to AI agents (and test harnesses) as a described, observable, path-addressed surface.","url":"https://tosijs.net/agent/","inLanguage":"en","dateModified":"2026-12-04T19:30:59+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Agent API Reference","description":"EXPERIMENTAL agent interface: expose a tosijs app's state, wiring, and actions to AI agents (and test harnesses) as a described, observable, path-addressed surface.","url":"https://tosijs.net/agent/","inLanguage":"en","dateModified":"2026-12-04T18:25:40.690Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"One User Interface","item":"https://tosijs.net/one-user-interface/"},{"@type":"ListItem","position":2,"name":"Agent API Reference","item":"https://tosijs.net/agent/"}]}</script>
   <link rel="icon" href="favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="docs.json?v=3e5f23e78394" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="docs.json?v=3cfee8a4748b" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="agent.ts">
 <h1 id="agent-api-reference-experimental">Agent API Reference (EXPERIMENTAL)</h1>
 <p><code>enableAgentInterface()</code> turns a tosijs app&#39;s existing records — the state
@@ -309,19 +309,21 @@ nothing outside can bind into one either.</p>
 <blockquote>
 <p><strong>Matching is by place, not by spelling (1.10.15; tosijs#32 and #52).</strong> A
 place has many valid spellings (<code>app.login</code> or <code>app[=login]</code>; <code>rows[0]</code>,
-<code>rows.0</code>, <code>rows[id=r1]</code> or <code>rows[label=work]</code>), and every gate here (secret
-redaction, manifest scope, declared actions, inline and curated contracts)
-resolves the path it is given, and each path it holds, to the place it
-reaches right now, and compares those. So any spelling of a secret reads
+<code>rows.0</code>, <code>rows[id=r1]</code> or <code>rows[label=work]</code>). Every verb takes its path
+through one admission, and every gate here (secret redaction, manifest
+scope, declared actions, inline and curated contracts) resolves the path it
+is given, and each path it holds, to the place it reaches right now, and
+compares those; the verb then acts on that same place. So any spelling of a secret reads
 <code>⟨secret⟩</code>, in <code>read()</code>, <code>describe()</code>, <code>changes()</code> and <code>when()</code>, and any
 spelling of a declared action is refused as a write and accepted as a
 call. The places are worked out again for every operation, so a sort, an
 inserted row, a list registering an idPath later or an edited id cannot
 move a query off a secret. A secret field is withheld in every row of its
-list, including rows a virtual list has not rendered.</p>
+list, wherever that row object turns up, including rows a virtual list has
+not rendered.</p>
 <p>Two rules follow from comparing places. A <code>[field=value]</code> selector on a
-secret field is refused whatever the value, because whether it finds a row
-would tell you if a guess was right. And a read returns what the engine
+secret field is refused by every verb whatever the value, because whether
+it finds a row would tell you if a guess was right. And a read returns what the engine
 reads at that path, which the gates just judged; for <code>[=text]</code> on an array
 the proxy answers differently (board #4261).</p>
 <p>Treat the redaction as defence in depth beneath manifest scoping, not as
@@ -439,6 +441,6 @@ auto-registration is a convenience over that adapter, not a dependency.</p>
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="iife.js?v=96bec563f2e5"></script>
+  <script src="iife.js?v=0edf57830015"></script>
 </body>
 </html>

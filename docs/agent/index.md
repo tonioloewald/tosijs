@@ -245,20 +245,22 @@ nothing outside can bind into one either.
 
 > **Matching is by place, not by spelling (1.10.15; tosijs#32 and #52).** A
 > place has many valid spellings (`app.login` or `app[=login]`; `rows[0]`,
-> `rows.0`, `rows[id=r1]` or `rows[label=work]`), and every gate here (secret
-> redaction, manifest scope, declared actions, inline and curated contracts)
-> resolves the path it is given, and each path it holds, to the place it
-> reaches right now, and compares those. So any spelling of a secret reads
+> `rows.0`, `rows[id=r1]` or `rows[label=work]`). Every verb takes its path
+> through one admission, and every gate here (secret redaction, manifest
+> scope, declared actions, inline and curated contracts) resolves the path it
+> is given, and each path it holds, to the place it reaches right now, and
+> compares those; the verb then acts on that same place. So any spelling of a secret reads
 > `⟨secret⟩`, in `read()`, `describe()`, `changes()` and `when()`, and any
 > spelling of a declared action is refused as a write and accepted as a
 > call. The places are worked out again for every operation, so a sort, an
 > inserted row, a list registering an idPath later or an edited id cannot
 > move a query off a secret. A secret field is withheld in every row of its
-> list, including rows a virtual list has not rendered.
+> list, wherever that row object turns up, including rows a virtual list has
+> not rendered.
 >
 > Two rules follow from comparing places. A `[field=value]` selector on a
-> secret field is refused whatever the value, because whether it finds a row
-> would tell you if a guess was right. And a read returns what the engine
+> secret field is refused by every verb whatever the value, because whether
+> it finds a row would tell you if a guess was right. And a read returns what the engine
 > reads at that path, which the gates just judged; for `[=text]` on an array
 > the proxy answers differently (board #4261).
 >

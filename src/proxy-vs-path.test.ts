@@ -511,8 +511,9 @@ describe('known disagreements, pinned', () => {
     expect((xin as any)['pinnedScalar.name.length']).toBe(3)
   })
 
-  test.failing('[=key] on an object that has a length of 0', () => {
-    // the engine's own bug: it takes the object for an empty array
+  test('[=key] on an object that has a length of 0 (fixed in 1.10.15)', () => {
+    // the engine took any object with `length: 0` for an empty array, and
+    // the agent surface's gates read where the write did not (1.10.15 B2)
     expect(getByPath({ box: { length: 0, foo: 1 } }, 'box[=foo]')).toBe(1)
   })
 })

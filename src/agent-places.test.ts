@@ -273,6 +273,17 @@ const CHANGES: Array<[string, () => Promise<void>]> = [
     },
   ],
   [
+    // a write that changes a container's shape: `length: 0` once made the
+    // gates read `[=key]` where the write did not (1.10.15 review, B2), and
+    // every later test in this file runs on these shapes too
+    'after containers are given length 0',
+    async () => {
+      for (const path of ['pl', 'pl.login', 'pl.users', 'pl.gate'])
+        xin[`${path}.length`] = 0
+      await updates()
+    },
+  ],
+  [
     "after a row's id is edited",
     async () => {
       for (const path of ['pl.list', 'pl.plain', 'pl.pos']) {
@@ -523,6 +534,7 @@ describe('generated paths over the syntax alphabet reach nothing protected (B1)'
     'gate',
     'level',
     'login',
+    'length',
     '.',
     '[',
     ']',

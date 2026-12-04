@@ -153,6 +153,20 @@ export const reach = (
   return unsure ? null : undefined
 }
 
+/**
+ * The steps a WRITE to a resolved path changes. A write to an array's
+ * `length` rewrites the array (truncating it removes rows, and whatever the
+ * rows held), so it is judged as a write to the array itself.
+ */
+export const writeSteps = (steps: PathStep[]): PathStep[] => {
+  const last = steps[steps.length - 1]
+  return last !== undefined &&
+    last.key === 'length' &&
+    Array.isArray(raw(last.parent))
+    ? steps.slice(0, -1)
+    : steps
+}
+
 /** q is p, or inside it (cannot tell: no) */
 export const atOrBelow = (q: PathStep[], p: PathStep[]): boolean =>
   typeof reach(q, p) === 'number'
@@ -167,6 +181,9 @@ export const sameOrUnsure = (q: PathStep[], p: PathStep[]): boolean => {
 export const overlaps = (q: PathStep[], p: PathStep[]): boolean =>
   reach(q, p) !== undefined || reach(p, q) !== undefined
 
+/** stands for "any element" in a rest: every row of a list */
+const ANY_ROW = '\u0000row'
+
 /**
  * The secrets known for one operation, resolved against state as it is now.
  * Built per operation (see `agent.ts`), never kept: kept, it is the filed
@@ -177,17 +194,14 @@ export interface SecretIndex {
   places: Map<any, Set<string>>
   /** containers held AT a secret place: everything inside one is secret */
   values: Set<any>
-  /** containers some secret's walk passes through: a read of one descends */
-  through: Set<any>
   /**
-   * array -> the keys below one of its elements that lead to a secret. The
-   * same keys under EVERY element are secret: a password column is a
-   * password in every row, including rows a virtual list has not rendered
-   * and rows that moved since the binding was learned. (1.10.13 had this rule
-   * for arrays with an idPath, as a containment for spellings it could not
-   * resolve; by identity it needs no condition.) Each distinct rest is kept
-   * once: every row of a list teaches the same one, and 800 copies made
-   * redacting an 800-row list quadratic.
+   * container -> the keys below it that lead to a secret, relative to it,
+   * each distinct one kept once. A secret below a row is a secret of EVERY
+   * row: the array carries the rest with ANY_ROW at its head, and each row
+   * object carries it too, so the field is withheld wherever that row object
+   * turns up (another array, a `selected` field: the 1.10.15 review's M3),
+   * in rows a virtual list has not rendered, and in rows that moved. An
+   * index into a nested list is ANY_ROW as well (m2).
    */
   rests: Map<any, Map<string, string[]>>
 }
@@ -195,9 +209,18 @@ export interface SecretIndex {
 export const emptySecretIndex = (): SecretIndex => ({
   places: new Map(),
   values: new Set(),
-  through: new Set(),
   rests: new Map(),
 })
+
+/** add a rest to a container's set; false if it was already there */
+const addRest = (index: SecretIndex, container: any, rest: string[]) => {
+  let byKey = index.rests.get(container)
+  if (byKey === undefined) index.rests.set(container, (byKey = new Map()))
+  const id = rest.join('\u0000')
+  if (byKey.has(id)) return false
+  byKey.set(id, rest)
+  return true
+}
 
 /**
  * Add one learned secret (in its own spelling) to an index. A spelling the
@@ -216,13 +239,19 @@ export const indexSecret = (index: SecretIndex, path: string): void => {
     const step = steps[i]
     if (step.parent === undefined) break
     const parent = raw(step.parent)
-    if (isContainer(parent)) index.through.add(parent)
-    if (Array.isArray(parent)) {
-      const rest = steps.slice(i + 1).map((s) => s.key)
-      if (rest.every((k) => k !== undefined)) {
-        let byKey = index.rests.get(parent)
-        if (byKey === undefined) index.rests.set(parent, (byKey = new Map()))
-        byKey.set(rest.join('\u0000'), rest as string[])
+    if (!Array.isArray(parent)) continue
+    // the keys below this row, with any later row index as ANY_ROW
+    const rest: string[] = []
+    for (const later of steps.slice(i + 1)) {
+      if (later.key === undefined) break
+      rest.push(Array.isArray(raw(later.parent)) ? ANY_ROW : later.key)
+    }
+    if (rest.length !== steps.length - i - 1) continue
+    // every row of a list teaches the same rest: expand it onto the rows
+    // once, not once per learned row (800 rows made that 640,000 inserts)
+    if (addRest(index, parent, [ANY_ROW, ...rest]) && rest.length > 0) {
+      for (const row of parent) {
+        if (isContainer(row)) addRest(index, raw(row), rest)
       }
     }
   }
@@ -232,7 +261,8 @@ export const indexSecret = (index: SecretIndex, path: string): void => {
   // through `rests` above. Treating it as "cannot tell" withheld every row of
   // that list whole, for the rest of the session, after one id edit.
   const last = steps[steps.length - 1]
-  if (last.parent === undefined || last.key === undefined) return
+  if (last === undefined || last.parent === undefined || last.key === undefined)
+    return
   const parent = raw(last.parent)
   let keys = index.places.get(parent)
   if (keys === undefined) index.places.set(parent, (keys = new Set()))
@@ -241,15 +271,16 @@ export const indexSecret = (index: SecretIndex, path: string): void => {
 }
 
 /**
- * How much of `rest` do `keys` match from the start? A key that names nothing
- * matches anything (cannot tell counts as a match: the refusing answer).
+ * How much of `rest` do `keys` match from the start? ANY_ROW in a rest
+ * matches any key; a key that names nothing matches anything (cannot tell
+ * counts as a match: the refusing answer).
  */
 const matched = (keys: (string | undefined)[], rest: string[]): number => {
   let k = 0
   while (
     k < rest.length &&
     k < keys.length &&
-    (keys[k] === undefined || keys[k] === rest[k])
+    (keys[k] === undefined || rest[k] === ANY_ROW || keys[k] === rest[k])
   ) {
     k++
   }
@@ -257,15 +288,14 @@ const matched = (keys: (string | undefined)[], rest: string[]): number => {
 }
 
 /**
- * What a resolved path is to the secrets, in one pass: `true` if its place,
- * or a place above it, is secret; `false` if its value holds none; otherwise
- * the rests still to match inside its value (it holds a secret somewhere
- * below, and those are the keys of the ones it is already inside a row of).
+ * What a resolved path is to the secrets: `true` if its place, or a place
+ * above it, is secret; otherwise the rests still to match inside its value
+ * (keys below it that lead to a secret, from the rows it is inside).
  */
 export const secretState = (
   query: Resolved,
   index: SecretIndex
-): boolean | string[][] => {
+): true | string[][] => {
   const { steps } = query
   const carried: string[][] = []
   for (let i = 0; i < steps.length; i++) {
@@ -278,9 +308,9 @@ export const secretState = (
     ) {
       return true
     }
-    const rests = Array.isArray(parent) ? index.rests.get(parent) : undefined
+    const rests = index.rests.get(parent)
     if (rests === undefined) continue
-    const keys = steps.slice(i + 1).map((s) => s.key)
+    const keys = steps.slice(i).map((s) => s.key)
     for (const rest of rests.values()) {
       const k = matched(keys, rest)
       if (k === rest.length) return true
@@ -288,23 +318,44 @@ export const secretState = (
     }
   }
   const live = raw(query.value)
-  if (isContainer(live) && index.values.has(live)) return true
-  return carried.length > 0 ||
-    (isContainer(live) &&
-      (index.through.has(live) ||
-        (Array.isArray(live) && index.rests.has(live))))
-    ? carried
-    : false
+  return isContainer(live) && index.values.has(live) ? true : carried
 }
 
-/** stands for "any element" at the head of a row's rests */
-const ANY_ROW = '\u0000row'
+/**
+ * Judge one key of a live container: is it secret, and which rests continue
+ * below it? The one rule both the redaction and the detection walks use.
+ */
+const judge = (
+  node: any,
+  key: string,
+  pending: string[][],
+  index: SecretIndex
+): { secret: boolean; child: any; next: string[][] } => {
+  const child = raw(node[key])
+  const next: string[][] = []
+  let secret =
+    index.places.get(node)?.has(key) === true ||
+    (isContainer(child) && index.values.has(child))
+  for (const rest of pending) {
+    if (secret) break
+    if (rest[0] !== key && rest[0] !== ANY_ROW) continue
+    if (rest.length === 1) secret = true
+    else next.push(rest.slice(1))
+  }
+  return { secret, child, next }
+}
+
+/** the rests to match below a node: those carried in, and its own */
+const pendingAt = (node: any, carried: string[][], index: SecretIndex) => {
+  const own = index.rests.get(node)
+  return own === undefined ? carried : [...carried, ...own.values()]
+}
 
 /**
  * Replace the secrets inside a serialized value, walking the live value
- * beside it so every node is judged by its place, not by how it was named.
- * `carried` holds the keys still to match below this node (a row's rests
- * start with ANY_ROW, which matches every element).
+ * beside it and judging EVERY container by its place: a secret reached
+ * through another array or field than the one it was bound at is still that
+ * place, so it is still withheld.
  */
 const redactInside = (
   live: any,
@@ -313,43 +364,34 @@ const redactInside = (
   index: SecretIndex,
   sentinel: string
 ): any => {
-  if (out == null || typeof out !== 'object') return out
   const node = raw(live)
+  if (out == null || typeof out !== 'object' || !isContainer(node)) return out
   const clone: any = Array.isArray(out) ? [...out] : { ...out }
-  const ownKeys = isContainer(node) ? index.places.get(node) : undefined
-  const pending = Array.isArray(node)
-    ? [
-        ...carried,
-        ...[...(index.rests.get(node)?.values() ?? [])].map((r) => [
-          ANY_ROW,
-          ...r,
-        ]),
-      ]
-    : carried
+  const pending = pendingAt(node, carried, index)
   for (const key of Object.keys(clone)) {
-    const child = isContainer(node) ? raw(node[key]) : undefined
-    let secret =
-      ownKeys?.has(key) === true ||
-      (isContainer(child) && index.values.has(child))
-    const next: string[][] = []
-    for (const rest of pending) {
-      if (secret) break
-      if (rest[0] !== key && rest[0] !== ANY_ROW) continue
-      if (rest.length === 1) secret = true
-      else next.push(rest.slice(1))
-    }
-    if (secret) {
-      clone[key] = sentinel
-    } else if (
-      next.length > 0 ||
-      (isContainer(child) &&
-        (index.through.has(child) ||
-          (Array.isArray(child) && index.rests.has(child))))
-    ) {
-      clone[key] = redactInside(child, clone[key], next, index, sentinel)
-    }
+    const { secret, child, next } = judge(node, key, pending, index)
+    clone[key] = secret
+      ? sentinel
+      : redactInside(child, clone[key], next, index, sentinel)
   }
   return clone
+}
+
+/** does a live value hold a secret anywhere inside it? (cycles are skipped) */
+export const holdsInside = (
+  live: any,
+  carried: string[][],
+  index: SecretIndex,
+  seen = new Set<any>()
+): boolean => {
+  const node = raw(live)
+  if (!isContainer(node) || seen.has(node)) return false
+  seen.add(node)
+  const pending = pendingAt(node, carried, index)
+  return Object.keys(node).some((key) => {
+    const { secret, child, next } = judge(node, key, pending, index)
+    return secret || holdsInside(child, next, index, seen)
+  })
 }
 
 /**
@@ -364,11 +406,9 @@ export const redactedValue = (
   sentinel: string
 ): any => {
   const state = secretState(query, index)
-  if (state === true) return sentinel
-  const out = serialize(query.value)
-  return state === false
-    ? out
-    : redactInside(query.value, out, state, index, sentinel)
+  return state === true
+    ? sentinel
+    : redactInside(query.value, serialize(query.value), state, index, sentinel)
 }
 
 /**
@@ -381,12 +421,19 @@ export const redactedValue = (
 export const selectsBySecret = (query: Resolved, index: SecretIndex) => {
   for (const step of query.steps) {
     const selector = selectorOf(step)
-    if (selector === undefined || step.parent === undefined) continue
-    const rests = index.rests.get(raw(step.parent))
-    if (rests === undefined) continue
+    const array = raw(step.parent)
+    if (selector === undefined || !Array.isArray(array)) continue
     const field = selector.slice(0, selector.indexOf('=')).split('.')
-    for (const rest of rests.values()) {
-      if (matched(field, rest) === rest.length) return true
+    // the array's own rests (it is the list the secret was bound in), and
+    // each row's (the same rows reached through another array: M3)
+    const asRow = [ANY_ROW, ...field]
+    for (const rest of index.rests.get(array)?.values() ?? []) {
+      if (matched(asRow, rest) === rest.length) return true
+    }
+    for (const row of array) {
+      for (const rest of index.rests.get(raw(row))?.values() ?? []) {
+        if (matched(field, rest) === rest.length) return true
+      }
     }
   }
   return false

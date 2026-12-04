@@ -965,7 +965,7 @@ interface ProxyConstructor {
 declare let Proxy: ProxyConstructor
 
 // list of Array functions that change the array
-const ARRAY_MUTATIONS = [
+export const ARRAY_MUTATIONS = [
   'sort',
   'splice',
   'copyWithin',

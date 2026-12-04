@@ -247,20 +247,22 @@ nothing outside can bind into one either.
 
 > **Matching is by place, not by spelling (1.10.15; tosijs#32 and #52).** A
 > place has many valid spellings (`app.login` or `app[=login]`; `rows[0]`,
-> `rows.0`, `rows[id=r1]` or `rows[label=work]`), and every gate here (secret
-> redaction, manifest scope, declared actions, inline and curated contracts)
-> resolves the path it is given, and each path it holds, to the place it
-> reaches right now, and compares those. So any spelling of a secret reads
+> `rows.0`, `rows[id=r1]` or `rows[label=work]`). Every verb takes its path
+> through one admission, and every gate here (secret redaction, manifest
+> scope, declared actions, inline and curated contracts) resolves the path it
+> is given, and each path it holds, to the place it reaches right now, and
+> compares those; the verb then acts on that same place. So any spelling of a secret reads
 > `⟨secret⟩`, in `read()`, `describe()`, `changes()` and `when()`, and any
 > spelling of a declared action is refused as a write and accepted as a
 > call. The places are worked out again for every operation, so a sort, an
 > inserted row, a list registering an idPath later or an edited id cannot
 > move a query off a secret. A secret field is withheld in every row of its
-> list, including rows a virtual list has not rendered.
+> list, wherever that row object turns up, including rows a virtual list has
+> not rendered.
 >
 > Two rules follow from comparing places. A `[field=value]` selector on a
-> secret field is refused whatever the value, because whether it finds a row
-> would tell you if a guess was right. And a read returns what the engine
+> secret field is refused by every verb whatever the value, because whether
+> it finds a row would tell you if a guess was right. And a read returns what the engine
 > reads at that path, which the gates just judged; for `[=text]` on an array
 > the proxy answers differently (board #4261).
 >
@@ -309,6 +311,7 @@ import { settings } from './settings'
 import {
   observe,
   unobserve,
+  touch,
   extendsPath,
   overlapsPath,
   Listener,
@@ -316,7 +319,7 @@ import {
   pendingUpdates,
 } from './path-listener'
 import { pendingRenders } from './component'
-import { xin } from './xin'
+import { xin, ARRAY_MUTATIONS } from './xin'
 import {
   Resolved,
   SecretIndex,
@@ -328,9 +331,11 @@ import {
   emptySecretIndex,
   indexSecret,
   secretState,
+  holdsInside,
   redactedValue,
   selectsBySecret,
   proposeWrite,
+  writeSteps,
 } from './agent-places'
 import {
   BOUND_CLASS,
@@ -347,6 +352,7 @@ import { propBindingKey } from './elements'
 import { webmcpAdapter, WebMCPAdapterOptions } from './webmcp'
 import type { BoxedScalar, TosiProps } from './xin-types'
 import type { PathStep } from './by-path'
+import { withIdMapMemo, pathParts } from './by-path'
 
 /**
  * The contract seam — tosijs stays zero-dependency, so the core doesn't know
@@ -814,7 +820,12 @@ export interface AgentLogEntry {
  * in their own CI.
  */
 export type AgentRefusalKind =
-  /** the path or action is not exposed by this surface's manifest */
+  /**
+   * the path or action is not exposed by this surface's manifest; or it is
+   * spelled in a way the surface refuses (a `[field=value]` selector on a
+   * secret field); or a write's relation to a declared contract cannot be
+   * told, or changed while the contract was consulted
+   */
   | 'scope'
   /** the surface does not permit this verb (no write: true, or exposes nothing) */
   | 'mutability'
@@ -1298,12 +1309,14 @@ const buildSecretIndex = (): SecretIndex => {
 /** run `fn` as one operation (nested calls join the outer one) */
 const asOneOperation = <T>(fn: () => T): T => {
   if (operation !== undefined) return fn()
-  operation = { secrets: buildSecretIndex(), resolved: new Map() }
-  try {
-    return fn()
-  } finally {
-    operation = undefined
-  }
+  return withIdMapMemo(() => {
+    operation = { secrets: buildSecretIndex(), resolved: new Map() }
+    try {
+      return fn()
+    } finally {
+      operation = undefined
+    }
+  })
 }
 
 const currentSecrets = (): SecretIndex =>
@@ -1339,24 +1352,26 @@ const addSecretPath = (path: string): void => {
 }
 
 /**
- * `true` if the place this path names, or a place above it, is secret;
- * otherwise whether its value holds a secret somewhere inside (an array of
- * what is left to match), or `false`. FAILS CLOSED: a path the engine
- * refuses to resolve answers `true`.
+ * Is this path's place, or a place above it, a secret? FAILS CLOSED: a path
+ * the engine refuses to resolve answers yes.
  */
-const secrecyOf = (path: string): boolean | string[][] => {
+const isSecretPath = (path: string): boolean => {
   // THE OVERWHELMINGLY COMMON PAGE HAS NO SECRETS AT ALL, and then there is
   // nothing to resolve
   if (secretPaths.size === 0) return false
   const query = tryResolve(path)
-  return query === null || secretState(query, currentSecrets())
+  return query === null || secretState(query, currentSecrets()) === true
 }
 
-/** is this path's place, or a place above it, a secret? */
-const isSecretPath = (path: string): boolean => secrecyOf(path) === true
-
-/** would publishing this path disclose a secret, at it or inside it? */
-const touchesSecret = (path: string): boolean => secrecyOf(path) !== false
+/** would publishing this path disclose a secret, at it or anywhere inside? */
+const touchesSecret = (path: string): boolean => {
+  if (secretPaths.size === 0) return false
+  const query = tryResolve(path)
+  if (query === null) return true
+  const index = currentSecrets()
+  const state = secretState(query, index)
+  return state === true || holdsInside(query.value, state, index)
+}
 
 /**
  * Does `path` stand in `test`'s relation to any of `entries`? Every place
@@ -1369,12 +1384,25 @@ const relatesTo = (
   test: (q: PathStep[], p: PathStep[]) => boolean,
   failed: boolean
 ): boolean => {
+  // nothing to compare with: resolve nothing (in the closed posture the
+  // ledger asks this of every touch in the app, and resolving runs getters)
+  if (entries.length === 0) return false
   const query = tryResolve(path)
   if (query === null) return failed
   return entries.some((entry) => {
     const place = tryResolve(entry)
     return place === null ? failed : test(query.steps, place.steps)
   })
+}
+
+/** a path's first key, as the engine parses it (`[=app].x` -> `app`) */
+const rootKey = (path: string): string => {
+  const head = pathParts(path)[0]
+  return Array.isArray(head)
+    ? head[0]
+    : head?.[0] === '='
+    ? head.slice(1)
+    : head ?? ''
 }
 
 const SECRET_SENTINEL = '⟨secret⟩'
@@ -1394,6 +1422,63 @@ const readValue = (query: Resolved): any =>
   secretPaths.size === 0
     ? serialize(query.value)
     : redactedValue(query, currentSecrets(), serialize, SECRET_SENTINEL)
+
+/** the place a resolution names: its last step's container and key */
+const placeOf = (query: Resolved): { parent: any; key: string | undefined } => {
+  const last = query.steps[query.steps.length - 1]
+  return { parent: tosiValue(last?.parent), key: last?.key }
+}
+
+/**
+ * Does `path` still name `place`? Asked, OUTSIDE any operation, after app
+ * code has run between a check and the act it guards (a write's contract
+ * check), so the act lands only where it was judged.
+ */
+const stillAt = (
+  path: string,
+  place: { parent: any; key: string | undefined }
+): boolean => {
+  const now = tryResolve(path)
+  if (now === null) return false
+  const { parent, key } = placeOf(now)
+  return parent === place.parent && key === place.key
+}
+
+/**
+ * Call an action the way the proxy does: on the object that holds it, and,
+ * for an array's mutating method, with the arguments unwrapped and the array
+ * touched afterwards, so observers, bound elements and the ledger see the
+ * change. Called raw, `call('app.items.push', x)` changed state silently and
+ * stored a proxy argument as it was (1.10.15 review, M1).
+ */
+const invoke = (
+  fn: (...args: any[]) => any,
+  holder: any,
+  key: string | undefined,
+  args: any[],
+  actionPath: string
+): any => {
+  if (
+    Array.isArray(holder) &&
+    key !== undefined &&
+    ARRAY_MUTATIONS.includes(key) &&
+    holder[key as any] === fn
+  ) {
+    const result = fn.apply(
+      holder,
+      args.map((arg) => tosiValue(arg))
+    )
+    touch(
+      actionPath.endsWith(`.${key}`)
+        ? actionPath.slice(0, -key.length - 1)
+        : actionPath.endsWith(`[=${key}]`)
+        ? actionPath.slice(0, -key.length - 3)
+        : actionPath
+    )
+    return result
+  }
+  return fn.apply(holder, args)
+}
 
 /**
  * Refuse a `[field=value]` selector on a secret field of the rows: whatever
@@ -2459,9 +2544,19 @@ export function enableAgentInterface(
    * the same walk, so that answers yes at once; anything else is resolved and
    * compared as places. A path the engine refuses is under nothing.
    */
-  const underAny = (path: string, entries: string[]): boolean =>
-    entries.some((entry) => extendsPath(entry, path)) ||
-    relatesTo(path, entries, atOrBelow, false)
+  //
+  // Only entries under the same root key are resolved: the ledger asks this
+  // of every touch in the app (1.10.15 review, M5).
+  const underAny = (path: string, entries: string[]): boolean => {
+    if (entries.some((entry) => extendsPath(entry, path))) return true
+    const root = rootKey(path)
+    return relatesTo(
+      path,
+      entries.filter((entry) => rootKey(entry) === root),
+      atOrBelow,
+      false
+    )
+  }
   const scopeEntries = [...(roots ?? []), ...(exposedActions ?? [])]
   const inScope = (path: string): boolean =>
     !scoped || underAny(path, scopeEntries)
@@ -2504,12 +2599,15 @@ export function enableAgentInterface(
   // place as `app.checkout`, and `write('rows[id=r1].go', x)` on the action
   // declared as `rows[0].go` while r1 is first (tosijs#52). Cannot tell
   // counts as a hit.
+  //
+  // A write to an array's `length` is a write to the array: truncating it
+  // removes rows, and with them any action in a row (1.10.15 review, m4).
   const hitsDeclaredAction = (path: string): boolean => {
     const actions = exposedActions ?? []
     return (
       actions.length > 0 &&
       (actions.some((action) => overlapsPath(action, path)) ||
-        relatesTo(path, actions, overlaps, true))
+        relatesTo(path, actions, (q, p) => overlaps(writeSteps(q), p), true))
     )
   }
   const writable = (path: string): boolean =>
@@ -2535,6 +2633,36 @@ export function enableAgentInterface(
           : `agent interface: "${path}" is not exposed (manifest mode)`
       )
     }
+  }
+
+  /**
+   * THE ONE WAY A CALLER'S PATH ENTERS THE SURFACE (1.10.15). Every verb
+   * that takes a path comes through here: it learns what is secret now,
+   * checks scope, resolves the path ONCE, and refuses a selector on a secret
+   * field, and the verb then acts on that resolution, not on a second one.
+   * The selector rule used to be called from two verbs' bodies, so `write()`
+   * and `when()` still answered whether a PIN guess was right (1.10.15
+   * review, B1). A check that lives here cannot be skipped by a verb, because
+   * this is the only way a verb gets a place to act on. `before` runs the
+   * verb's own consent checks first, so their refusals keep their kind.
+   */
+  const admit = (
+    verb: string,
+    pathRef: AgentPathRef,
+    before?: (path: string) => void
+  ): { path: string; query: Resolved } => {
+    assertLive(verb)
+    const path = toPath(pathRef, verb)
+    before?.(path)
+    refreshSecretPaths()
+    return { path, query: admitPath(path) }
+  }
+  /** the checks of `admit` for a path the surface already holds (a ledger entry) */
+  const admitPath = (path: string): Resolved => {
+    assertScope(path)
+    const query = resolveOrThrow(path)
+    assertNoSecretSelector(query, path)
+    return query
   }
 
   /** the verbs that CHANGE things need consent; looking does not */
@@ -2599,19 +2727,10 @@ export function enableAgentInterface(
   const subscriptions = new Set<Listener>()
 
   // the read itself, once the secret-path set is known to be current
-  const readScanned = (path: string): any => {
-    assertScope(path)
-    const query = resolveOrThrow(path)
-    assertNoSecretSelector(query, path)
-    return readValue(query)
-  }
+  const readScanned = (path: string): any => readValue(admitPath(path))
 
-  const read = (pathRef: AgentPathRef): any => {
-    assertLive('read')
-    const path = toPath(pathRef, 'read')
-    refreshSecretPaths()
-    return asOneOperation(() => readScanned(path))
-  }
+  const read = (pathRef: AgentPathRef): any =>
+    asOneOperation(() => readValue(admit('read', pathRef).query))
 
   // one scan at enable time, so the very first read is already redacted
   // even if the caller never asks for a description
@@ -3236,17 +3355,22 @@ export function enableAgentInterface(
     read,
 
     write(pathRef: AgentPathRef, value: any): void {
-      assertLive('write')
-      const path = toPath(pathRef, 'write')
-      assertMutable('write', path)
-      assertScope(path)
-      if (!writable(path)) {
-        throw refuse(
-          'callable',
-          `agent interface: "${path}" is callable, not writable (declare it under roots to allow writes)`
+      // JUDGED AS ONE OPERATION: admission, the action guard, contract
+      // routing and the inline contract, over one resolution. The curated
+      // contract's check() is APP CODE, so it runs after that operation has
+      // ended (inside it, anything it did through this surface would reuse
+      // the operation's secret index: 1.10.15 review, M2), and the write
+      // lands only if the place is still the one judged.
+      const judged = asOneOperation(() => {
+        const { path, query } = admit('write', pathRef, (path) =>
+          assertMutable('write', path)
         )
-      }
-      if (contract != null) {
+        if (!writable(path)) {
+          throw refuse(
+            'callable',
+            `agent interface: "${path}" is callable, not writable (declare it under roots to allow writes)`
+          )
+        }
         // route the WRITE, not the schema: judge a sub-path write as the
         // whole contracted root it would produce (clone + hypothetical
         // apply) — closes the sub-path bypass, and root-level cross-field
@@ -3257,19 +3381,18 @@ export function enableAgentInterface(
           throw refuse(
             'scope',
             `agent interface: cannot tell whether "${path}" falls under a ` +
-              'declared contract (a selector that matches no row, or an ' +
-              'index that names none), so the write is refused'
+              'declared contract (a contract key or the path names a row ' +
+              'that is not there), so the write is refused'
           )
         }
         const root = governing?.root
         if (root !== undefined) {
-          // the proposal is keyed by the contract's OWN spelling of the root,
-          // whatever spelling the write used, so the adapter finds its schema
-          const segments = resolveOrThrow(path).steps.length
+          // keyed by the contract's OWN spelling of the root, whatever
+          // spelling the write used, so the adapter finds its schema
           proposal = {
             root,
             proposed:
-              governing!.covered === segments
+              governing!.covered === query.steps.length
                 ? value
                 : proposeWrite(
                     serialize(tryResolve(root)?.value),
@@ -3279,6 +3402,14 @@ export function enableAgentInterface(
                   ),
           }
         }
+        // inline contracts gate wherever top-level curation does NOT cover
+        // the path; curation always wins (an expose.contract root
+        // supersedes any inline declarations beneath it)
+        const schema = root === undefined ? inlineSchemaFor(path) : undefined
+        return { path, place: placeOf(query), proposal, schema }
+      })
+      const { path, proposal, schema } = judged
+      if (contract != null) {
         const verdict = contract.check(path, value, proposal)
         if (verdict !== true) {
           // refusals are audit events: what an agent TRIED matters as much
@@ -3290,27 +3421,31 @@ export function enableAgentInterface(
           })
           throw verdict
         }
-      }
-      // inline contracts gate wherever top-level curation does NOT cover the
-      // path — declared at the element, enforced at the surface. Curation
-      // always wins: an expose.contract root supersedes ("curate away") any
-      // inline declarations beneath it.
-      if (!supersededByCuration(path)) {
-        const schema = inlineSchemaFor(path)
-        if (schema != null) {
-          const err = contractViolation(value, schema)
-          if (err != null) {
-            record({
-              seq: ++seq,
-              path,
-              note: `write rejected: ${err}`,
-            })
-            throw new TypeError(
-              `agent interface: inline contract violation at "${path}": ${err}`
-            )
-          }
+        if (!stillAt(path, judged.place)) {
+          throw refuse(
+            'scope',
+            `agent interface: "${path}" names a different place now than ` +
+              'when the write was checked (the contract changed state), so ' +
+              'the write is refused'
+          )
         }
       }
+      if (schema != null) {
+        const err = contractViolation(value, schema)
+        if (err != null) {
+          record({
+            seq: ++seq,
+            path,
+            note: `write rejected: ${err}`,
+          })
+          throw new TypeError(
+            `agent interface: inline contract violation at "${path}": ${err}`
+          )
+        }
+      }
+      // the write goes through the proxy (which notifies) to setByPath, the
+      // engine whose walk the gates judged: the two are held to the same
+      // place by the check-vs-write test in by-path.test.ts
       xin[path] = value
     },
 
@@ -3356,7 +3491,10 @@ export function enableAgentInterface(
       const path = pattern
         ? (pathRef as unknown as string)
         : resolved ?? toPath(pathRef as AgentPathRef, 'observe')
-      if (!pattern) assertScope(path)
+      if (!pattern) {
+        refreshSecretPaths()
+        asOneOperation(() => admitPath(path))
+      }
       const listener = observe(path, callback)
       subscriptions.add(listener)
       let off = false
@@ -3376,23 +3514,35 @@ export function enableAgentInterface(
     },
 
     call(actionRef: AgentPathRef, ...args: any[]): any {
-      assertLive('call')
-      const actionPath = toPath(actionRef, 'call')
-      assertMutable('call', actionPath)
-      // typed like every other refusal (tosijs #53): these two were plain
-      // Errors, so a caller could not tell "not callable" from "the action threw"
-      if (manifestMode && !isDeclaredAction(actionPath)) {
-        throw refuse(
-          'scope',
-          `agent interface: action "${actionPath}" is not exposed (manifest mode)`
-        )
-      }
-      // the function found by the same walk the gate compared, called on the
-      // object that holds it (what `xin[path]` binds it to)
-      const query = resolveOrThrow(actionPath)
-      assertNoSecretSelector(query, actionPath)
-      const fn = query.value
-      const holder = tosiValue(query.steps[query.steps.length - 1]?.parent)
+      // JUDGED AS ONE OPERATION, then the action (app code) runs after it has
+      // ended: anything the action does through this surface is a fresh
+      // operation, which sees the state the action made (1.10.15 review, M2)
+      const {
+        path: actionPath,
+        fn,
+        holder,
+        key,
+      } = asOneOperation(() => {
+        const { path, query } = admit('call', actionRef, (path) => {
+          assertMutable('call', path)
+          // typed like every other refusal (tosijs #53): these two were plain
+          // Errors, so a caller could not tell "not callable" from "the
+          // action threw"
+          if (manifestMode && !isDeclaredAction(path)) {
+            throw refuse(
+              'scope',
+              `agent interface: action "${path}" is not exposed (manifest mode)`
+            )
+          }
+        })
+        const last = query.steps[query.steps.length - 1]
+        return {
+          path,
+          fn: query.value,
+          holder: tosiValue(last?.parent),
+          key: last?.key,
+        }
+      })
       if (typeof fn !== 'function') {
         throw refuse(
           'callable',
@@ -3410,7 +3560,7 @@ export function enableAgentInterface(
         path: actionPath,
         note: `call: ${args.length} arg${args.length === 1 ? '' : 's'}`,
       })
-      const result = fn.apply(holder, args)
+      const result = invoke(fn, holder, key, args, actionPath)
       // a returned promise is work this surface started, so settled() can
       // wait for it. An action that starts async work WITHOUT returning it
       // is invisible here — that is 'external-async' in SETTLED_NOT_COVERED.
@@ -3538,13 +3688,11 @@ export function enableAgentInterface(
       // both.
       let path: string
       try {
-        assertLive('when')
-        path = toPath(pathRef, 'when')
-        assertScope(path)
+        // every refusal, the secret-selector one included, is a rejection
+        path = asOneOperation(() => admit('when', pathRef).path)
       } catch (e) {
         return Promise.reject(e)
       }
-      refreshSecretPaths()
       const current = serialize(tryResolve(path)?.value)
       let alreadySatisfied: boolean
       try {
@@ -3555,6 +3703,7 @@ export function enableAgentInterface(
       }
       if (alreadySatisfied) {
         record({ seq: ++seq, path, note: 'when: already satisfied' })
+        // through read(), inside the promise, so a refusal there rejects
         // resolve through read() so a secret-bound path redacts here exactly
         // as it does on a direct read. The PREDICATE still sees the truth —
         // it has to, or a condition on a secret could never be expressed —
@@ -3563,7 +3712,7 @@ export function enableAgentInterface(
         // that the value handed BACK travels the same redacted channel as
         // read(), which is the one a WebMCP host or a serialized transport
         // can actually reach.
-        return Promise.resolve(read(path))
+        return new Promise((resolve) => resolve(read(path)))
       }
       record({
         seq: ++seq,
@@ -3590,7 +3739,15 @@ export function enableAgentInterface(
           }
           if (satisfied) {
             record({ seq: ++seq, path, note: 'when: resolved' })
-            settle(() => resolve(read(path)))
+            // a refusal from read() must reject, not throw inside the observer
+            // after it has been removed, which left the promise unsettled
+            settle(() => {
+              try {
+                resolve(read(path))
+              } catch (e) {
+                reject(e as Error)
+              }
+            })
           }
         })
         subscriptions.add(listener)
@@ -3620,6 +3777,9 @@ export function enableAgentInterface(
         seenPaths.add(entry.path)
         // push + one reverse: unshift in a loop is O(n²) — a 10,000-path
         // drain measured 5.46ms against 0.25ms, for identical output
+        // judged by place at drain time: an entry whose place has left scope
+        // is not reported at all (its path would be news too)
+        if (!inScope(entry.path)) continue
         let value: any
         try {
           value = readScanned(entry.path)
@@ -3688,9 +3848,11 @@ export function enableAgentInterface(
    * EACH VERB IS ONE OPERATION: the secrets are resolved once for it, against
    * state as it is now, and every path it resolves is resolved once. Wrapped
    * here rather than inside each method so the methods read as they did; see
-   * `asOneOperation`. (`read` wraps itself, because `when` reuses it.)
+   * `asOneOperation`. `read`, `when`, `write` and `call` scope their own,
+   * because `write` and `call` must END the operation before running app
+   * code (a contract check, an action).
    */
-  for (const verb of ['describe', 'write', 'call', 'changes'] as const) {
+  for (const verb of ['describe', 'changes'] as const) {
     const unscoped = surface[verb] as (...args: any[]) => any
     ;(surface as any)[verb] = (...args: any[]) =>
       asOneOperation(() => unscoped.apply(surface, args))

@@ -8,11 +8,14 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
 
 ## [1.10.15] - 2026-12-04
 
-The agent surface's gates compare places, not spellings. That closes
-tosijs#32 and #52 (board #4312), the fix 1.10.14 shipped without: its first
-cut was reverted before that tag. **Breaking only for code that relied on a
-leak**, which is why this is a patch: each change below is a gate now doing
-what it said. [Upgrading to
+The agent surface's gates compare places, not spellings, and every verb
+reaches them through one door. That closes tosijs#32 and #52 (board #4312),
+the fix 1.10.14 shipped without: its first cut was reverted before that
+tag, and this release's own first build was blocked by its review
+(`reviews/1.10.15-pre-release.md`) for the same underlying fault, a check
+and the operation it guards running as two code paths that disagreed.
+**Breaking only for code that relied on a leak**, which is why this is a
+patch: each change below is a gate now doing what it said. [Upgrading to
 1.10.15](https://tosijs.net/Migration/#upgrading-to-11015) lists what to
 check.
 
@@ -20,17 +23,18 @@ What the release costs, gzipped, from the build of the release commit:
 
 | bundle | 1.10.14 | 1.10.15 | Δ gz |
 | --- | --- | --- | --- |
-| `index.js` | 31_151 | 31_232 | **+81** |
-| `module.js` | 49_695 | 51_125 | **+1_430** |
-| `main.js` | 50_014 | 51_391 | **+1_377** |
-| `core.js` | 28_541 | 28_614 | **+73** |
-| `state.js` | 18_952 | 19_010 | **+58** |
+| `index.js` | 31_151 | 31_230 | **+79** |
+| `module.js` | 49_695 | 51_766 | **+2_071** |
+| `main.js` | 50_014 | 52_035 | **+2_021** |
+| `core.js` | 28_541 | 28_608 | **+67** |
+| `state.js` | 18_952 | 19_005 | **+53** |
 
 `module.js` and `main.js` carry the agent surface, and the place comparison
-is their growth, after a slimming pass. The others grow by the steps the path
-engine now records when asked. Budgets: `module.js` 51_150 to 52_250 and
-`main.js` 51_150 to 52_500, approved by the owner (2026-12-04). The npm
-package is 2.41 MB unpacked.
+is their growth. The others grow by the steps the path engine records when
+asked. Budgets: `module.js` 51_150 to 52_800 and `main.js` 51_150 to 53_100,
+approved by the owner (2026-12-04), in two steps: after a slimming pass, and
+after the structural fix its review asked for. The npm package is 2.43 MB
+unpacked.
 
 ### Security
 
@@ -38,58 +42,92 @@ package is 2.41 MB unpacked.
   (tosijs#32 and #52; board #4312). A place has many valid spellings
   (`app.login` or `app[=login]`; `rows[0]`, `rows.0`, `rows[id=r1]` or
   `rows[label=work]`), and each gate recognised only the one a binding or
-  declaration used. So any other spelling got past secret redaction, a
+  declaration used, so any other spelling got past secret redaction, a
   declared action, an inline contract or a curated contract, in `read()`,
   `describe()`, `changes()`, `when()` and `write()`. The routes are listed
-  in 1.10.14's entry below and in its SECURITY.md.
+  in 1.10.14's entry below.
   **Affected: 1.8.0 to 1.10.14**, every release with the agent surface.
-  Every gate now resolves the path it is given, and each path it holds
-  (learned secrets, manifest roots and actions, inline contract bindings,
-  curated contract keys), to the place it reaches right now, by the path
-  engine's own walk, and compares places by identity: the container and the
-  key. Nothing is rewritten, and nothing resolved is kept from one operation
-  to the next; those are the two ways 1.10.14's first cut failed (a key
-  holding `]` respelt into a deeper path, and a filed spelling gone stale
-  after a sort). `src/agent-places.test.ts` generates every valid spelling of
-  each protected place and asks every verb, before and after the rows are
-  sorted, a row is inserted, an idPath registers late and an id is edited,
-  plus 4,000 paths generated over the path syntax. Removing any one part of
-  the change fails at least one of its tests.
+  **What changed, in three parts:**
+  - **One door.** Every verb that takes a path (`read`, `write`, `call`,
+    `when`, `observe`) goes through one admission, which learns what is
+    secret now, checks scope, resolves the path once and applies the rules
+    every verb must obey; the verb then acts on that resolution.
+  - **One place.** A gate compares the place a path reaches, by the path
+    engine's own walk, at the moment of the operation: the container (by
+    identity) and the key. Learned secrets, manifest roots and actions, an
+    inline contract's binding and a curated contract key stay in the
+    spelling they arrived in and are resolved again for every operation.
+    Nothing is rewritten, so nothing can turn a path the engine refuses into
+    one it accepts, and nothing resolved is kept between operations, so a
+    sort cannot move a query off what was filed.
+  - **One walk.** The engine reads and writes a path the same way. It read
+    `[=key]` differently from how it wrote it on anything with `length: 0`,
+    so after one write of `x.length = 0` a gate approved one place and the
+    write changed another (fixed below). A test now requires, for 20,000
+    generated paths, that a write lands on exactly the place the gates judged.
+
+  `src/agent-places.test.ts` asks every verb about every valid spelling of
+  each protected place, before and after a sort, an insert, a late idPath,
+  an edited id and containers given `length: 0`, plus 4,000 paths generated
+  over the path syntax. `src/agent-admit.test.ts` holds one test per finding
+  of the blocked build's review. 22 parts of the change were each removed
+  separately, and each removal fails a test.
   **Behaviour changes:**
-  - a secret field is withheld in every row of its list, rows a virtual list
-    has not rendered included (1.10.14 did this only for a list with an
-    idPath, and only when the row was named by index);
-  - a `[field=value]` selector on a secret field is refused, right guess or
-    wrong, as kind `scope`: whether it found a row told you if a guess was
-    right (`cards[pin=0917]`);
+  - a secret field is withheld in every row of its list, wherever that row
+    object turns up (another array, a `selected` field) and in rows a
+    virtual list has not rendered, including rows of a nested list;
+  - a `[field=value]` selector on a secret field is refused by every verb,
+    right guess or wrong, as kind `scope`: whether it found a row told you
+    if a guess was right (`cards[pin=0917]`), through a read, a write or a
+    `when()`;
   - `call()` accepts every spelling of a declared action, and a write over
-    one is refused in every spelling;
+    one is refused in every spelling, as is a write to the `length` of an
+    array that holds one;
   - a curated contract is asked about a write under any spelling of its key,
-    with the proposal keyed by the key as its `describe()` spells it, and a
-    write whose relation to a key cannot be told (a selector that matches no
-    row) is refused;
+    with the proposal keyed by the key as the contract's `describe()` spells
+    it. A write is refused, as kind `scope`, when it and a contract key both
+    name a row that is not there (selectors with no match in the same list),
+    or when the contract's `check()` changed state so the write's path no
+    longer names the place that was checked;
   - `read()`, `when()` and `call()` read through the path engine, the walk
     the gates judged. Where the proxy reads a spelling differently (`[=text]`
     on an array, board #4261) the answer is the engine's;
-  - `changes()` withholds an entry under a refused spelling instead of
-    stopping.
+  - `when()` reports every refusal by rejecting its promise;
+  - `changes()` leaves out an entry whose place is no longer in scope, and
+    withholds one under a refused spelling instead of stopping.
 
-  **Still open:** a write to a parent path skips an inline contract on a
-  field beneath it (#4288), and a read through an inherited `constructor`
-  returns it (#4271). Outside the gates, the ledger records a touch under
-  the spelling the app wrote (#4395), and core `observe()` and `bind` match
-  a path by spelling (#4744).
+  **Still open:** a declared action or contract key named by a selector
+  (`rows[id=r1].go`) stops protecting anything once that row's id changes,
+  and an agent with `write: true` can change it (board #4749); a write to a
+  parent path skips an inline contract on a field beneath it (#4288); a read
+  through an inherited `constructor` returns it (#4271). Outside the gates,
+  the ledger records a touch under the spelling the app wrote (#4395), and
+  core `observe()` and `bind` match a path by spelling (#4744).
   **npm notice and advisory:** decided once this version is published (board
   #4323).
 
+### Fixed
+
+- **`[=key]` on an object with a `length` of 0 read the wrong property.**
+  The path engine took any such object for an empty array and read
+  `[=foo]` as `[NaN]`, so `xin['box[=foo].v']` read `undefined` when `box`
+  had `length: 0`. It reads `box.foo` now, as a write always has.
+
 ### Changed
 
-- **The agent surface resolves each secret once per operation.** A
-  `describe()` over 2,000 bindings with a secret on the page measured 4.7 ms,
-  against 6.1 ms for 1.10.14, and reading an 800-row list of secrets 0.8 ms
-  against 1.6 ms. A single read on a page with 800 learned secrets costs
-  more, 0.57 ms against 0.21 ms, because every operation resolves them
-  afresh. (Under happy-dom, on this machine.)
+- **The agent surface resolves each secret once per operation.** Measured
+  under happy-dom on this machine, against 1.10.14: `describe()` over 2,000
+  bindings with a secret on the page, 5.1 ms (6.1); an 800-row list of
+  secrets, 0.8 ms (1.6); a single read with 800 learned secrets, 0.66 ms
+  (0.21), because every operation resolves them afresh; the same read once
+  all 800 rows' ids have changed since they were learned, 0.69 ms (34). A
+  read of a 1,000-row list with a secret elsewhere on the page takes 0.31 ms
+  (0.15): redaction now walks every object it returns.
+- **An agent `call()` runs the action after the surface's checks have
+  finished**, so anything the action does through the surface (a `read()`,
+  a `write()`) is checked against the state the action made. A mutating
+  array method (`call('app.items.push', x)`) notifies observers and bound
+  elements, as calling it through the proxy always did.
 
 ## [1.10.14] - 2026-12-04
 

@@ -102,7 +102,30 @@ function buildIdPathValueMap(array: TosiObject[], idPath: string): IdPathMap {
   return map
 }
 
-function keyToIndex(array: TosiObject[], idPath: string, idValue: any): number {
+/**
+ * Arrays (and idPaths) whose id map was built inside the current memo scope.
+ * The agent surface runs each operation in one (`withIdMapMemo`): state does
+ * not change inside it, so a map built there is current, and a miss does not
+ * need another build. Without it, every learned secret whose row is gone
+ * rebuilt the whole map on every operation (1.10.15 review, M4).
+ */
+let builtThisScope: WeakMap<object, Set<string>> | null = null
+
+export const withIdMapMemo = <T>(fn: () => T): T => {
+  if (builtThisScope !== null) return fn()
+  builtThisScope = new WeakMap()
+  try {
+    return fn()
+  } finally {
+    builtThisScope = null
+  }
+}
+
+function keyToIndex(
+  array: TosiObject[],
+  idPath: string,
+  idValue: any
+): number | undefined {
   idValue = (idValue as string) + ''
   const cached: IdPathMap | undefined = idPathMaps.get(array)?.[idPath]
   let idx = cached?.[idValue]
@@ -110,10 +133,16 @@ function keyToIndex(array: TosiObject[], idPath: string, idValue: any): number {
   // since), or when the row it names no longer has that id (rows moved). One
   // build answers all three: a cold miss used to build the map twice.
   if (
-    idx === undefined ||
-    (getByPath(array[idx], idPath) as string) + '' !== idValue
+    (idx === undefined ||
+      (getByPath(array[idx], idPath) as string) + '' !== idValue) &&
+    builtThisScope?.get(array)?.has(idPath) !== true
   ) {
     idx = buildIdPathValueMap(array, idPath)[idValue]
+    if (builtThisScope !== null) {
+      let built = builtThisScope.get(array)
+      if (built === undefined) builtThisScope.set(array, (built = new Set()))
+      built.add(idPath)
+    }
   }
   return idx
 }
@@ -257,9 +286,9 @@ function byIdPath(
 }
 
 /**
- * The row an id segment (`idPath=value`) names, for a READ. The one reading of
- * such a segment, shared by `getByPath` and the proxy's get trap so the two
- * cannot disagree about which row an id means. The value is everything after
+ * The row an id segment (`idPath=value`) names, for a READ, for the proxy's
+ * get trap. It and `getByPath` both find the row through `idSegmentIndex`, so
+ * the two cannot disagree about which row an id means. The value is everything after
  * the FIRST `=`, so an id that contains one (base64 padding) stays whole. The
  * proxy split on every `=` and searched the array itself, and `[id=YWJj=]`
  * named the row whose id is `YWJj`.
@@ -290,7 +319,7 @@ function expectObject(obj: any): void {
  * `rows[abc]` added a property called `NaN`, and a delete of it removed row 0
  * (`splice(NaN, 1)`); `rows[-1]` deleted the last row. And each was a second
  * spelling of a row, which the agent surface's redaction and contract gates
- * (they compare spellings) did not recognise: `read('list[ 0].pw')` returned
+ * (they compared spellings until 1.10.15) did not recognise: `read('list[ 0].pw')` returned
  * the password that `read('list[0].pw')` withholds (#4312).
  *
  * The test is that the number prints back as the text it came from, which is
@@ -351,17 +380,15 @@ function getByPath(
         found = (found as TosiObject)[key]
       }
     } else {
-      if ((found as TosiArray).length === 0) {
-        steps?.push({
-          parent: found,
-          key: part[0] === '=' ? String(Number(part.slice(1))) : undefined,
-          part,
-        })
-        found = (found as TosiArray)[Number(part.slice(1))]
-        if (part[0] !== '=') {
-          return undefined
-        }
-      } else if (part.includes('=')) {
+      // NO SHORTCUT FOR AN EMPTY CONTAINER. There was one, for anything whose
+      // `length` is 0, and it read `[=key]` as `found[Number(key)]` where the
+      // write (`setByPath` -> `byIdPath`) reads `found[key]`. Any object can
+      // have `length: 0`, so one write of `x.length = 0` made the agent
+      // surface's gates judge one place while the write landed on another:
+      // a declared action replaced, a contract skipped, a secret read
+      // (1.10.15 review, B2). An empty array needs no shortcut: a selector
+      // or an index over it reads undefined through the branches below.
+      if (part.includes('=')) {
         const at = part.indexOf('=')
         const idx = idSegmentIndex(
           found as any[],

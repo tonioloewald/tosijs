@@ -459,18 +459,29 @@ to hide a bug.
   wrote row 0 and deleting `rows[abc]` deleted row 0. An index is digits now
   (`arrayIndex` in `by-path.ts`); anything else reads `undefined` and throws
   on a write.
-- **The gates compare PLACES, not spellings** (1.10.15, #4312; closes
-  tosijs#32 and #52). `getByPath` records, when handed an array, the
-  container each segment was read from and the key it used;
-  `agent-places.ts` (`resolvePath`) completes that into one step per segment
-  and compares paths by their last step's container (identity) and key. A
-  learned secret, a manifest root or action, an inline contract's binding and
-  a curated contract key are all KEPT IN THE SPELLING THEY ARRIVED IN and
-  resolved again for every operation (`asOneOperation` in `agent.ts`: one
-  secret index and one resolve cache per verb, nothing kept between verbs).
-  Reads and calls go through the same walk the gates judged, not the proxy.
-  A secret field is secret in every row of its array (`rests`), and a
-  `[field=value]` selector on a secret field is refused.
+- **One admission, one place, one walk** (1.10.15, #4312; closes tosijs#32
+  and #52). Every agent verb that takes a path goes through `admit()` in
+  `agent.ts`: it learns the current secrets, checks scope, resolves the path
+  ONCE and refuses a selector on a secret field, and the verb acts on that
+  resolution. A gate compares places: `getByPath` records, when handed an
+  array, the container each segment was read from and the key it used;
+  `agent-places.ts` (`resolvePath`) completes one step per segment and
+  compares by the last step's container (identity) and key. Learned secrets,
+  manifest roots and actions, inline contract bindings and curated contract
+  keys are KEPT IN THE SPELLING THEY ARRIVED IN and resolved again per
+  operation. Reads walk and writes walk alike (`getByPath` had a zero-length
+  shortcut that read `[=key]` differently from `setByPath`; the check-vs-write
+  differential in `by-path.test.ts` now pins every path the write accepts to
+  the place the gates judged). Redaction follows the data: it walks every
+  container it returns, and a secret field is carried by each row object as
+  well as by its list.
+- **A per-operation cache is sound only while no app code runs inside it.**
+  `asOneOperation` keeps one secret index and one resolve cache per verb.
+  `call()` and `write()` end the operation BEFORE running app code (the
+  action, a contract's `check()`), and `write()` lands only if its path still
+  names the place it checked (`stillAt`). The first 1.10.15 build ran the
+  action inside the operation, and an action that swapped in a new secret
+  read it back in cleartext (review M2).
 - **Why one canonical STRING could not work** (1.10.14's first cut, de53398d,
   reverted before that tag; `reviews/1.10.14-pre-release.md`):
   - **a canonical spelling depends on live state, so it cannot be filed.**

@@ -173,7 +173,11 @@ export const BUNDLES: BundleSpec[] = [
     // places paths resolve to, not spellings (1.10.15, #4312; closes
     // tosijs#32 and #52), about 1,430 gz after a slimming pass the owner
     // asked for first. Owner approved the raise (2026-12-04).
-    budget: 52_250,
+    // 52_250 -> 52_800, 2026-12-04: that build's review blocked it, and the
+    // structural fix (one admission for every verb, writes and calls acting
+    // on the place the gates judged, redaction that follows the data) added
+    // about 640 gz. Owner approved the raise (2026-12-04).
+    budget: 52_800,
     probe: 'import',
     stage: 'main',
   },
@@ -240,7 +244,13 @@ export const BUNDLES: BundleSpec[] = [
     // places paths resolve to, not spellings (1.10.15, #4312; closes
     // tosijs#32 and #52), about 1,380 gz after a slimming pass the owner
     // asked for first. Owner approved the raise (2026-12-04).
-    budget: 52_500,
+    // 52_500 -> 53_100, 2026-12-04: that build's review blocked it, and the
+    // structural fix (one admission for every verb, writes and calls acting
+    // on the place the gates judged, redaction that follows the data) added
+    // about 640 gz. Owner approved the raise back to the 1 KiB floor
+    // (2026-12-04; quoted as 53_050, which left 1_015 B of the 1_024 the
+    // headroom test asks for).
+    budget: 53_100,
     probe: 'require',
     stage: 'main',
   },

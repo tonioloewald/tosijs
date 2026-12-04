@@ -74,12 +74,18 @@ Fixed in 1.10.15, with the detail in `CHANGELOG.md`:
   declared action and both kinds of contract: `app[=login].password`,
   `list[label=work]`, `rows.0.pw` for a field bound as `rows[0].pw`,
   `users.42` for `users[42]`, a second binding under another spelling, and
-  writes such as `write('app[=checkout]', x)`. Every gate now compares the
-  place a path reaches at the moment of the operation, not its text, and a
-  `[field=value]` selector on a secret field is refused.
+  writes such as `write('app[=checkout]', x)`. Every verb now enters through
+  one admission; every gate compares the place a path reaches at the moment
+  of the operation, not its text; reads and writes walk a path the same way,
+  so a write lands on the place the gates judged; and a `[field=value]`
+  selector on a secret field is refused by every verb.
 
 Known and still open, so not news if you find them:
 
+- **A declared action or contract key named by a row selector**
+  (`rows[id=r1].go`) protects nothing once that row's id changes, and an
+  agent with `write: true` can change it. Integrity only: a function can be
+  replaced by data (board #4749).
 - **A read through an inherited `constructor`** returns the built-in
   constructor, and from it the prototype (`boxed.x.constructor.prototype.value`).
   Writes through the proxy are refused; the hand-out is to code that mutates
