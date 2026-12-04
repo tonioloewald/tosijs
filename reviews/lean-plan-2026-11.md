@@ -509,6 +509,12 @@ Two are worth a decision:
 
 ### 2.5 How to run Phase 2
 
+> **Changed by the owner on 2026-12-04 (#4328): there is no 1.11.0 step.** A deprecation
+> warning costs every consumer something even when nothing breaks, and most rows have no
+> caller to warn. 2.0 removes the rows accepted on 2026-11-27, with Migration.md and a
+> codemod per row. What stays in 1.x adds no warnings: the docs teach only the surviving
+> spelling (1.7), and 1.2b's table (#4276). The steps below are the plan as reviewed.
+
 1. **1.11.0 deprecates, and breaks nothing.** Each row in 2.2 gets a row in the
    deprecation table from 1.2b and warns once. The docs teach the surviving spelling only.
 2. **Migrate the ecosystem** with a codemod per row, starting with tosijs-ui (the `Xin*`

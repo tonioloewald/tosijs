@@ -91,6 +91,12 @@ break only where compatibility preserves a design error. Exception: the
 contract API is explicitly in flux (see CLAUDE.md). Inventory: archive § "2.0 —
 THE PURGE INVENTORY".
 
+A new deprecation warning is not free either (owner, 2026-12-04, #4328). It
+lands in someone else's console for a spelling that still works. So the
+duplicate spellings the lean plan's Phase 2 removes get no 1.x warning and no
+`@deprecated` mark: 2.0 removes them, and Migration.md and a codemod per
+spelling carry consumers across. The warnings that already exist stay.
+
 ## Don't infer an API is absent from a probe that never asked for it
 
 WebMCP's `registerTool(tool, { signal })` already did what we were compensating
