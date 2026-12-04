@@ -6,16 +6,35 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 For releases before 1.6.0, see the git history (`git log`) and tags.
 
-## [Unreleased]
+## [1.10.14] - 2026-12-04
 
-<!-- When this is cut: Migration.md gets a section for the version, with the
-     tosijs/debug and tosijs/safe retirement (#4286), the value-attribute
-     change (#4254), the array-index rule (#4338) and the agent surface's
-     canonical paths (#4312) and the Color fixes (#4382: derived colours
-     shift; #4405: contrasting() turns white to black on saturated
-     mid-tones). None is on that page yet, because the page is
-     live. SECURITY.md gets a "Disclosed in" section for the version, and its
-     1.10.13 list of what is still open loses the spelling entry. -->
+Two security fixes in how a path is read (tosijs#32 and #52), two `Color`
+fixes, and `Component` no longer writing a component's private `_value`.
+`tosijs/debug` and `tosijs/safe` are retired, and both still resolve.
+
+**Breaking only for code that relied on a defect**, which is why this is a
+patch: compatibility there would preserve the defect (`DECISIONS.md`,
+"Breaking changes wait for 2.0"). Each such entry is marked **Behaviour
+change** and says what used to pass and now throws or comes out different:
+a malformed array index, colours derived through HSL, `contrasting()` on
+saturated mid-tones, and a component with its own `value` setter.
+[Upgrading to 1.10.14](https://tosijs.net/Migration/#upgrading-to-11014)
+lists what to check.
+
+What the release costs, gzipped, from the build of the release commit:
+
+| bundle | 1.10.13 | 1.10.14 | Δ gz |
+| --- | --- | --- | --- |
+| `index.js` | 31_271 | 31_150 | **-121** |
+| `module.js` | 49_914 | 50_374 | **+460** |
+| `main.js` | 50_221 | 50_687 | **+466** |
+| `core.js` | 28_648 | 28_541 | **-107** |
+| `state.js` | 18_799 | 18_951 | **+152** |
+
+`module.js` and `main.js` carry the agent surface, and its path resolver is
+most of their growth: `index.js`, which leaves the agent surface out, got
+smaller. `state.js` grew with the colour and path-engine fixes. The npm
+package is 2.38 MB unpacked.
 
 ### Security
 
@@ -153,7 +172,11 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
   refusals read as before. That is the rule `settings.quiet` already draws
   between advice and a defect report, and it is why the saving is small.
 
-  | bundle | 1.10.13 | this build | Δ gz |
+  Measured at that change (611e7ab1), not at the release: the security and
+  colour fixes above came after it and added bytes. The release's totals are
+  at the top of this entry.
+
+  | bundle | 1.10.13 | 611e7ab1 | Δ gz |
   | --- | --- | --- | --- |
   | `index.js` | 31_271 | 30_977 | **-294** |
   | `module.js` | 49_914 | 49_600 | **-314** |
@@ -172,6 +195,9 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
   build-only advisories (cross-spawn GHSA-ghv9-86vm-4v8m, ws
   GHSA-37g9-w4hg-h9qr, both reached through dev tooling) are cleared by
   `overrides` pins to the patched releases.
+- **The css page no longer says `contrast-color()` has no browser support.**
+  It has been in every major engine since Chrome 147 (April 2026), and the
+  note now carries a date so the next release re-checks it.
 
 ### Removed
 
@@ -190,7 +216,7 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
   ordinary library, the same module instance as `tosijs` (importing both used
   to give an app two state registries), and they warn once. Import `tosijs`
   instead; the subpaths are removed in 2.0.
-  The npm package is about 2.3 MB unpacked, down from 2.85 MB.
+  The npm package is about 2.4 MB unpacked, down from 2.85 MB.
 
 ## [1.10.13] - 2026-11-27
 

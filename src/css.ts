@@ -227,8 +227,11 @@ on css (dimensional) variables by a percentage:
 > See [color-mix()](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/color-mix) documentation.
 > Where they meet your needs, I'd suggest using them.
 >
-> [contrast-color()](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/contrast-color) is coming in Safari 26,
-> but [currently enjoys 0% upport](https://caniuse.com/?search=contrast-color).
+> [contrast-color()](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/contrast-color)
+> returns black or white, whichever contrasts more with a colour, and is in every major browser
+> ([Baseline 2026](https://caniuse.com/mdn-css_types_color_contrast-color)). `Color.contrasting()`
+> makes that choice in script, by WCAG 2 contrast.
+> <!-- as-of: 2026-12-04 | contrast-color() shipped in Chrome 147, Firefox 146 and Safari 26 (web.dev, April 2026); re-check before relying on it in another engine -->
 >
 > **Note** although these look superficially like the `vars` syntax sugar for
 > `calc()` on dimensional variables, they are in fact color calculations

@@ -3848,8 +3848,11 @@ on css (dimensional) variables by a percentage:
 > See [color-mix()](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/color-mix) documentation.
 > Where they meet your needs, I'd suggest using them.
 >
-> [contrast-color()](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/contrast-color) is coming in Safari 26,
-> but [currently enjoys 0% upport](https://caniuse.com/?search=contrast-color).
+> [contrast-color()](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/contrast-color)
+> returns black or white, whichever contrasts more with a colour, and is in every major browser
+> ([Baseline 2026](https://caniuse.com/mdn-css_types_color_contrast-color)). `Color.contrasting()`
+> makes that choice in script, by WCAG 2 contrast.
+> <!-- as-of: 2026-12-04 | contrast-color() shipped in Chrome 147, Firefox 146 and Safari 26 (web.dev, April 2026); re-check before relying on it in another engine -->
 >
 > **Note** although these look superficially like the `vars` syntax sugar for
 > `calc()` on dimensional variables, they are in fact color calculations
@@ -11497,6 +11500,47 @@ In a nutshell:
 should be the module names.
 
 > Please [let me know](https://discord.gg/ramJ9rgky5) if there are any issues.
+
+# Upgrading to 1.10.14
+
+Two security fixes, two colour fixes and a `Component` fix. Each item below
+changes what you get back. The
+[changelog](https://github.com/tonioloewald/tosijs/blob/main/CHANGELOG.md) has
+the detail.
+
+- **An array index is plain digits.** `rows[0]` and `rows.0` work as before.
+  `rows[01]`, `rows[ 1]`, `rows[0x1]` and `rows[-1]` name no row any more: a
+  read gives `undefined`, and a write or a delete throws and changes nothing.
+  They used to pick a row (`rows[0x1]` was row 0, deleting `rows[-1]` deleted
+  the last one). Write the index as plain digits.
+- **If you use the agent surface:** every valid spelling of a place resolves
+  to one before a gate sees it, so `app[=login]`, `rows.0` and
+  `rows[label=work]` are protected exactly as `app.login` and `rows[0]` are.
+  What you may notice:
+  - a refusal, and a `write rejected` entry in the ledger, quotes the
+    canonical spelling, not the one you passed;
+  - `call('app[=checkout]')` calls the declared action instead of refusing
+    the spelling;
+  - `observe('rows[0]', …)` and `when('rows[0].done', …)` on a list with an
+    `idPath` follow that row by its id.
+- **Colours you derive through HSL come out more saturated**, as they should
+  have: `brighten`, `darken`, `saturate`, `desaturate`, `rotate`,
+  `inverseLuminance`, `opacity`, the HSL blends and the `.hsl` / `.hsla`
+  strings, for colours with a channel above a half and a lightness below it.
+  A theme built by darkening or brightening brand colours will shift, so look
+  at it. Greys, and colours with a lightness of a half or more, are unchanged.
+- **`contrasting()` turns from white to black on saturated mid-tones** such as
+  teal, red and green. It picks whichever of black and white has the higher
+  WCAG contrast ratio now, so it never falls below 4.58:1 on an opaque
+  colour. `brightness` is unchanged.
+- **A component with its own `value` getter and setter** is no longer written
+  behind its back: `Component` stopped writing `_value`. If the element has a
+  `value` attribute, your setter runs once on first connect, after the content
+  is built. Moving the element no longer resets its value. A getter with no
+  setter is not seeded, so add a setter. A component with an ordinary
+  `value = …` field is unaffected.
+- **`tosijs/debug` and `tosijs/safe` are the ordinary library now**, and warn
+  once. Import `tosijs`; the two subpaths are removed in 2.0.
 
 # Upgrading to 1.10.13
 

@@ -64,6 +64,33 @@ ones most likely to be real, in particular:
   spelling. (One known residual, for READS: a path through an inherited
   `constructor`. See below.)
 
+### Disclosed in 1.10.14
+
+Fixed in 1.10.14, with the detail in `CHANGELOG.md`:
+
+- **The agent surface's gates compared the path as the caller spelled it**,
+  1.8.0 to 1.10.13 (tosijs#32 and #52). Under a manifest, a respelled path
+  (`app[=login].password`, `list[label=work]`, `rows.0.pw`) read a secret
+  the usual spelling withholds, `write('app[=checkout]', x)` overwrote a
+  declared action, and `write('app.gate[=level]', x)` skipped an inline
+  contract. Every valid spelling now resolves to one before any gate.
+- **A malformed array index named a row.** The path engine read an index
+  with `parseInt`, so `agent.read('rows[ 0].pw')` returned a secret that
+  `rows[0].pw` withholds (1.8.0 to 1.10.13), and in any app `rows[0x2] = x`
+  wrote row 0. An index is plain digits now; anything else names no row.
+
+Known and still open, so not news if you find them:
+
+- **A read through an inherited `constructor`** returns the built-in
+  constructor, and from it the prototype (`boxed.x.constructor.prototype.value`).
+  Writes through the proxy are refused; the hand-out is to code that mutates
+  what it read.
+- **A write to a parent path skips an inline contract** on a field beneath
+  it: `agent.write('app.form', {...})` where an element binds `app.form.level`
+  with a contract.
+
+A respelling or a route NOT listed here is a bug worth reporting.
+
 ### Disclosed in 1.10.13
 
 Fixed in 1.10.13, with the detail in `CHANGELOG.md`:
@@ -79,20 +106,6 @@ Fixed in 1.10.13, with the detail in `CHANGELOG.md`:
   it samples.
 - **Appending `=` to an id read a secret in cleartext through
   `agent.read()`**, 1.8.0 to 1.10.12.
-
-Known and still open, so not news if you find them:
-
-- **A read through an inherited `constructor`** returns the built-in
-  constructor, and from it the prototype (`boxed.x.constructor.prototype.value`).
-  Writes through the proxy are refused; the hand-out is to code that mutates
-  what it read.
-- **The agent surface's gates compare the path as the caller spelled it.**
-  Under a manifest, `write('app[=checkout]', x)` overwrites a declared action,
-  `write('app.gate[=level]', x)` skips an inline contract, a write to a
-  parent path skips one too, and `read('app[=login].password')` returns a
-  secret the dotted spelling withholds. Same cause as tosijs#32 and #52.
-
-A respelling or a route NOT listed here is a bug worth reporting.
 
 ### Disclosed in 1.10.2
 
