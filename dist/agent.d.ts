@@ -232,7 +232,8 @@ export interface AgentWiringRecord {
      * `data-tosi-secret`: its VALUE is never emitted, only the fact that it
      * exists and what it's bound to. A REDACTION ORDER — the renderer draws
      * `<tag> [withheld]` for it. (A light-DOM component drawing a password
-     * field withholds only its bound value, with no flag: its label shows.) */
+     * field withholds only its bound value, and says so with `valueWithheld`:
+     * its label shows.) */
     secret?: boolean;
     /** some or all of this record's free text was NOT harvested, so an absent
      * `text` means "not shown", not "not there". Set on a `secret` record, and
@@ -240,6 +241,12 @@ export interface AgentWiringRecord {
      * the record itself is secret and `secret` is correctly unset. A lint must
      * not read an empty `text` as a missing name without checking this. */
     textWithheld?: boolean;
+    /** this record's VALUE was not emitted, though the rest of it was: a
+     * component that draws a password field in its light DOM, or a `<select>`
+     * whose options include a marked one. Its bound value reads `⟷ path`, which
+     * would otherwise look like an empty field. (A `secret` record says the
+     * same with `secret`, and does not carry this.) */
+    valueWithheld?: boolean;
     /** this element holds keyboard focus right now — where the user IS */
     focused?: boolean;
     /** resolved aria-describedby text — the author's own explanation */

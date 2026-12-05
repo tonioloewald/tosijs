@@ -2535,6 +2535,23 @@ describe('a component that draws a password field (1.11.0)', () => {
       static preferredTagName = 'b1-nested-pw'
       content = label(span('Password'), input({ type: 'password' }))
     }
+    // tosijs-ui's <tosi-field>: label > span[part=field] > input, one level
+    // deeper than B1Nested, so a narrowed check that passes B1Nested fails here
+    class B1Field extends (Component as any) {
+      static preferredTagName = 'b1-field-pw'
+      content = label(
+        span('Password'),
+        span({ part: 'field' }, input({ type: 'password' }))
+      )
+    }
+    // <tosi-form>: its two-way value is an object that holds the password
+    class B1Form extends (Component as any) {
+      static preferredTagName = 'b1-form-pw'
+      content = [
+        label('User', input({ name: 'user' })),
+        label('Password', input({ type: 'password', name: 'pw' })),
+      ]
+    }
     class B1Hidden extends (Component as any) {
       static preferredTagName = 'b1-hidden-host'
       content = input({ type: 'hidden' })
@@ -2543,20 +2560,41 @@ describe('a component that draws a password field (1.11.0)', () => {
       static preferredTagName = 'b1-app-shell'
       content = [span('Dashboard'), label('Login', input({ type: 'password' }))]
     }
-    tosi({
+    const { b1t } = tosi({
       b1t: {
         shadow: 'PW-SHADOW',
         light: 'PW-LIGHT',
         nested: 'PW-NESTED',
+        field: 'PW-FIELD',
+        prop: 'PW-PROP',
+        custom: 'PW-CUSTOM',
+        login: { user: 'ada', pw: 'PW-FORM' },
         pick: 'SECRET-OPT',
         hidden: 'HIDDEN-HOST-VALUE',
         shellOn: true,
       },
     })
     await updates()
+    // a two-way binding that is not named `value`, registered for this test
+    ;(bindings as any).b1TwoWay = {
+      toDOM(el: any, v: any) {
+        el.value = v
+      },
+      fromDOM(el: any) {
+        return el.value
+      },
+    }
     const shadow = B1Shadow.elementCreator()({ id: 'b1-shadow' }) as any
     const light = B1Light.elementCreator()({ id: 'b1-light' }) as any
     const nested = B1Nested.elementCreator()({ id: 'b1-nested' }) as any
+    const field = B1Field.elementCreator()({ id: 'b1-field' }) as any
+    // the plain prop: a toDOM-only binding named `value`
+    const prop = B1Light.elementCreator()({
+      id: 'b1-prop',
+      value: b1t.prop,
+    }) as any
+    const custom = B1Light.elementCreator()({ id: 'b1-custom' }) as any
+    const form = B1Form.elementCreator()({ id: 'b1-form' }) as any
     const hidden = B1Hidden.elementCreator()({ id: 'b1-hidden' }) as any
     const shell = B1Shell.elementCreator()({ id: 'b1-shell' }) as any
     const sel = select(
@@ -2564,10 +2602,24 @@ describe('a component that draws a password field (1.11.0)', () => {
       option({ value: 'plain' }, 'Plain'),
       option({ value: 'SECRET-OPT', 'data-tosi-secret': '' }, 'Card')
     )
-    document.body.append(shadow, light, nested, hidden, shell, sel)
+    document.body.append(
+      shadow,
+      light,
+      nested,
+      field,
+      prop,
+      custom,
+      form,
+      hidden,
+      shell,
+      sel
+    )
     bind(shadow, 'b1t.shadow', bindings.value)
     bind(light, 'b1t.light', bindings.value)
     bind(nested, 'b1t.nested', bindings.value)
+    bind(field, 'b1t.field', bindings.value)
+    bind(custom, 'b1t.custom', (bindings as any).b1TwoWay)
+    bind(form, 'b1t.login', bindings.value)
     bind(hidden, 'b1t.hidden', bindings.value)
     bind(sel, 'b1t.pick', bindings.value)
     // a toDOM binding that leaves children alone (bindText would destroy them)
@@ -2580,8 +2632,18 @@ describe('a component that draws a password field (1.11.0)', () => {
       expose: 'all',
     }))
     const description = agent.describe()
+    delete (bindings as any).b1TwoWay
     const json = JSON.stringify(description)
-    for (const typed of ['PW-SHADOW', 'PW-LIGHT', 'PW-NESTED', 'SECRET-OPT']) {
+    for (const typed of [
+      'PW-SHADOW',
+      'PW-LIGHT',
+      'PW-NESTED',
+      'PW-FIELD',
+      'PW-PROP',
+      'PW-CUSTOM',
+      'PW-FORM',
+      'SECRET-OPT',
+    ]) {
       expect(json).not.toContain(typed)
     }
     const byId = (id: string) =>
@@ -2594,7 +2656,27 @@ describe('a component that draws a password field (1.11.0)', () => {
     expect(byId('b1-light')?.secret).toBeUndefined()
     expect(byId('b1-nested')?.value).toBe(`${BOUND_TWO_WAY} b1t.nested`)
     expect(byId('b1-nested')?.text).toBe('Password')
+    expect(byId('b1-field')?.value).toBe(`${BOUND_TWO_WAY} b1t.field`)
+    expect(byId('b1-prop')?.value).toBe(`${BOUND_TO_DOM} b1t.prop`)
+    expect(byId('b1-custom')?.b1TwoWay).toBe(`${BOUND_TWO_WAY} b1t.custom`)
+    expect(byId('b1-form')?.value).toBe(`${BOUND_TWO_WAY} b1t.login`)
     expect(byId('b1-select')?.value).toBe(`${BOUND_TWO_WAY} b1t.pick`)
+    // SUPPRESSION IS NOT ABSENCE: each value-only withholding says so; the
+    // secret record says it with `secret`, and the controls say nothing
+    for (const id of [
+      'b1-light',
+      'b1-nested',
+      'b1-field',
+      'b1-prop',
+      'b1-custom',
+      'b1-form',
+      'b1-select',
+    ]) {
+      expect(`${id}: ${byId(id)?.valueWithheld}`).toBe(`${id}: true`)
+    }
+    for (const id of ['b1-shadow', 'b1-hidden', 'b1-shell']) {
+      expect(`${id}: ${byId(id)?.valueWithheld}`).toBe(`${id}: undefined`)
+    }
     // CONTROLS: a hidden input marks nothing outside itself, and a shell's
     // binding that does not carry the password stays visible
     expect(byId('b1-hidden')?.value).toBe(
@@ -2603,6 +2685,41 @@ describe('a component that draws a password field (1.11.0)', () => {
     expect(byId('b1-shell')?.enabled).toBe(`true ${BOUND_TO_DOM} b1t.shellOn`)
     expect(byId('b1-shell')?.secret).toBeUndefined()
     expect(byId('b1-shell')?.text).toContain('Dashboard')
+  })
+
+  test('aria-hidden hides at any depth, and across a shadow root', async () => {
+    // it stopped after 12 ancestors (a modal's background is often deeper)
+    // and at the shadow boundary (1.11.0 re-review, finding 6)
+    tosi({ ahDeep: { v: 'DEEP-HIDDEN' } })
+    await updates()
+    let deepest: HTMLElement = elements.div({ 'aria-hidden': 'true' })
+    const top = deepest
+    for (let i = 0; i < 14; i++) {
+      const next = elements.div()
+      deepest.append(next)
+      deepest = next
+    }
+    const field = elements.input({ id: 'ah-deep' })
+    deepest.append(field)
+    const host = elements.div({ 'aria-hidden': 'true' })
+    const inner = elements.div()
+    host.attachShadow({ mode: 'open' }).append(inner)
+    inner.append(
+      elements.button({ id: 'ah-shadow', onClick: () => {} }, 'SHADOW-HIDDEN')
+    )
+    document.body.append(top, host)
+    bind(field, 'ahDeep.v', bindings.value)
+    await updates()
+    const agent = (current = enableAgentInterface({
+      quiet: true,
+      global: false,
+      expose: 'all',
+    }))
+    const wiring = agent.describe().wiring as any[]
+    expect(wiring.find((w) => w.id === 'ah-deep')).toBeUndefined()
+    const scoped = agent.describe({ scope: inner }).wiring as any[]
+    expect(scoped.find((w) => w.id === 'ah-shadow')).toBeUndefined()
+    expect(JSON.stringify(scoped)).not.toContain('SHADOW-HIDDEN')
   })
 
   test('ONE level: an outer component keeps its value when a password is two roots down', async () => {

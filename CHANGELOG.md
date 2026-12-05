@@ -26,6 +26,14 @@ earlier reviews added go, two UI bugs that hardening caused are fixed, and
   agent may read (`SECURITY.md` § Scope). `describe()` still keeps a
   password field's value, a hidden input's value, a password-drawing
   component's bound value and a marked region's content off the map.
+- **`describe()` printed the typed value of a password field drawn two or
+  more levels deep inside a light-DOM component**, such as tosijs-ui's
+  `<tosi-field type="password">` (label > span > input), so `tosi_describe`
+  could copy it to a model-context host. Affected: 1.10.15 and earlier
+  (earlier versions not probed). 1.11.0 withholds it. No advisory:
+  `describe()`'s withholding is a precaution against copying a password by
+  accident, not a boundary (`SECURITY.md` § Scope), and `read()` of the same
+  exposed path returns the value by design.
 - **Where the browser provides a WebMCP host, `tosi_write` registers wherever
   the surface allows writes** (`write: true`, or `expose: 'all'`), with no
   separate `allowWrites` opt-in, so a model-context host can write. Affected:
@@ -71,13 +79,26 @@ earlier reviews added go, two UI bugs that hardening caused are fixed, and
   document for secret controls first, measured at about 350 µs at 2,000
   elements and 1–2 ms at 7,000 in Chromium, per call.
 - **Smaller, and the budgets follow.** Gzipped, against 1.10.15:
-  `module.js` −1,445 B, `main.js` −1,466 B, `index.js` −204 B, `core.js`
+  `module.js` −1,448 B, `main.js` −1,471 B, `index.js` −204 B, `core.js`
   −201 B (the validator lock). The `module.js`/`main.js` budgets drop from
   51,150 to 49,700, `index.js` to 32,550, `core.js` to 29,950, and the npm
   payload budget from 2.6 to 2.5 MB.
 
+### Added
+
+- **`valueWithheld: true` on a wiring record** whose value was withheld while
+  the rest of it shows (a light-DOM component drawing a password field, a
+  `<select>` with a marked option), so its `⟷ path` does not read as an empty
+  field.
+
 ### Fixed
 
+- **`aria-hidden` hid content only within 12 ancestors and not across a
+  shadow root**, so a bound control deep inside a modal's hidden background
+  was mapped. It now hides at any depth, and across shadow roots.
+- **The README that `bunx tosijs create app` writes taught the 1.9.0 model**
+  ("`expose` scopes the MAP"). It now says the map shows the screen and names
+  `data-tosi-secret`. Projects scaffolded earlier keep the old paragraph.
 - **A password field wrapped in a `<label>` had no name on the map**
   (`<label>Password <input type=password></label>`), while the same idiom
   named a text field. It is named now.

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://tosijs.net/</loc><lastmod>2026-12-05T11:25:49.347Z</lastmod></url>
+  <url><loc>https://tosijs.net/</loc><lastmod>2026-12-05T13:27:35+02:00</lastmod></url>
   <url><loc>https://tosijs.net/start-here/</loc><lastmod>2026-10-13T16:37:51+03:00</lastmod></url>
   <url><loc>https://tosijs.net/Building-Apps/</loc><lastmod>2026-10-13T16:46:07+03:00</lastmod></url>
   <url><loc>https://tosijs.net/elements/</loc><lastmod>2026-11-25T14:32:05+02:00</lastmod></url>
@@ -9,9 +9,9 @@
   <url><loc>https://tosijs.net/index-core/</loc><lastmod>2026-11-25T14:32:05+02:00</lastmod></url>
   <url><loc>https://tosijs.net/bind-vs-observe/</loc><lastmod>2026-10-13T16:37:51+03:00</lastmod></url>
   <url><loc>https://tosijs.net/css/</loc><lastmod>2026-12-04T10:50:41+02:00</lastmod></url>
-  <url><loc>https://tosijs.net/bind/</loc><lastmod>2026-12-05T11:20:52.102Z</lastmod></url>
+  <url><loc>https://tosijs.net/bind/</loc><lastmod>2026-12-05T13:27:35+02:00</lastmod></url>
   <url><loc>https://tosijs.net/path-listener/</loc><lastmod>2026-11-27T19:20:43+02:00</lastmod></url>
-  <url><loc>https://tosijs.net/agent-surface/</loc><lastmod>2026-12-05T11:24:03.468Z</lastmod></url>
+  <url><loc>https://tosijs.net/agent-surface/</loc><lastmod>2026-12-05T13:27:35+02:00</lastmod></url>
   <url><loc>https://tosijs.net/index-state/</loc><lastmod>2026-10-13T16:46:07+03:00</lastmod></url>
   <url><loc>https://tosijs.net/bindings/</loc><lastmod>2026-11-25T14:32:05+02:00</lastmod></url>
   <url><loc>https://tosijs.net/managing-state/</loc><lastmod>2026-10-13T17:13:52+03:00</lastmod></url>
@@ -30,11 +30,11 @@
   <url><loc>https://tosijs.net/entry-points/</loc><lastmod>2026-10-13T16:37:51+03:00</lastmod></url>
   <url><loc>https://tosijs.net/utilities/</loc><lastmod>2026-10-13T16:37:51+03:00</lastmod></url>
   <url><loc>https://tosijs.net/audit/</loc><lastmod>2026-12-05T12:38:55+02:00</lastmod></url>
-  <url><loc>https://tosijs.net/agent/</loc><lastmod>2026-12-05T11:24:23.409Z</lastmod></url>
+  <url><loc>https://tosijs.net/agent/</loc><lastmod>2026-12-05T11:50:50.353Z</lastmod></url>
   <url><loc>https://tosijs.net/blueprint-loader/</loc><lastmod>2026-11-27T18:11:56+02:00</lastmod></url>
   <url><loc>https://tosijs.net/color/</loc><lastmod>2026-11-29T15:43:17+02:00</lastmod></url>
   <url><loc>https://tosijs.net/contract/</loc><lastmod>2026-10-13T16:37:51+03:00</lastmod></url>
-  <url><loc>https://tosijs.net/contract-check/</loc><lastmod>2026-12-05T11:24:03.468Z</lastmod></url>
+  <url><loc>https://tosijs.net/contract-check/</loc><lastmod>2026-12-05T13:27:35+02:00</lastmod></url>
   <url><loc>https://tosijs.net/form-validation/</loc><lastmod>2026-10-13T16:37:51+03:00</lastmod></url>
   <url><loc>https://tosijs.net/more-math/</loc><lastmod>2026-10-13T17:13:52+03:00</lastmod></url>
   <url><loc>https://tosijs.net/schematic/</loc><lastmod>2026-10-19T19:30:39+03:00</lastmod></url>
@@ -44,7 +44,7 @@
   <url><loc>https://tosijs.net/React/</loc><lastmod>2026-08-17T06:26:59+03:00</lastmod></url>
   <url><loc>https://tosijs.net/Angular/</loc><lastmod>2026-08-17T06:26:59+03:00</lastmod></url>
   <url><loc>https://tosijs.net/one-user-interface/</loc><lastmod>2026-10-13T16:37:51+03:00</lastmod></url>
-  <url><loc>https://tosijs.net/Migration/</loc><lastmod>2026-12-05T11:24:03.465Z</lastmod></url>
+  <url><loc>https://tosijs.net/Migration/</loc><lastmod>2026-12-05T11:50:05.369Z</lastmod></url>
   <url><loc>https://tosijs.net/development/</loc><lastmod>2026-10-13T16:46:07+03:00</lastmod></url>
   <url><loc>https://tosijs.net/history/</loc><lastmod>2026-10-29T23:37:48+02:00</lastmod></url>
 </urlset>

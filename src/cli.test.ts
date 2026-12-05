@@ -1,9 +1,26 @@
-import { test, expect, describe } from 'bun:test'
-import { mkdtempSync, readFileSync, existsSync } from 'node:fs'
+import { test, expect, describe, afterAll } from 'bun:test'
+import {
+  mkdtempSync as mkdtempSyncRaw,
+  readFileSync,
+  existsSync,
+  rmSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 const CLI = resolve(import.meta.dir, '../bin/cli.ts')
+
+// every scaffolded project goes in a temp dir; remove them afterwards (they
+// piled up: 2,148 dirs by 2026-12-05, 1.11.0 re-review)
+const made: string[] = []
+const mkdtempSync = (prefix: string): string => {
+  const dir = mkdtempSyncRaw(prefix)
+  made.push(dir)
+  return dir
+}
+afterAll(() => {
+  for (const dir of made) rmSync(dir, { recursive: true, force: true })
+})
 const run = (args: string[], cwd: string) =>
   Bun.spawnSync(['bun', CLI, ...args], { cwd, stdout: 'pipe', stderr: 'pipe' })
 

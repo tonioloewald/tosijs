@@ -340,6 +340,9 @@ export const NO_AGENT_CONSUMER = {
   // (#4285) took about 290 gz out of this one. The budget follows the
   // saving down, so it cannot be spent by accident (#4022).
   // 32_250 -> 32_150, 2026-11-27: dead code deleted (#4274), about 100 gz.
+  // Unchanged by the agent-surface strip (#4795, 1.11.0, 2026-12-05): this
+  // consumer never carried the agent surface, and it moved by about 5 gz, so
+  // there is no saving for the budget to follow.
   budget: 32_150,
 }
 

@@ -24,7 +24,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="doc-system.css?v=0ae25bb5db04" data-tosi-doc-system />
+  <link rel="stylesheet" href="doc-system.css?v=db38c62923cf" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Agent API Reference — tosijs</title>
   <meta name="description" content="EXPERIMENTAL agent interface: expose a tosijs app&#39;s state, wiring, and actions to AI agents (and test harnesses) as a described, observable, path-addressed surface." />
@@ -36,13 +36,13 @@
   <meta property="og:description" content="EXPERIMENTAL agent interface: expose a tosijs app&#39;s state, wiring, and actions to AI agents (and test harnesses) as a described, observable, path-addressed surface." />
   <meta property="og:url" content="https://tosijs.net/agent/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Agent API Reference","description":"EXPERIMENTAL agent interface: expose a tosijs app's state, wiring, and actions to AI agents (and test harnesses) as a described, observable, path-addressed surface.","url":"https://tosijs.net/agent/","inLanguage":"en","dateModified":"2026-12-05T11:24:23.409Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Agent API Reference","description":"EXPERIMENTAL agent interface: expose a tosijs app's state, wiring, and actions to AI agents (and test harnesses) as a described, observable, path-addressed surface.","url":"https://tosijs.net/agent/","inLanguage":"en","dateModified":"2026-12-05T11:50:50.353Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"One User Interface","item":"https://tosijs.net/one-user-interface/"},{"@type":"ListItem","position":2,"name":"Agent API Reference","item":"https://tosijs.net/agent/"}]}</script>
   <link rel="icon" href="favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="docs.json?v=7139e8fbb7d8" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="docs.json?v=82ba9b60a284" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="agent.ts">
 <h1 id="agent-api-reference-experimental">Agent API Reference (EXPERIMENTAL)</h1>
 <p><code>enableAgentInterface()</code> turns a tosijs app&#39;s existing records — the state
@@ -205,7 +205,10 @@ page is visible again.</p>
 curates what an agent may see and depend on; it does not isolate data. Keep
 sensitive data out of the state you expose: <code>read()</code>, <code>changes()</code> and
 <code>when()</code> return exposed state as it is.</p>
-<p><code>describe()</code> shows what the screen shows. A password field&#39;s record carries
+<p><code>describe()</code> withholds a few things as a <strong>precaution against copying a
+password into a description by accident</strong>, the way a screen shows dots. It is
+not protection: an agent that can script the page reads the state directly.
+A password field&#39;s record carries
 its kind, name, bound path and geometry, never its typed value, because the
 screen shows dots:</p>
 <pre><code>input({ type: &#39;password&#39;, bindValue: app.login.password })
@@ -223,13 +226,19 @@ from an element skips marked regions and <code>aria-hidden</code> subtrees, and 
 whose text skipped a marked region says <code>textWithheld: true</code>, so the absence
 reads as withheld rather than empty.</p>
 <p>A component that draws a password field keeps its bound value off the map
-too, because its value binding sits on its host: a component with its own
-shadow root is treated as a password field (<code>secret: true</code>), and one that
-draws the field in its light DOM, the default (tosijs-ui&#39;s
-<code>&lt;tosi-field type=&quot;password&quot;&gt;</code>), withholds only its value, since its label
-is on screen. A <code>&lt;select&gt;</code> whose options include a marked one withholds its
-value too. A plain <code>div</code> or <code>form</code> bound over a password field is not
-covered: typing never reaches state through its binding.</p>
+too, because its value binding sits on its host. A component with its own
+shadow root is treated as a password field (<code>secret: true</code>). One with a
+password field anywhere in its light DOM, the default mode (tosijs-ui&#39;s
+<code>&lt;tosi-field type=&quot;password&quot;&gt;</code> and <code>&lt;tosi-form&gt;</code>), withholds only its value,
+since its label is on screen, and its record says <code>valueWithheld: true</code>, so
+<code>⟷ path</code> does not read as an empty field. That check is deliberately broad:
+a tabs container with a login pane withholds its tab value too. A <code>&lt;select&gt;</code>
+whose options include a marked one withholds its value the same way.</p>
+<p>Not covered, so mark these <code>data-tosi-secret</code> if you want them off the map: a
+plain <code>div</code> or <code>form</code> bound over a password field (typing never reaches state
+through its binding), a component nested inside another&#39;s shadow root (it
+masks its own host), a value fed through a prop not named <code>value</code>, and a
+customized built-in (no <code>-</code> in its tag).</p>
 <blockquote>
 <p>⚠️ <strong><code>data-tosi-secret</code> is not protection, and the name will change.</strong> What
 it covers is ordinary DOM that any script in your origin can read, and the
@@ -346,6 +355,6 @@ auto-registration is a convenience over that adapter, not a dependency.</p>
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="iife.js?v=0ae25bb5db04"></script>
+  <script src="iife.js?v=db38c62923cf"></script>
 </body>
 </html>

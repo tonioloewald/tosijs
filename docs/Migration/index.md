@@ -31,7 +31,9 @@ call `enableAgentInterface()`, `webmcpAdapter()` or `setContractValidator()`.
   now shows what it renders, and an `autocomplete="cc-…"` or
   `one-time-code` field is no longer treated as secret. A password field
   wrapped in a `<label>` now has its label, and a button holding a hidden
-  input keeps its text.
+  input keeps its text. A record whose value alone was withheld says
+  `valueWithheld: true`, and `aria-hidden` now hides at any depth and across
+  shadow roots.
 - **Under a manifest, the map shows the screen.** Links, contenteditable
   regions, components that declare a contract, and text that renders
   undeclared state appear as they do under `expose: 'all'`. An undeclared

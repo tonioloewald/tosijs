@@ -98,8 +98,13 @@ Reports about this surface most likely to be real:
 
 ### Changed in 1.11.0
 
-No security fixes. Following the scope above, the agent surface stopped
-treating itself as a boundary: `read()`, `changes()` and `when()` no longer
+No boundary was fixed, because the agent surface is not one. One precaution
+now covers more: through 1.10.15, `describe()` printed the typed value of a
+password field drawn two or more levels deep inside a light-DOM component
+(tosijs-ui's `<tosi-field type="password">`), so `tosi_describe` could copy it
+to a model-context host; 1.11.0 withholds it (earlier versions not probed).
+Following the scope above, the agent surface stopped treating itself as a
+boundary: `read()`, `changes()` and `when()` no longer
 withhold a path bound to a password field (they returned `⟨secret⟩`), and
 `describe()` decides what to withhold from the element alone, with no paths
 learned from the page. Under a manifest the map now shows what elements

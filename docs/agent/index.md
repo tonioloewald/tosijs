@@ -137,7 +137,10 @@ curates what an agent may see and depend on; it does not isolate data. Keep
 sensitive data out of the state you expose: `read()`, `changes()` and
 `when()` return exposed state as it is.
 
-`describe()` shows what the screen shows. A password field's record carries
+`describe()` withholds a few things as a **precaution against copying a
+password into a description by accident**, the way a screen shows dots. It is
+not protection: an agent that can script the page reads the state directly.
+A password field's record carries
 its kind, name, bound path and geometry, never its typed value, because the
 screen shows dots:
 
@@ -157,13 +160,20 @@ whose text skipped a marked region says `textWithheld: true`, so the absence
 reads as withheld rather than empty.
 
 A component that draws a password field keeps its bound value off the map
-too, because its value binding sits on its host: a component with its own
-shadow root is treated as a password field (`secret: true`), and one that
-draws the field in its light DOM, the default (tosijs-ui's
-`<tosi-field type="password">`), withholds only its value, since its label
-is on screen. A `<select>` whose options include a marked one withholds its
-value too. A plain `div` or `form` bound over a password field is not
-covered: typing never reaches state through its binding.
+too, because its value binding sits on its host. A component with its own
+shadow root is treated as a password field (`secret: true`). One with a
+password field anywhere in its light DOM, the default mode (tosijs-ui's
+`<tosi-field type="password">` and `<tosi-form>`), withholds only its value,
+since its label is on screen, and its record says `valueWithheld: true`, so
+`⟷ path` does not read as an empty field. That check is deliberately broad:
+a tabs container with a login pane withholds its tab value too. A `<select>`
+whose options include a marked one withholds its value the same way.
+
+Not covered, so mark these `data-tosi-secret` if you want them off the map: a
+plain `div` or `form` bound over a password field (typing never reaches state
+through its binding), a component nested inside another's shadow root (it
+masks its own host), a value fed through a prop not named `value`, and a
+customized built-in (no `-` in its tag).
 
 > ⚠️ **`data-tosi-secret` is not protection, and the name will change.** What
 > it covers is ordinary DOM that any script in your origin can read, and the

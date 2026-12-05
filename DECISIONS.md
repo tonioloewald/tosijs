@@ -86,7 +86,7 @@ nothing tries to make every spelling meet the surface's conveniences
 attempts did, and were abandoned: a canonicaliser reverted before 1.10.14,
 then a rewrite that resolved each path to a place against live state and drew
 three review BLOCKs in 1.10.15 (`reviews/1.10.14-pre-release.md`,
-`reviews/1.10.15-*.md`). What matches the path as bound or declared, and what
+`reviews/1.10.15-*.md`). What matches the path as declared, and what
 is out of scope, is listed once, in `SECURITY.md` § Scope.
 
 What stays strict, because it is a different thing: the manifest's own scope,
