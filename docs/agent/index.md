@@ -59,11 +59,12 @@ quietly read whatever path the filter text happened to spell.
 
 A manifest is a curated interface, like a public API: it says what an agent
 may see and depend on, so an agent does not couple to your implementation.
-Undeclared state is **absent**: its paths never appear in the map, and every
-verb refuses them. A manifest scopes **sight**, not reach — `roots` says what
-may be seen, `write: true` is a separate grant to change it, and declared
-`actions` stay callable either way. `describe().writable` reports which you
-have.
+Undeclared **paths** are absent: they never appear in the map, and every verb
+refuses them. What the page renders from undeclared state is on the map, as
+it is on screen (see *Secrets*). A manifest grants reading, not reach —
+`roots` says what may be read, `write: true` is a separate grant to change
+it, and declared `actions` stay callable either way. `describe().writable`
+reports which you have.
 
 While developing, one word opens everything:
 
@@ -112,7 +113,9 @@ Everything else is listed in `notCovered`, on every result, settled or not:
 | `unbound-dom` | DOM changed outside bindings, CSS transitions and animations, paint |
 
 Every item is page-wide, under a manifest too: quiet means the app is quiet,
-not only the part of it the manifest declares.
+not only the part of it the manifest declares. So undeclared state that keeps
+changing (a clock, a poll) holds `settled()` until its timeout; if you know
+the end state you are waiting for, wait for it with `when()`.
 
 Each of those is pinned by a test in which `settled` resolves **true while that
 work is still pending**, so the limits are part of the contract, not a caveat.
@@ -135,23 +138,32 @@ sensitive data out of the state you expose: `read()`, `changes()` and
 `when()` return exposed state as it is.
 
 `describe()` shows what the screen shows. A password field's record carries
-its kind, name, bound path and geometry, never its value, because the screen
-shows dots:
+its kind, name, bound path and geometry, never its typed value, because the
+screen shows dots:
 
     input({ type: 'password', bindValue: app.login.password })
 
     agent.describe()  // { tag: 'input', type: 'password', secret: true,
                       //   value: '⟷ app.login.password', … }
 
-The same holds for a hidden input (it shows nothing), for a component whose
-own shadow root draws a password field (its value binding sits on the host),
-and for any element you mark `data-tosi-secret` or that sits inside a marked
-region. Such a record carries `secret: true` and no value, `href`,
+The bound `value` is only the arrow and the path: an agent can see what the
+field is bound to, not what was typed. The same holds for a hidden input (it
+shows nothing), and for any element you mark `data-tosi-secret` or that sits
+inside a marked region. Such a record carries `secret: true` and no value, `href`,
 `placeholder`, `title`/`alt` name, `aria-description` or `checked` state. Its
 `aria-label` survives, because it is written to be announced. Text gathered
 from an element skips marked regions and `aria-hidden` subtrees, and a record
 whose text skipped a marked region says `textWithheld: true`, so the absence
 reads as withheld rather than empty.
+
+A component that draws a password field keeps its bound value off the map
+too, because its value binding sits on its host: a component with its own
+shadow root is treated as a password field (`secret: true`), and one that
+draws the field in its light DOM, the default (tosijs-ui's
+`<tosi-field type="password">`), withholds only its value, since its label
+is on screen. A `<select>` whose options include a marked one withholds its
+value too. A plain `div` or `form` bound over a password field is not
+covered: typing never reaches state through its binding.
 
 > ⚠️ **`data-tosi-secret` is not protection, and the name will change.** What
 > it covers is ordinary DOM that any script in your origin can read, and the

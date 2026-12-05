@@ -24,15 +24,24 @@ earlier reviews added go, two UI bugs that hardening caused are fixed, and
   sentinel to keep a credential that lives under an exposed root away from
   an agent. Move it out of the exposed roots; the manifest decides what an
   agent may read (`SECURITY.md` § Scope). `describe()` still keeps a
-  password field's value, a hidden input's value and a marked region's
-  content off the map.
+  password field's value, a hidden input's value, a password-drawing
+  component's bound value and a marked region's content off the map.
+- **Where the browser provides a WebMCP host, `tosi_write` registers wherever
+  the surface allows writes** (`write: true`, or `expose: 'all'`), with no
+  separate `allowWrites` opt-in, so a model-context host can write. Affected:
+  pages on 1.8.0 to 1.10.15 that granted writes and relied on `tosi_write`
+  staying unregistered; pass `webmcp: false` to keep the surface off the host.
+  No advisory: the grant is the author's.
 
 ### Changed
 
 - **`describe()` decides what to withhold from the element, never from a
   learned path.** Withheld: the value of a password field, a hidden input, a
-  component whose own shadow root draws a password field (on its host; new),
-  and anything marked `data-tosi-secret` or inside a marked region. An
+  component that draws a password field (on its host, whether the field is
+  in its shadow root or, new, its light DOM, as in tosijs-ui's
+  `<tosi-field type="password">`), a `<select>` whose options include a
+  marked one, and anything marked `data-tosi-secret` or inside a marked
+  region. An
   element that renders such a value (a mirror, a label) shows what it
   renders. `autocomplete="cc-…"`, `one-time-code`, `current-password` and
   `new-password` no longer mark a field secret: the screen shows what was
@@ -45,7 +54,12 @@ earlier reviews added go, two UI bugs that hardening caused are fixed, and
 - **Text in the map skips `aria-hidden` subtrees** as well as marked
   regions, the way assistive tech reads the page.
 - **`settled()` waits for all state to go quiet**, not only declared state,
-  and `notCovered` no longer lists `out-of-scope-state`.
+  and `notCovered` no longer lists `out-of-scope-state`. Undeclared state that
+  keeps changing holds it until its timeout; wait on the end state with
+  `when()`.
+- **`auditAccessibility()` verdicts can move under a manifest**, because
+  links, contenteditable regions, components and text now reach the map; a
+  CI gate pinned to `report.failed` may change.
 - **WebMCP: `tosi_write` registers wherever the surface allows writes**
   (`describe().writable`: a manifest with `write: true`, or `expose: 'all'`).
   `allowWrites` is accepted and does nothing.
@@ -56,8 +70,11 @@ earlier reviews added go, two UI bugs that hardening caused are fixed, and
 - **No document sweep on every call.** Every verb used to scan the whole
   document for secret controls first, measured at about 350 µs at 2,000
   elements and 1–2 ms at 7,000 in Chromium, per call.
-- **Smaller.** Gzipped, against 1.10.15: `module.js` −1,554 B, `main.js`
-  −1,565 B, `index.js` −204 B, `core.js` −201 B (the validator lock).
+- **Smaller, and the budgets follow.** Gzipped, against 1.10.15:
+  `module.js` −1,445 B, `main.js` −1,466 B, `index.js` −204 B, `core.js`
+  −201 B (the validator lock). The `module.js`/`main.js` budgets drop from
+  51,150 to 49,700, `index.js` to 32,550, `core.js` to 29,950, and the npm
+  payload budget from 2.6 to 2.5 MB.
 
 ### Fixed
 
@@ -1390,7 +1407,9 @@ removed.
 
 *(This is the second time a 1.11.0 has been reverted here as version inflation;
 `bin/bundles.ts` carries the note. The number is still available for whenever
-the agent surface is worth announcing.)*
+the agent surface is worth announcing.)* *It was used in the end on
+2026-12-05, for the agent-surface strip: the 1.11.0 above is that release,
+not this one.*
 
 ### Changed — audit verdicts, deliberately
 
@@ -1502,8 +1521,9 @@ the read gate exists to withhold.
 This is the seventh address of the invariant that guard was introduced to close,
 and it is the same defect wording as the blocker found in the 1.8.x review
 cycle — the work that shipped as 1.9.0. (**Review-round labels are not releases, and `reviews/` has two examples now:
-there is no 1.8.3 release, and no 1.11.0 either — the twelve rounds filed as
-`reviews/1.11.0-*.md` are the review history of what shipped as **1.10.2**.
+there is no 1.8.3 release, and the twelve rounds filed as
+`reviews/1.11.0-*.md` (before 2026-12) are the review history of what
+shipped as **1.10.2**, not of the 1.11.0 released on 2026-12-05.
 Tags go
 `v1.8.2` → `v1.9.0`, and `1.8.3-*` is a review-round label in `reviews/`. An
 earlier draft of this entry cited it as though a consumer could be running it.) Pre-existing — the code

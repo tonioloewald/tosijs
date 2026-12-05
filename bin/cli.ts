@@ -331,8 +331,8 @@ document.querySelector('#app')!.append(
 // where the browser provides a host.
 //
 // This is the PRODUCTION shape — an allowlist. Nothing outside it can be
-// read, written or called, and a manifest scopes SIGHT only: add
-// \`write: true\` when you want an agent to be able to change this state.
+// read, written or called. A manifest grants reading: add \`write: true\`
+// when you want an agent to be able to change this state.
 enableAgentInterface({
   expose: {
     roots: ['app'],
@@ -361,8 +361,9 @@ self-describes there and self-verifies via \`exerciseComponent()\`.
 ## the agent surface is an allowlist
 
 \`src/app.ts\` enables it in the production shape: only what you name under
-\`expose.roots\` / \`expose.actions\` can be read or called, and a manifest
-scopes SIGHT — add \`write: true\` to let an agent change that state. Widen it
+\`expose.roots\` / \`expose.actions\` can be read or called, and every verb
+refuses anything else. Reading is the default grant — add \`write: true\` to
+let an agent change that state. Widen it
 while developing with \`enableAgentInterface({ expose: 'all' })\` — every
 state root readable, writable and callable — so it is a development
 affordance, not a default. Omitting \`expose\` entirely exposes **nothing** —
@@ -373,13 +374,14 @@ Two things to know either way. The surface installs itself as
 \`globalThis.tosiAgent\` unless you pass \`global: false\`; that global is a
 convenience, not a boundary — any script already running on your origin can
 reach your state with or without it — but it is worth turning off in a page
-that hosts third-party script. And \`expose\` scopes the MAP as well as the
-state: an element reaches \`describe()\` by being declared — bound to an
-in-scope path, or carrying an in-scope handler — never by merely existing in
-the DOM. \`describe({ scope })\` narrows to a subtree on top of that. In a
-freshly scaffolded app \`roots: ['app']\` is the entire state tree, so the
-narrowing starts out nil — it becomes real as your state grows past what an
-agent needs.
+that hosts third-party script. And \`describe()\` shows what the screen
+shows: a path you did not declare never appears in it, but links, editable
+regions and text are mapped as they are displayed. A password field's value
+stays off the map (the screen shows dots); mark anything else you want kept
+off it \`data-tosi-secret\`, or \`aria-hidden\`. The agent surface is a user
+interface, not a security layer: keep sensitive data out of the state you
+expose. In a freshly scaffolded app \`roots: ['app']\` is the entire state
+tree; narrow it as your state grows past what an agent needs.
 `
   )
   console.log(`\ncd ${name} && bun install && bun start`)

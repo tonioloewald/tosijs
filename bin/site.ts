@@ -813,7 +813,11 @@ async function buildLibrary(full = true) {
   // they were 0.51 MB of a tarball that had crept back to 2.85 MB, and the
   // measurement fell to 2.34. Ratcheted down with it, keeping about a quarter
   // of a megabyte of room.
-  const PAYLOAD_BUDGET_MB = 2.6
+  //
+  // 2.6 -> 2.5 with the agent-surface strip (#4795, 1.11.0, 2026-12-05): the
+  // measurement fell to 2.28, and the budget follows it, keeping about the
+  // same room.
+  const PAYLOAD_BUDGET_MB = 2.5
   console.log(`package payload: ${unpackedMb.toFixed(2)} MB unpacked`)
   if (unpackedMb > PAYLOAD_BUDGET_MB) {
     throw new Error(

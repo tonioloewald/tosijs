@@ -48,6 +48,43 @@ describe('webmcpTools — the tools write themselves', () => {
     expect(names).toContain('tosi_act_mcpApp_addItem') // derived, not declared
   })
 
+  test('the tool set per posture is exactly this, and nothing else', async () => {
+    // a closed set, so a tool added to a posture cannot reach a host with
+    // every test green (action tools are per-app, and pinned above)
+    tosi({ mcpSet: { x: 1 } })
+    await updates()
+    const fixed = (expose?: any) => {
+      const agent = enableAgentInterface({ global: false, quiet: true, expose })
+      const names = webmcpTools(agent)
+        .map((t) => t.name)
+        .filter((n) => !n.startsWith('tosi_act_'))
+        .sort()
+      agent.disable()
+      return names
+    }
+    expect(fixed()).toEqual(['tosi_describe', 'tosi_surface'])
+    expect(fixed({ roots: ['mcpSet'] })).toEqual([
+      'tosi_changes',
+      'tosi_describe',
+      'tosi_read',
+      'tosi_surface',
+    ])
+    expect(fixed({ roots: ['mcpSet'], write: true })).toEqual([
+      'tosi_changes',
+      'tosi_describe',
+      'tosi_read',
+      'tosi_surface',
+      'tosi_write',
+    ])
+    expect(fixed('all')).toEqual([
+      'tosi_changes',
+      'tosi_describe',
+      'tosi_read',
+      'tosi_surface',
+      'tosi_write',
+    ])
+  })
+
   test('write tool: registered exactly where the surface allows writes', async () => {
     tosi({ mcpGate: { x: 1, go() {} } })
     await updates()
@@ -100,10 +137,8 @@ describe('webmcpTools — the tools write themselves', () => {
 
     const { cursor } = tools.tosi_changes.execute({})
     tools.tosi_act_mcpExec_add.execute({ args: ['from a tool'] })
-    // the write tool exists only with explicit consent
-    const writeTool = Object.fromEntries(
-      webmcpTools(agent, { allowWrites: true }).map((t) => [t.name, t])
-    ).tosi_write
+    // 'all' grants writes, so the write tool is in the generated set
+    const writeTool = tools.tosi_write
     writeTool.execute({ path: 'mcpExec.items[0]', value: 'rewritten' })
     await updates()
 

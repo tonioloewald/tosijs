@@ -24,8 +24,9 @@ call `enableAgentInterface()`, `webmcpAdapter()` or `setContractValidator()`.
   the value. If credentials live under a root you expose, move them out of it,
   or out of the manifest: the manifest is what decides what an agent may read.
 - **`describe()` decides what to withhold from the element.** A password
-  field, a hidden input, a component whose own shadow root draws a password
-  field, and anything marked `data-tosi-secret` keep their value off the map,
+  field, a hidden input, a component that draws a password field (in its
+  shadow root or its light DOM), a `<select>` whose options include a marked
+  one, and anything marked `data-tosi-secret` keep their value off the map,
   as before. An element that merely renders such a value (a mirror, a label)
   now shows what it renders, and an `autocomplete="cc-…"` or
   `one-time-code` field is no longer treated as secret. A password field
@@ -36,7 +37,12 @@ call `enableAgentInterface()`, `webmcpAdapter()` or `setContractValidator()`.
   undeclared state appear as they do under `expose: 'all'`. An undeclared
   path still never appears, and every verb still refuses it.
 - **`settled()` waits for all state to go quiet**, not only declared state,
-  and `notCovered` no longer lists `out-of-scope-state`.
+  and `notCovered` no longer lists `out-of-scope-state`. Undeclared state that
+  keeps changing now holds `settled()` until its timeout (5 s by default);
+  wait on the end state you expect with `when()` instead.
+- **`auditAccessibility()` can report differently under a manifest**, because
+  links, contenteditable regions, components and text now reach the map. A CI
+  gate pinned to `report.failed` may move.
 - **WebMCP: `tosi_write` registers wherever the surface allows writes**
   (`expose: { roots, write: true }` or `expose: 'all'`). `allowWrites` is
   accepted and does nothing; `allowReads` is gone (a closed surface had
@@ -372,7 +378,8 @@ was reachable **only** in that default posture — a heading printing a password
 a token in a link, a half-typed draft. Each was patched where it was found,
 which was four symptoms of one permissive default. Undeclared state is now
 _absent_ rather than redacted: it never enters the map, and the elements bound
-to it never appear in `wiring`.
+to it never appear in `wiring`. (1.11.0 changed the second half: the map shows
+the screen, and only undeclared paths are absent. See "Upgrading to 1.11.0".)
 
 **Also renamed:** `describe().exposure` values — `'read-only'` → `'closed'`,
 `'introspection'` → `'all'`. If you branched on those strings, update them;

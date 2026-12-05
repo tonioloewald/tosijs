@@ -53,7 +53,8 @@ spelling of an exposed place is refused.
 
 `read()`, `changes()` and `when()` return exposed state as it is.
 `describe()` shows what the screen shows: a password field, a hidden input, a
-component whose own shadow root draws a password field, and anything you mark
+component that draws a password field (in its shadow root or its light DOM),
+a `<select>` whose options include a marked one, and anything you mark
 `data-tosi-secret` keep their value off the map, decided from the element (the
 screen shows dots). Under a manifest, a binding to an undeclared path never
 appears in the map, while what an element renders (text, a link's
@@ -102,7 +103,10 @@ treating itself as a boundary: `read()`, `changes()` and `when()` no longer
 withhold a path bound to a password field (they returned `⟨secret⟩`), and
 `describe()` decides what to withhold from the element alone, with no paths
 learned from the page. Under a manifest the map now shows what elements
-render. `setContractValidator(v, { final: true })` no longer locks the
+render. Where the browser provides a WebMCP host, `tosi_write` now registers
+wherever the surface allows writes (`write: true`, or `expose: 'all'`), with no
+separate opt-in; `webmcp: false` keeps the surface off the host.
+`setContractValidator(v, { final: true })` no longer locks the
 validator: code in your page could replace it regardless. Details in
 `CHANGELOG.md`.
 

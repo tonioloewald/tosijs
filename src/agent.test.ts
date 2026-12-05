@@ -2511,6 +2511,100 @@ describe('a component that draws a password field (1.11.0)', () => {
     expect(rec?.text).toBe(`ordinary ${BOUND_TO_DOM} hiddenish.label`)
   })
 
+  test('a component drawing a password field withholds its value, in shadow or light DOM (review B1, F-B)', async () => {
+    /*
+     * 1.11.0's first cut asked only the host's SHADOW root, and components
+     * default to light DOM: a light-DOM host printed the typed password, as
+     * did tosijs-ui's <tosi-field type="password"> (label > span > input).
+     * A bound <select> whose selected option is marked printed that option's
+     * value (F-B): the bound and unbound harvests asked different questions.
+     * Each row below must hold; the controls must stay visible.
+     */
+    const { Component } = await import('./component')
+    const { input, label, span, select, option } = elements
+    class B1Shadow extends (Component as any) {
+      static preferredTagName = 'b1-shadow-pw'
+      static shadowStyleSpec = { ':host': { display: 'block' } }
+      content = input({ type: 'password' })
+    }
+    class B1Light extends (Component as any) {
+      static preferredTagName = 'b1-light-pw'
+      content = input({ type: 'password' })
+    }
+    class B1Nested extends (Component as any) {
+      static preferredTagName = 'b1-nested-pw'
+      content = label(span('Password'), input({ type: 'password' }))
+    }
+    class B1Hidden extends (Component as any) {
+      static preferredTagName = 'b1-hidden-host'
+      content = input({ type: 'hidden' })
+    }
+    class B1Shell extends (Component as any) {
+      static preferredTagName = 'b1-app-shell'
+      content = [span('Dashboard'), label('Login', input({ type: 'password' }))]
+    }
+    tosi({
+      b1t: {
+        shadow: 'PW-SHADOW',
+        light: 'PW-LIGHT',
+        nested: 'PW-NESTED',
+        pick: 'SECRET-OPT',
+        hidden: 'HIDDEN-HOST-VALUE',
+        shellOn: true,
+      },
+    })
+    await updates()
+    const shadow = B1Shadow.elementCreator()({ id: 'b1-shadow' }) as any
+    const light = B1Light.elementCreator()({ id: 'b1-light' }) as any
+    const nested = B1Nested.elementCreator()({ id: 'b1-nested' }) as any
+    const hidden = B1Hidden.elementCreator()({ id: 'b1-hidden' }) as any
+    const shell = B1Shell.elementCreator()({ id: 'b1-shell' }) as any
+    const sel = select(
+      { id: 'b1-select' },
+      option({ value: 'plain' }, 'Plain'),
+      option({ value: 'SECRET-OPT', 'data-tosi-secret': '' }, 'Card')
+    )
+    document.body.append(shadow, light, nested, hidden, shell, sel)
+    bind(shadow, 'b1t.shadow', bindings.value)
+    bind(light, 'b1t.light', bindings.value)
+    bind(nested, 'b1t.nested', bindings.value)
+    bind(hidden, 'b1t.hidden', bindings.value)
+    bind(sel, 'b1t.pick', bindings.value)
+    // a toDOM binding that leaves children alone (bindText would destroy them)
+    bind(shell, 'b1t.shellOn', bindings.enabled)
+    await updates()
+
+    const agent = (current = enableAgentInterface({
+      quiet: true,
+      global: false,
+      expose: 'all',
+    }))
+    const description = agent.describe()
+    const json = JSON.stringify(description)
+    for (const typed of ['PW-SHADOW', 'PW-LIGHT', 'PW-NESTED', 'SECRET-OPT']) {
+      expect(json).not.toContain(typed)
+    }
+    const byId = (id: string) =>
+      (description.wiring as any[]).find((r) => r.id === id)
+    // the shadow host is a secret control: nothing of it shows
+    expect(byId('b1-shadow')?.secret).toBe(true)
+    expect(byId('b1-shadow')?.value).toBe(`${BOUND_TWO_WAY} b1t.shadow`)
+    // a light-DOM host withholds its VALUE; its label is on screen
+    expect(byId('b1-light')?.value).toBe(`${BOUND_TWO_WAY} b1t.light`)
+    expect(byId('b1-light')?.secret).toBeUndefined()
+    expect(byId('b1-nested')?.value).toBe(`${BOUND_TWO_WAY} b1t.nested`)
+    expect(byId('b1-nested')?.text).toBe('Password')
+    expect(byId('b1-select')?.value).toBe(`${BOUND_TWO_WAY} b1t.pick`)
+    // CONTROLS: a hidden input marks nothing outside itself, and a shell's
+    // binding that does not carry the password stays visible
+    expect(byId('b1-hidden')?.value).toBe(
+      `HIDDEN-HOST-VALUE ${BOUND_TWO_WAY} b1t.hidden`
+    )
+    expect(byId('b1-shell')?.enabled).toBe(`true ${BOUND_TO_DOM} b1t.shellOn`)
+    expect(byId('b1-shell')?.secret).toBeUndefined()
+    expect(byId('b1-shell')?.text).toContain('Dashboard')
+  })
+
   test('ONE level: an outer component keeps its value when a password is two roots down', async () => {
     tosi({ compose: { password: 'hunter2', user: 'ada' } })
     await updates()
@@ -3142,6 +3236,84 @@ describe('the surface returns what you exposed (1.11.0)', () => {
     rxWait.status.value = 'done'
     await updates()
     await expect(waiting).resolves.toBe('done')
+  })
+
+  test('text skips an aria-hidden child; a label inside a marked region names nothing', async () => {
+    tosi({ rxPin: { n: 1 } })
+    await updates()
+    const save = elements.button(
+      { id: 'pin-save', onClick: () => {} },
+      elements.span('Save'),
+      elements.span({ 'aria-hidden': 'true' }, 'ICON-GLYPH')
+    )
+    const region = elements.div(
+      { 'data-tosi-secret': '' },
+      elements.label({ for: 'pin-in' }, 'MARKED-LABEL')
+    )
+    const field = elements.input({ id: 'pin-in' })
+    document.body.append(save, region, field)
+    bind(field, 'rxPin.n', bindings.value)
+    await updates()
+    const agent = (current = enableAgentInterface({
+      quiet: true,
+      global: false,
+      expose: 'all',
+    }))
+    const description = agent.describe()
+    const byId = (id: string) =>
+      (description.wiring as any[]).find((w) => w.id === id)
+    expect(byId('pin-save')?.text).toBe('Save')
+    expect(byId('pin-in')?.label).toBeUndefined()
+    const json = JSON.stringify(description)
+    expect(json).not.toContain('ICON-GLYPH')
+    expect(json).not.toContain('MARKED-LABEL')
+  })
+
+  test('under a manifest: an unbound control shows its live value, and changes() holds declared paths only', async () => {
+    const { rxPub, rxPriv } = tosi({ rxPub: { n: 0 }, rxPriv: { x: 0 } })
+    await updates()
+    const live = elements.input({ id: 'pin-live' })
+    ;(live as any).value = 'typed by a person'
+    document.body.append(live)
+    on(live, 'input', 'rxPub.noop' as any)
+    await updates()
+    const agent = (current = enableAgentInterface({
+      quiet: true,
+      global: false,
+      expose: { roots: ['rxPub'] },
+    }))
+    const rec = (agent.describe().wiring as any[]).find(
+      (w) => w.id === 'pin-live'
+    )
+    expect(rec?.value).toBe('typed by a person')
+    const cursor = agent.changes().cursor
+    rxPriv.x.value = 1
+    rxPub.n.value = 1
+    await updates()
+    const drained = agent.changes(cursor).changes
+    expect(drained.map((c) => c.path)).toEqual(['rxPub.n'])
+  })
+
+  test("describe({ scope }) inside a marked host's shadow root still sees the marker", async () => {
+    tosi({ rxScope: { n: 1 } })
+    await updates()
+    const host = elements.div({ 'data-tosi-secret': '' })
+    document.body.append(host)
+    const inner = elements.div()
+    host.attachShadow({ mode: 'open' }).append(inner)
+    inner.append(
+      elements.button({ id: 'scoped-btn', onClick: () => {} }, 'SHADOW-MARKED')
+    )
+    await updates()
+    const agent = (current = enableAgentInterface({
+      quiet: true,
+      global: false,
+      expose: 'all',
+    }))
+    const description = agent.describe({ scope: inner })
+    const rec = (description.wiring as any[]).find((w) => w.id === 'scoped-btn')
+    expect(rec?.secret).toBe(true)
+    expect(JSON.stringify(description)).not.toContain('SHADOW-MARKED')
   })
 
   test('a label wrapping a password field names it', async () => {

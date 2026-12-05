@@ -24,7 +24,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="doc-system.css?v=f335dc30d0c5" data-tosi-doc-system />
+  <link rel="stylesheet" href="doc-system.css?v=0ae25bb5db04" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Upgrading and Migration — tosijs</title>
   <meta name="description" content="Upgrading tosijs: the 1.11.0 agent-surface change (read() returns exposed state as it is; the map shows the screen), the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component&#39;s own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." />
@@ -36,12 +36,12 @@
   <meta property="og:description" content="Upgrading tosijs: the 1.11.0 agent-surface change (read() returns exposed state as it is; the map shows the screen), the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component&#39;s own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." />
   <meta property="og:url" content="https://tosijs.net/Migration/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Upgrading and Migration","description":"Upgrading tosijs: the 1.11.0 agent-surface change (read() returns exposed state as it is; the map shows the screen), the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component's own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename.","url":"https://tosijs.net/Migration/","inLanguage":"en","dateModified":"2026-12-05T10:36:39.510Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Upgrading and Migration","description":"Upgrading tosijs: the 1.11.0 agent-surface change (read() returns exposed state as it is; the map shows the screen), the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component's own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename.","url":"https://tosijs.net/Migration/","inLanguage":"en","dateModified":"2026-12-05T11:24:03.465Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <link rel="icon" href="favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="docs.json?v=b87b1fb848bd" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="docs.json?v=7139e8fbb7d8" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="Migration.md">
 <h1 id="upgrading-and-migration">Upgrading and Migration</h1>
 <!--{ "pin": "bottom", "description": "Upgrading tosijs: the 1.11.0 agent-surface change (read() returns exposed state as it is; the map shows the screen), the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component's own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." }-->
@@ -67,8 +67,9 @@ bound to a password field used to read back as <code>⟨secret⟩</code>; it now
 the value. If credentials live under a root you expose, move them out of it,
 or out of the manifest: the manifest is what decides what an agent may read.</li>
 <li><strong><code>describe()</code> decides what to withhold from the element.</strong> A password
-field, a hidden input, a component whose own shadow root draws a password
-field, and anything marked <code>data-tosi-secret</code> keep their value off the map,
+field, a hidden input, a component that draws a password field (in its
+shadow root or its light DOM), a <code>&lt;select&gt;</code> whose options include a marked
+one, and anything marked <code>data-tosi-secret</code> keep their value off the map,
 as before. An element that merely renders such a value (a mirror, a label)
 now shows what it renders, and an <code>autocomplete=&quot;cc-…&quot;</code> or
 <code>one-time-code</code> field is no longer treated as secret. A password field
@@ -79,7 +80,12 @@ regions, components that declare a contract, and text that renders
 undeclared state appear as they do under <code>expose: &#39;all&#39;</code>. An undeclared
 path still never appears, and every verb still refuses it.</li>
 <li><strong><code>settled()</code> waits for all state to go quiet</strong>, not only declared state,
-and <code>notCovered</code> no longer lists <code>out-of-scope-state</code>.</li>
+and <code>notCovered</code> no longer lists <code>out-of-scope-state</code>. Undeclared state that
+keeps changing now holds <code>settled()</code> until its timeout (5 s by default);
+wait on the end state you expect with <code>when()</code> instead.</li>
+<li><strong><code>auditAccessibility()</code> can report differently under a manifest</strong>, because
+links, contenteditable regions, components and text now reach the map. A CI
+gate pinned to <code>report.failed</code> may move.</li>
 <li><strong>WebMCP: <code>tosi_write</code> registers wherever the surface allows writes</strong>
 (<code>expose: { roots, write: true }</code> or <code>expose: &#39;all&#39;</code>). <code>allowWrites</code> is
 accepted and does nothing; <code>allowReads</code> is gone (a closed surface had
@@ -381,7 +387,8 @@ was reachable <strong>only</strong> in that default posture — a heading printi
 a token in a link, a half-typed draft. Each was patched where it was found,
 which was four symptoms of one permissive default. Undeclared state is now
 <em>absent</em> rather than redacted: it never enters the map, and the elements bound
-to it never appear in <code>wiring</code>.</p>
+to it never appear in <code>wiring</code>. (1.11.0 changed the second half: the map shows
+the screen, and only undeclared paths are absent. See &quot;Upgrading to 1.11.0&quot;.)</p>
 <p><strong>Also renamed:</strong> <code>describe().exposure</code> values — <code>&#39;read-only&#39;</code> → <code>&#39;closed&#39;</code>,
 <code>&#39;introspection&#39;</code> → <code>&#39;all&#39;</code>. If you branched on those strings, update them;
 <code>&#39;read-only&#39;</code> in particular now describes a posture that no longer exists.</p>
@@ -598,6 +605,6 @@ never operated there — bind the component by its <code>value</code> instead).<
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="iife.js?v=f335dc30d0c5"></script>
+  <script src="iife.js?v=0ae25bb5db04"></script>
 </body>
 </html>

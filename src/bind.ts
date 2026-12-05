@@ -547,8 +547,9 @@ const eventOrigin = (event: Event): Element | null => {
 
 // closest(), but hopping open-shadow boundaries: when the search exhausts an
 // element's tree, continue from the shadow host so delegation reaches
-// light-DOM ancestors of events that originate inside a shadow widget.
-const closestAcrossShadow = (
+// light-DOM ancestors of events that originate inside a shadow widget. The
+// agent surface asks it too, for a `data-tosi-secret` marker on a host.
+export const closestAcrossShadow = (
   el: Element | null,
   selector: string
 ): Element | null => {

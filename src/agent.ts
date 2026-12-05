@@ -61,11 +61,12 @@ quietly read whatever path the filter text happened to spell.
 
 A manifest is a curated interface, like a public API: it says what an agent
 may see and depend on, so an agent does not couple to your implementation.
-Undeclared state is **absent**: its paths never appear in the map, and every
-verb refuses them. A manifest scopes **sight**, not reach — `roots` says what
-may be seen, `write: true` is a separate grant to change it, and declared
-`actions` stay callable either way. `describe().writable` reports which you
-have.
+Undeclared **paths** are absent: they never appear in the map, and every verb
+refuses them. What the page renders from undeclared state is on the map, as
+it is on screen (see *Secrets*). A manifest grants reading, not reach —
+`roots` says what may be read, `write: true` is a separate grant to change
+it, and declared `actions` stay callable either way. `describe().writable`
+reports which you have.
 
 While developing, one word opens everything:
 
@@ -114,7 +115,9 @@ Everything else is listed in `notCovered`, on every result, settled or not:
 | `unbound-dom` | DOM changed outside bindings, CSS transitions and animations, paint |
 
 Every item is page-wide, under a manifest too: quiet means the app is quiet,
-not only the part of it the manifest declares.
+not only the part of it the manifest declares. So undeclared state that keeps
+changing (a clock, a poll) holds `settled()` until its timeout; if you know
+the end state you are waiting for, wait for it with `when()`.
 
 Each of those is pinned by a test in which `settled` resolves **true while that
 work is still pending**, so the limits are part of the contract, not a caveat.
@@ -137,23 +140,32 @@ sensitive data out of the state you expose: `read()`, `changes()` and
 `when()` return exposed state as it is.
 
 `describe()` shows what the screen shows. A password field's record carries
-its kind, name, bound path and geometry, never its value, because the screen
-shows dots:
+its kind, name, bound path and geometry, never its typed value, because the
+screen shows dots:
 
     input({ type: 'password', bindValue: app.login.password })
 
     agent.describe()  // { tag: 'input', type: 'password', secret: true,
                       //   value: '⟷ app.login.password', … }
 
-The same holds for a hidden input (it shows nothing), for a component whose
-own shadow root draws a password field (its value binding sits on the host),
-and for any element you mark `data-tosi-secret` or that sits inside a marked
-region. Such a record carries `secret: true` and no value, `href`,
+The bound `value` is only the arrow and the path: an agent can see what the
+field is bound to, not what was typed. The same holds for a hidden input (it
+shows nothing), and for any element you mark `data-tosi-secret` or that sits
+inside a marked region. Such a record carries `secret: true` and no value, `href`,
 `placeholder`, `title`/`alt` name, `aria-description` or `checked` state. Its
 `aria-label` survives, because it is written to be announced. Text gathered
 from an element skips marked regions and `aria-hidden` subtrees, and a record
 whose text skipped a marked region says `textWithheld: true`, so the absence
 reads as withheld rather than empty.
+
+A component that draws a password field keeps its bound value off the map
+too, because its value binding sits on its host: a component with its own
+shadow root is treated as a password field (`secret: true`), and one that
+draws the field in its light DOM, the default (tosijs-ui's
+`<tosi-field type="password">`), withholds only its value, since its label
+is on screen. A `<select>` whose options include a marked one withholds its
+value too. A plain `div` or `form` bound over a password field is not
+covered: typing never reaches state through its binding.
 
 > ⚠️ **`data-tosi-secret` is not protection, and the name will change.** What
 > it covers is ordinary DOM that any script in your origin can read, and the
@@ -221,6 +233,7 @@ import {
 import { contractViolation, ownContract } from './contract-check'
 import { bindings } from './bindings'
 import { propBindingKey } from './elements'
+import { closestAcrossShadow } from './bind'
 import { webmcpAdapter, WebMCPAdapterOptions } from './webmcp'
 import type { BoxedScalar, TosiProps } from './xin-types'
 
@@ -450,10 +463,12 @@ export interface AgentWiringRecord {
   /** live checked state for checkboxes and radios — DOM truth at map time */
   checked?: boolean
   /** the screen does not show this control's content (a password field, a
-   * hidden input, a component drawing a password field) or the author
-   * marked it, or a region around it, `data-tosi-secret`: its VALUE is never
-   * emitted, only the fact that it exists and what it's bound to. A
-   * REDACTION ORDER — the renderer draws `<tag> [withheld]` for it. */
+   * hidden input, a component drawing a password field in its own shadow
+   * root) or the author marked it, or a region around it,
+   * `data-tosi-secret`: its VALUE is never emitted, only the fact that it
+   * exists and what it's bound to. A REDACTION ORDER — the renderer draws
+   * `<tag> [withheld]` for it. (A light-DOM component drawing a password
+   * field withholds only its bound value, with no flag: its label shows.) */
   secret?: boolean
   /** some or all of this record's free text was NOT harvested, so an absent
    * `text` means "not shown", not "not there". Set on a `secret` record, and
@@ -964,17 +979,20 @@ const measureBounds = (
  * paths: state read through read(), changes() and when() is returned as it is.
  */
 
-/** is this element, or an ancestor of it, marked `data-tosi-secret`? */
+/**
+ * Is this element, or an ancestor of it, marked `data-tosi-secret`? Across
+ * shadow boundaries, so `describe({ scope })` inside a marked host's shadow
+ * root still sees the host's marker.
+ */
 const inMarkedRegion = (el: Element): boolean =>
-  el.closest?.('[data-tosi-secret]') != null
+  closestAcrossShadow(el, '[data-tosi-secret]') != null
 
 /**
- * Does this control's value stay off the map, the way a screen shows dots? A
+ * Is this element a control whose content the screen does not show? A
  * password field, a hidden input (it shows nothing), an element the author
- * marked, or a component whose OWN shadow root draws a password field. Such a
+ * marked, or a component whose OWN shadow root draws a password field: such a
  * component carries its value binding on its host, so the host is the record
- * that must not print the value. One level, and the host's own shadow root
- * only: nothing outside the element is consulted.
+ * that must not print it, and nothing else of the host shows either.
  */
 const isSecretControl = (el: Element): boolean => {
   if (el.hasAttribute?.('data-tosi-secret')) return true
@@ -985,6 +1003,29 @@ const isSecretControl = (el: Element): boolean => {
   const shadow = (el as any).shadowRoot as ShadowRoot | null | undefined
   return shadow?.querySelector?.('input[type="password"]') != null
 }
+
+/**
+ * Does this element carry a VALUE the screen does not show, though the rest
+ * of it shows? Decided once, and asked by both value harvests (a bound value
+ * and an unbound control's live value), because two sites asking two
+ * questions is how a marked option leaked in 1.10.2 and again in 1.11.0's
+ * first cut (review F-B):
+ *   - a custom element that draws a password field in its LIGHT DOM, the
+ *     default component mode (tosijs-ui's `<tosi-field type="password">`):
+ *     its value binding sits on the host, as for a shadow host, but its
+ *     label and other text are on screen, so only the value is withheld
+ *     (1.11.0 review B1);
+ *   - a `<select>` whose options include a marked one: its value would be
+ *     that option's.
+ * Plain wrappers (a `div` or `form` bound over a password field) are not
+ * asked: typing never reaches state through their own binding.
+ */
+const withholdsValue = (el: Element): boolean =>
+  isSecretControl(el) ||
+  inMarkedRegion(el) ||
+  (el.tagName.includes('-') &&
+    el.querySelector?.('input[type="password"]') != null) ||
+  (el.tagName === 'SELECT' && el.querySelector?.('[data-tosi-secret]') != null)
 
 /**
  * The text a person sees in this element: its text nodes, skipping
@@ -1260,6 +1301,27 @@ const stripArrows = (text: string): string =>
     ? text.split(BOUND_TWO_WAY).join('<->').split(BOUND_TO_DOM).join('<-')
     : text
 
+/**
+ * What the screen shows of an element's text, minus marked regions; a secret
+ * record shows none, and says so. One function, because the wiring tier and
+ * the structural tier must answer it the same way (review B-2), and
+ * stripArrows because data must not forge a provenance arrow (SEC-8).
+ */
+const harvestText = (
+  record: AgentWiringRecord,
+  el: Element,
+  max: number
+): void => {
+  if (record.secret === true) {
+    record.textWithheld = true
+    return
+  }
+  const visible = visibleText(el, max)
+  const text = stripArrows(visible.text).slice(0, max)
+  if (text) record.text = text
+  if (visible.withheld) record.textWithheld = true
+}
+
 // "value ⟷ path" — current value plus provenance in one parseable string. A
 // secret record prints the arrow and the path, never the value: the path is
 // useful to an agent, the content is what the screen does not show.
@@ -1402,8 +1464,10 @@ export function enableAgentInterface(
     console.warn(
       "tosijs agent: expose: 'all' — every state root is readable, WRITABLE " +
         'and callable through globalThis.tosiAgent, which any script on this ' +
-        'page can reach. Intended for development. Production posture is ' +
-        'expose: { roots, actions } with a contract.'
+        'page can reach, and writable through tosi_write where the browser ' +
+        'provides a WebMCP host (webmcp: false opts out). Intended for ' +
+        'development. Production posture is expose: { roots, actions } with ' +
+        'a contract.'
     )
   }
 
@@ -1600,6 +1664,10 @@ export function enableAgentInterface(
           let inlinePath: string | undefined
           let inlineTwoWay = false
           let wired = false
+          // asked lazily: most records carry no value to withhold
+          let withheldMemo: boolean | undefined
+          const valueWithheld = (): boolean =>
+            (withheldMemo ??= withholdsValue(el))
           if (dataBindings != null) {
             for (const b of dataBindings) {
               // an undeclared path is not part of the interface: it never
@@ -1622,12 +1690,14 @@ export function enableAgentInterface(
                 continue
               }
               const name = bindingName(b.binding)
+              const twoWay = b.binding.fromDOM != null
+              // a secret record shows no bound value at all; an element that
+              // withholds only its value hides the binding that carries it
+              const masked =
+                record.secret === true ||
+                ((twoWay || name === 'value') && valueWithheld())
               if (name != null && record[name] === undefined) {
-                record[name] = boundValue(
-                  b.path,
-                  b.binding.fromDOM != null,
-                  record.secret === true
-                )
+                record[name] = boundValue(b.path, twoWay, masked)
               } else {
                 // obscure stuff one level deeper
                 record.detail ??= []
@@ -1681,29 +1751,20 @@ export function enableAgentInterface(
               if (!scoped || anyHandlerInScope) wired = true
             }
           }
-          // static text, when textContent isn't already surfaced as bound:
-          // what the screen shows, minus marked regions. A secret record
-          // shows none, and says so.
-          if (record.secret === true) {
-            record.textWithheld = true
-          } else if (record.text === undefined) {
-            const visible = visibleText(el, 40)
-            const text = stripArrows(visible.text).slice(0, 40)
-            if (text) record.text = text
-            if (visible.withheld) record.textWithheld = true
+          // static text, when textContent isn't already surfaced as bound
+          if (record.secret === true || record.text === undefined) {
+            harvestText(record, el, 40)
           }
           // an UNBOUND form control still holds a live value — harvest it
-          // (no provenance arrow: a plain string means "current, not bound").
-          // Not a secret control's, and not a <select>'s whose options
-          // include a marked one: its value would be that option's.
+          // (no provenance arrow: a plain string means "current, not bound"),
+          // unless it is a value the screen does not show
           if (
             record.value === undefined &&
             record.checked === undefined &&
-            record.secret !== true &&
             (record.tag === 'input' ||
               record.tag === 'textarea' ||
               record.tag === 'select') &&
-            el.querySelector?.('[data-tosi-secret]') == null
+            !valueWithheld()
           ) {
             const liveValue = stripArrows(
               String((el as any).value ?? '')
@@ -1874,19 +1935,7 @@ export function enableAgentInterface(
             if (ariaHidden(el)) continue
             const record = describeElement(el)
             record.structural = true
-            if (/^H[1-6]$/.test(el.tagName)) {
-              if (record.secret === true) {
-                record.textWithheld = true
-              } else {
-                const visible = visibleText(el, 60)
-                // stripArrows like every other text harvest: an agent reading
-                // the JSON must not see a heading that seems to carry a live
-                // two-way binding
-                const text = stripArrows(visible.text).slice(0, 60)
-                if (text) record.text = text
-                if (visible.withheld) record.textWithheld = true
-              }
-            }
+            if (/^H[1-6]$/.test(el.tagName)) harvestText(record, el, 60)
             const measured = measureBounds(el, viewportView)
             if (
               measured == null ||

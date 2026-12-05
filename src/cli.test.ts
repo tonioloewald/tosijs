@@ -71,9 +71,14 @@ describe('the scaffolder — bunx tosijs create …', () => {
     const readme = readFileSync(join(dir, 'my-app/README.md'), 'utf-8')
     expect(readme).not.toMatch(/read-only introspection/i)
     expect(readme).toMatch(/exposes \*\*nothing\*\*|exposes nothing/i)
-    // and it must not teach the pre-1.9.0 model, in which `expose` scoped
-    // state only and `describe()` walked the whole page regardless
+    // and it must not teach a superseded model: neither pre-1.9.0's (`expose`
+    // scoped state only) nor 1.9.0 to 1.10.15's (`expose` scoped the map, so
+    // an element was mapped only when declared). Since 1.11.0 the map shows
+    // the screen, and `data-tosi-secret` is how an author keeps content off it.
     expect(readme).not.toMatch(/scopes STATE, not the map/i)
+    expect(readme).not.toMatch(/scopes the MAP|merely existing in the DOM/i)
+    expect(readme).toMatch(/shows what the screen\s+shows/)
+    expect(readme).toMatch(/data-tosi-secret/)
     const pkg = JSON.parse(
       readFileSync(join(dir, 'my-app/package.json'), 'utf-8')
     )

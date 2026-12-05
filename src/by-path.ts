@@ -291,7 +291,7 @@ function expectObject(obj: any): void {
  * (`splice(NaN, 1)`); `rows[-1]` deleted the last row. And each was a second
  * spelling of a row, which the agent surface's redaction and contract gates
  * (they compare spellings) did not recognise: `read('list[ 0].pw')` returned
- * the password that `read('list[0].pw')` withholds (#4312).
+ * the password that `read('list[0].pw')` withheld until 1.11.0 (#4312).
  *
  * The test is that the number prints back as the text it came from, which is
  * true of exactly one spelling per row.

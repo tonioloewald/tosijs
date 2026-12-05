@@ -81,7 +81,8 @@ out how to confine access to the mix by making a deliberately flexible and
 complex access interface secure."
 
 So the path language stays flexible (one place has several spellings), and
-nothing tries to make every spelling meet the surface's conveniences. Two
+nothing tries to make every spelling meet the surface's conveniences
+(declared actions and inline contracts match the path as declared). Two
 attempts did, and were abandoned: a canonicaliser reverted before 1.10.14,
 then a rewrite that resolved each path to a place against live state and drew
 three review BLOCKs in 1.10.15 (`reviews/1.10.14-pre-release.md`,
@@ -109,8 +110,12 @@ withheld because it rendered undeclared state, the scoped `settled()` window,
    contract, and text that renders undeclared state are on the map, as on
    screen. This replaces "Unbound structural text is published under a
    manifest" (b17d53d), which framed scope as withholding traceable text.
-2. **A component whose own shadow root draws a password field is masked on
-   its host**, element-locally: one level, no path learned.
+2. **A component that draws a password field is masked on its host**,
+   element-locally, with no path learned: a shadow-root component is treated
+   as a password field, and a light-DOM one (the default mode) withholds only
+   its value, since its label is on screen. The light-DOM half came from the
+   1.11.0 review's blocker B1 (owner's choice, 2026-12-05), with a `<select>`
+   holding a marked option withholding its value by the same decision.
 3. **`tosi_write` registers wherever the surface allows writes**
    (`describe().writable`); `allowWrites` is a no-op, and `allowReads` is
    gone.

@@ -27,7 +27,7 @@ surface publishes only the introspection pair — declaring
 `expose: { roots }` (or `expose: 'all'`) is what says "yes, publish a read of
 this", and `tosi_write` registers where the surface allows writes
 (`write: true` in the manifest, or `expose: 'all'`) — see
-[Trust](/trust-and-transports/).
+[WebMCP](/webmcp/).
 
 ```js
 import { elements, tosi, enableAgentInterface, webmcpTools } from 'tosijs'
@@ -113,7 +113,7 @@ const agent = enableAgentInterface()
 // DEV: everything, read/write/call, deliberately and with a warning
 const dev = enableAgentInterface({ expose: 'all' })
 
-// PROD: exactly what you declare. A manifest scopes SIGHT — add write: true
+// PROD: exactly what you declare. A manifest grants reading — add write: true
 // to let an agent change it; declared actions stay callable either way.
 const prod = enableAgentInterface({
   expose: { roots: ['app.cart'], actions: ['app.checkout'], write: true },

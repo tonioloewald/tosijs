@@ -233,8 +233,8 @@ export const contractViolation = (value: any, schema: any): string | null => {
     // ANYTHING BUT `true` IS A VIOLATION. This returned `verdict.message`,
     // which is undefined for `false`, and both callers read "no reason" as
     // "no violation". So a boolean validator (tosijs-schema's `validate`, the
-    // one the warning above names) enforced nothing, on the plug this page
-    // calls a security boundary, while also silencing that warning.
+    // one the warning above names) enforced nothing, while also silencing
+    // that warning.
     const verdict: unknown = contractValidator(value, schema)
     if (verdict !== true) {
       const reason = (verdict as { message?: unknown } | null)?.message

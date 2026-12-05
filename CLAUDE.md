@@ -70,7 +70,7 @@ unit suite, a **smoke import** of every published bundle (every export must
 be defined — a `sideEffects` array once shipped bundles whose exports had
 been shaken away), a **bare-node DOM-free gate** proving `tosijs/state`
 imports without a DOM, per-bundle **gzip budgets**, an **npm payload budget**
-(`PAYLOAD_BUDGET_MB`, 2.6 since the debug/safe bundles were retired), an
+(`PAYLOAD_BUDGET_MB`: read `bin/site.ts` for the figure and its history), an
 **exports-target existence +
 `git ls-files` tracked** check, and a **source fingerprint** proving `dist/`
 was built from this source. `src/entries.test.ts` adds two more that run in
@@ -489,8 +489,8 @@ what the two attempts taught is general:
   in 1.11.0** (owner, 2026-12-05; board #4795; the decisions are in
   `DECISIONS.md`): path learning, the `⟨secret⟩` sentinel, the per-verb
   document sweep, the shadow-crossing scans, scope-withheld text, the scoped
-  `settled()`, `allowReads` and the validator's `final` lock, about 1,200
-  lines of `agent.ts` and 35 tests. It had also caused two UI bugs: a
+  `settled()`, `allowReads` and the validator's `final` lock (the CHANGELOG
+  has the list). It had also caused two UI bugs: a
   password field wrapped in a `<label>` had no name, and a button holding a
   hidden input lost its text. Before adding a guard there, ask whether it
   serves the interface (curation, what the screen shows) or treats the agent
@@ -512,7 +512,8 @@ Known and not done: a write to a parent path still skips an inline contract
 - **Ask the DECISION, not the FLAG.** This one mistake produced three separate
   defects in 1.10.2, each inside the fix for the last. A harvest gated on
   `record.secret !== true` while its two siblings gated on
-  `mayNotCarryContent`; those were the same question only until the flag
+  `mayNotCarryContent` (a name gone since 1.11.0, whose `withholdsValue`
+  answers the value question once for both harvests); those were the same question only until the flag
   stopped being set for one of the reasons the harvest was suppressed — after
   which a `<select>` holding a `data-tosi-secret` `<option>` published its
   value. The audit then made the identical mistake one file over, in the

@@ -227,10 +227,12 @@ export interface AgentWiringRecord {
     /** live checked state for checkboxes and radios — DOM truth at map time */
     checked?: boolean;
     /** the screen does not show this control's content (a password field, a
-     * hidden input, a component drawing a password field) or the author
-     * marked it, or a region around it, `data-tosi-secret`: its VALUE is never
-     * emitted, only the fact that it exists and what it's bound to. A
-     * REDACTION ORDER — the renderer draws `<tag> [withheld]` for it. */
+     * hidden input, a component drawing a password field in its own shadow
+     * root) or the author marked it, or a region around it,
+     * `data-tosi-secret`: its VALUE is never emitted, only the fact that it
+     * exists and what it's bound to. A REDACTION ORDER — the renderer draws
+     * `<tag> [withheld]` for it. (A light-DOM component drawing a password
+     * field withholds only its bound value, with no flag: its label shows.) */
     secret?: boolean;
     /** some or all of this record's free text was NOT harvested, so an absent
      * `text` means "not shown", not "not there". Set on a `secret` record, and

@@ -79,7 +79,10 @@ export const BUNDLES: BundleSpec[] = [
     // The audit's copy of the luminance math that it now shares is in the
     // agent bundles only, so this one pays for the function and saves
     // nothing. Restored to the ~1.6 kB spare module.js carries.
-    budget: 32_750,
+    // 32_750 -> 32_550, 2026-12-05: the contract validator's `final` lock
+    // went with the agent-surface strip (#4795, 1.11.0), about 200 gz. The
+    // budget follows the saving down.
+    budget: 32_550,
     probe: 'load',
     stage: 'main',
   },
@@ -89,7 +92,8 @@ export const BUNDLES: BundleSpec[] = [
     entry: './src/index.ts',
     // 43_000 -> 43_500 in 1.10.0 (set by 9589f89, which was numbered 1.11.0 at
     // the time — that numbering was reverted as version inflation and the work
-    // shipped as 1.10.0). ⚠️ AND IT HAPPENED AGAIN: what these comments below
+    // shipped as 1.10.0; the real 1.11.0, 2026-12-05, is the agent-surface
+    // strip). ⚠️ AND IT HAPPENED AGAIN: what these comments below
     // called "1.11.0" for twelve review rounds shipped as **1.10.2**, reverted
     // for the same reason — the only thing forcing a minor was four new exports
     // on the agent surface, which has no consumers (verified across eight
@@ -169,7 +173,11 @@ export const BUNDLES: BundleSpec[] = [
     // 52_000 -> 51_150, 2026-12-04: that canonicaliser was reverted before
     // the 1.10.14 tag (its review found two regressions,
     // reviews/1.10.14-pre-release.md), so the budget goes back with it.
-    budget: 51_150,
+    // 51_150 -> 49_700, 2026-12-05: the agent surface's review-driven
+    // hardening was stripped (#4795, 1.11.0), about 1.45 kB gz on the two
+    // bundles that carry it. The budget follows the saving down, keeping
+    // about 1.15 kB spare on main.js.
+    budget: 49_700,
     probe: 'import',
     stage: 'main',
   },
@@ -232,7 +240,11 @@ export const BUNDLES: BundleSpec[] = [
     // 52_000 -> 51_150, 2026-12-04: that canonicaliser was reverted before
     // the 1.10.14 tag (its review found two regressions,
     // reviews/1.10.14-pre-release.md), so the budget goes back with it.
-    budget: 51_150,
+    // 51_150 -> 49_700, 2026-12-05: the agent surface's review-driven
+    // hardening was stripped (#4795, 1.11.0), about 1.45 kB gz on the two
+    // bundles that carry it. The budget follows the saving down, keeping
+    // about 1.15 kB spare on main.js.
+    budget: 49_700,
     probe: 'require',
     stage: 'main',
   },
@@ -254,7 +266,9 @@ export const BUNDLES: BundleSpec[] = [
     // 29_750 -> 29_650, 2026-11-27: dead code deleted (#4274), about 100 gz.
     // 29_650 -> 30_150, 2026-11-29, owner approved: WCAG `contrasting()`
     // (#4405), +105 gz; back to ~1.6 kB spare.
-    budget: 30_150,
+    // 30_150 -> 29_950, 2026-12-05: the contract validator's `final` lock
+    // went with the agent-surface strip (#4795, 1.11.0), about 200 gz.
+    budget: 29_950,
     probe: 'import',
     stage: 'alt',
   },
