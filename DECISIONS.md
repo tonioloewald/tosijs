@@ -96,7 +96,7 @@ the proxy).
 
 Hardening added by earlier reviews that treated the surface as a security
 boundary is to be stripped (owner, 2026-12-05). The inventory and the
-decisions it needs are a board task; until it lands, `SECURITY.md` describes
+decisions it needs are board #4795; until it lands, `SECURITY.md` describes
 what 1.10.15 does.
 
 ## Unbound structural text is published under a manifest (b17d53d)
