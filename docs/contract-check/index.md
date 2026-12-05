@@ -46,22 +46,19 @@ reported as "schema violation". Return an `Error` to say why, and its
 > validator. Affects 1.8.0 to 1.10.12; if you registered a validator that
 > returns a boolean, upgrade, and make it strict.
 
-## The plug is a security boundary
+## The plug is process-global
 
-It is process-global: whoever calls it last decides what "valid" means for
-the whole app — including code you did not write but did bundle. So:
+Whoever calls it last decides what "valid" means for the whole app. So:
 
-- **Replacing an installed validator warns**, loudly, naming what was
-  swapped for what. Removing one (`setContractValidator(null)`) warns too:
-  uninstalling enforcement is the same event wearing a different hat.
+- **Replacing an installed validator warns**, naming what was swapped for
+  what. Removing one (`setContractValidator(null)`) warns too: uninstalling
+  enforcement is the same event wearing a different hat.
 - **`getContractValidator()`** reads back what is actually installed, so an
   app, a test, or an audit can assert on it rather than assume.
-- **`setContractValidator(yourValidator, { final: true })`** locks it: any later
-  attempt to replace or remove it **throws** instead of warning. Lock in
-  your own startup path and no dependency can downgrade you afterwards.
 
 Re-registering the *same* function is a no-op (a module evaluated twice, or
-hot reload, must not trip the lock).
+hot reload). The built-in subset keeps running whatever happens here.
 
-> The built-in subset keeps running whatever happens here, so the worst a
-> hostile replacement can do is a downgrade, not a bypass.
+> **`{ final: true }` is a no-op since 1.11.0.** It made a later replacement
+> throw, as a defence against code in your own bundle; code in your page can
+> change what it likes, so the lock defended nothing. The warning above stays.

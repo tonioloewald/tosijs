@@ -24,7 +24,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="doc-system.css?v=69e5e45de53f" data-tosi-doc-system />
+  <link rel="stylesheet" href="doc-system.css?v=f335dc30d0c5" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>WebMCP — tosijs</title>
   <meta name="description" content="EXPERIMENTAL WebMCP adapter: generate the browser-agent tool set from the agent surface — the tools write themselves from wiring the app already records." />
@@ -36,13 +36,13 @@
   <meta property="og:description" content="EXPERIMENTAL WebMCP adapter: generate the browser-agent tool set from the agent surface — the tools write themselves from wiring the app already records." />
   <meta property="og:url" content="https://tosijs.net/webmcp/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"WebMCP","description":"EXPERIMENTAL WebMCP adapter: generate the browser-agent tool set from the agent surface — the tools write themselves from wiring the app already records.","url":"https://tosijs.net/webmcp/","inLanguage":"en","dateModified":"2026-11-11T00:53:56+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"WebMCP","description":"EXPERIMENTAL WebMCP adapter: generate the browser-agent tool set from the agent surface — the tools write themselves from wiring the app already records.","url":"https://tosijs.net/webmcp/","inLanguage":"en","dateModified":"2026-12-05T10:26:24.326Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"One User Interface","item":"https://tosijs.net/one-user-interface/"},{"@type":"ListItem","position":2,"name":"WebMCP","item":"https://tosijs.net/webmcp/"}]}</script>
   <link rel="icon" href="favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="docs.json?v=4bcf910d06d3" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="docs.json?v=b87b1fb848bd" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="webmcp.ts">
 <h1 id="webmcp-experimental">WebMCP (EXPERIMENTAL)</h1>
 <p>The <a href="https://github.com/webmachinelearning/webmcp">WebMCP</a> standard (<code>document.modelContext</code> — <code>navigator.modelContext</code> is
@@ -102,19 +102,15 @@ registration shape the host offers (<code>registerTool</code> per tool, or
 </tr>
 <tr>
 <td><code>tosi_write</code></td>
-<td>direct state writes — <strong>dev-gated</strong> (see below)</td>
+<td>direct state writes — <strong>only where the surface allows writes</strong></td>
 </tr>
 </tbody></table>
-<p><code>tosi_write</code> registers only with an explicit <code>allowWrites: true</code>: an
-unvalidated write tool is an RPC endpoint with good documentation.</p>
-<p><code>tosi_read</code> and <code>tosi_changes</code> register only once the surface says what it
-exposes — <code>expose: { roots: [...] }</code> or <code>expose: &#39;all&#39;</code> — or with an
-explicit <code>allowReads: true</code>. Since 1.9.0 the no-options default is <strong>closed</strong>
-— it exposes nothing, so those two tools would have nothing to read — and
-before that it was read-only over the <em>whole registry</em>, which a browser agent
-(a different principal) should not receive as a side effect of one
-unargumented call. The introspection tools still register in every posture:
-they report the shape of the surface, not its contents.</p>
+<p>The tools follow the surface. <code>tosi_read</code> and <code>tosi_changes</code> register once the
+surface says what it exposes — <code>expose: { roots: [...] }</code> or <code>expose: &#39;all&#39;</code>
+— because a closed surface has nothing to read. <code>tosi_write</code> registers where
+the surface allows writes (<code>describe().writable</code>: a manifest with
+<code>write: true</code>, or <code>expose: &#39;all&#39;</code>). The introspection tools register in every
+posture: they report the shape of the surface, not its contents.</p>
 <p>Tool names are global to the page. Where another script (or a second
 surface) already owns <code>tosi_*</code>, pass a distinct <code>prefix</code> — the adapter
 reports any generated tool the host did not take as a <code>console.error</code>,
@@ -201,6 +197,6 @@ tolerant of both registration shapes and takes an injected host for tests.</p>
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="iife.js?v=69e5e45de53f"></script>
+  <script src="iife.js?v=f335dc30d0c5"></script>
 </body>
 </html>

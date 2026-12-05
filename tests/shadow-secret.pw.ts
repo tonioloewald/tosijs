@@ -3,20 +3,18 @@ import { readFileSync } from 'fs'
 import { join } from 'path'
 
 /*
- * Shadow-DOM secret redaction, in REAL engines.
+ * A component that draws a password field, in REAL engines (1.11.0).
  *
- * The unit suite covers this now, but happy-dom is not a trustworthy witness
- * for shadow-boundary behaviour, and this defect is exactly the shape that
- * hides behind a shim: every secret scan in `agent.ts` used
- * `document.querySelectorAll` / `closest`, which stop at a shadow boundary,
- * while `bind` deliberately crosses it. A password inside a styled Component
- * reached `read()`, `changes()` and `describe()` in cleartext — against a
- * guarantee stated unconditionally in the docs — and ~15 existing secret
- * tests, all light-DOM, went on passing.
+ * The supported pattern binds a Component's value on its HOST while the
+ * password field sits in its shadow tree. The screen shows dots, so the host's
+ * describe() record must not print the value; that is decided from the
+ * element, by asking whether the host's own shadow root holds a password
+ * field. happy-dom is not a trustworthy witness for shadow roots, so a real
+ * engine answers here (CLAUDE.md: an environment-suppressed assertion is a
+ * passing test that proves nothing).
  *
- * The general rule this lane exists for (CLAUDE.md): an environment-suppressed
- * assertion is a passing test that proves nothing. If a guard depends on the
- * DOM's real semantics, make a real DOM answer.
+ * State is returned as it is: read() is the data, describe() is the screen
+ * (DECISIONS.md, "The agent surface is a user interface").
  */
 
 const moduleSource = readFileSync(
@@ -24,7 +22,7 @@ const moduleSource = readFileSync(
   'utf-8'
 )
 
-test('a password inside a shadow root never reaches the agent surface', async ({
+test('a component drawing a password field: the host record withholds the value', async ({
   page,
 }) => {
   await page.route('**/__tosi-test/module.js', (route) =>
@@ -36,34 +34,33 @@ test('a password inside a shadow root never reaches the agent surface', async ({
     const { tosi, elements, bind, bindings, updates, enableAgentInterface } =
       await import('/__tosi-test/module.js')
 
-    const { creds } = tosi({ creds: { user: 'ada', password: 'hunter2' } })
+    tosi({ creds: { user: 'ada', password: 'hunter2' } })
     await updates()
 
-    // the SUPPORTED pattern: a component with a shadow root, its value bound
-    // from outside, the secret control rendered inside the shadow tree
     const host = document.createElement('div')
+    host.id = 'pw-host'
     document.body.append(host)
-    const shadow = host.attachShadow({ mode: 'open' })
-    const field = elements.input({ type: 'password' })
-    shadow.append(field)
-    bind(field, 'creds.password', bindings.value)
+    host
+      .attachShadow({ mode: 'open' })
+      .append(elements.input({ type: 'password' }))
+    bind(host, 'creds.password', bindings.value)
     await updates()
 
     const agent = enableAgentInterface({ quiet: true, expose: 'all' })
+    const description = agent.describe()
     const out = {
+      record: description.wiring.find((r: any) => r.id === 'pw-host'),
+      described: JSON.stringify(description),
       direct: agent.read('creds.password'),
-      ancestor: JSON.stringify(agent.read('creds')),
-      described: JSON.stringify(agent.describe()),
     }
     agent.disable()
     host.remove()
     return out
   })
 
-  expect(result.direct).toBe('⟨secret⟩')
-  expect(result.ancestor).toContain('⟨secret⟩')
-  expect(result.ancestor).not.toContain('hunter2')
-  // the non-secret sibling is still readable — redaction, not blanket refusal
-  expect(result.ancestor).toContain('ada')
+  expect(result.record).toBeDefined()
+  expect(result.record.secret).toBe(true)
+  expect(result.record.value).toBe('⟷ creds.password')
   expect(result.described).not.toContain('hunter2')
+  expect(result.direct).toBe('hunter2')
 })

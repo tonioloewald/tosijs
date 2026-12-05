@@ -226,17 +226,17 @@ export interface AgentWiringRecord {
     type?: string;
     /** live checked state for checkboxes and radios — DOM truth at map time */
     checked?: boolean;
-    /** this control holds a secret (password / one-time code): its VALUE is
-     * never emitted, only the fact that it exists and what it's bound to.
-     * A REDACTION ORDER — the renderer draws `<tag> [withheld]` for it. */
+    /** the screen does not show this control's content (a password field, a
+     * hidden input, a component drawing a password field) or the author
+     * marked it, or a region around it, `data-tosi-secret`: its VALUE is never
+     * emitted, only the fact that it exists and what it's bound to. A
+     * REDACTION ORDER — the renderer draws `<tag> [withheld]` for it. */
     secret?: boolean;
-    /** this record's free text was NOT harvested, so an absent `text` means
-     * "not shown", not "not there". Set whenever the harvest is suppressed —
-     * including for an element that merely CONTAINS a secret control, where
-     * nothing about the record itself is secret and `secret` is correctly
-     * unset. A lint must not read an empty `text` as a missing name without
-     * checking this: `auditAccessibility` reported `anonymous-affordance` on a
-     * button whose visible text read "Sign in". */
+    /** some or all of this record's free text was NOT harvested, so an absent
+     * `text` means "not shown", not "not there". Set on a `secret` record, and
+     * on one whose text skipped a marked region inside it, where nothing about
+     * the record itself is secret and `secret` is correctly unset. A lint must
+     * not read an empty `text` as a missing name without checking this. */
     textWithheld?: boolean;
     /** this element holds keyboard focus right now — where the user IS */
     focused?: boolean;
@@ -255,8 +255,8 @@ export interface AgentWiringRecord {
      * href in the legend (URLs are the facts most often too long to draw)
      *
      * WITHHELD on a secret-marked element or one inside a `data-tosi-secret`
-     * region (1.10.2): a reset/magic-link token lives here, not in a bound
-     * path. Such a record carries `secret: true` and no `href` at all, so a
+     * region (1.10.2): a reset/magic-link token lives here. Such a record
+     * carries `secret: true`, `interactive: true` and no `href` at all, so a
      * renderer's caption fallback has nothing to fall back to — filed upstream.
      */
     href?: string;
@@ -347,12 +347,6 @@ export declare const SETTLED_COVERS: readonly ["state-notifications", "state-qui
  * about any of these.
  */
 export declare const SETTLED_NOT_COVERED: readonly ["network", "timers", "external-async", "list-throttle", "share-sync", "unbound-dom"];
-/** Reported under a manifest only: undeclared state is deliberately not
- * watched, because a settled() that waited on it would disclose it. NOTE:
- * only the QUIET WINDOW is scoped. The notification and render queues are
- * page-wide, so renders caused by undeclared state still delay settled()
- * and appear in pending.renders (timing only: never a path or a value). */
-export declare const SETTLED_OUT_OF_SCOPE = "out-of-scope-state";
 export type SettledCoverage = (typeof SETTLED_COVERS)[number];
 export interface AgentSettled {
     /** true: when it resolved, nothing in `covers` was pending and no
@@ -540,21 +534,6 @@ export interface AgentInterface {
         tools: string[];
     };
 }
-/**
- * May this node's RENDERED CONTENT be published?
- *
- * ONE predicate, threaded in, rather than a guard restated at each harvest.
- * Six review findings across three rounds were all the same invariant wrong at
- * a site nobody had enumerated — `boundValue`, the list-redaction walk, its
- * descent, three `describe()` harvests, the structural tier, and then
- * `associatedLabel`, which had no guard at all. Restating it a seventh time
- * would be the same bet that lost six times.
- *
- * `describeElement` is module-level and pure, so it cannot see `inScope`
- * (per-surface). Callers that have a posture pass this in; callers that don't
- * omit it and get today's unguarded behaviour, which is correct for them.
- */
-export type ContentGuard = (node: Element) => boolean;
 /**
  * Reset the once-per-process posture notices (testing only). Without this
  * the `expose: 'all'` consent warning could not be asserted — the latch is

@@ -21,7 +21,7 @@ export declare const ownContract: (cls: any) => any;
  */
 export type ContractValidator = (value: any, schema: Record<string, any>) => boolean | Error;
 export interface SetContractValidatorOptions {
-    /** later replacement (or removal) throws instead of warning */
+    /** @deprecated A no-op since 1.11.0: a replacement warns, and never throws */
     final?: boolean;
 }
 /**
@@ -29,9 +29,9 @@ export interface SetContractValidatorOptions {
  *
  * This is process-global and last-writer-wins, which is why replacement is
  * announced: one line anywhere in the bundle changes what every contract in
- * the app means. Pass `{ final: true }` to make later replacement throw.
+ * the app means.
  */
-export declare function setContractValidator(validator: ContractValidator | null, options?: SetContractValidatorOptions): void;
+export declare function setContractValidator(validator: ContractValidator | null, _options?: SetContractValidatorOptions): void;
 /**
  * What full-schema engine is actually installed, if any. Without a read-back
  * an app cannot tell enforcement from the appearance of it.

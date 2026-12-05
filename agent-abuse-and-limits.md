@@ -72,8 +72,7 @@ A hostile client can forge or omit it, so it is labelling, not defence.
   declared action nothing in the UI can trigger.
 - **Refusals must not be an existence oracle.** For a path outside the
   manifest, every observable must be identical whether or not the path
-  exists: refusal kind, message, timing, and `when()` behaviour. The
-  `out-of-scope-state` note shows we reasoned about part of this; nobody has
+  exists: refusal kind, message, timing, and `when()` behaviour. Nobody has
   audited it end to end. Proposal: a property test generating out-of-scope
   paths (existing and not) and asserting indistinguishable refusals.
 

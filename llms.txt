@@ -2,7 +2,7 @@
 
 > Create and update the DOM, and manage state, simply and expressively, using a path-observer model. No JSX, no virtual DOM, zero dependencies. Sizes per entry point are in the README.
 
-Version 1.10.15.
+Version 1.11.0.
 
 - Docs: https://tosijs.net/
 - Source: https://github.com/tonioloewald/tosijs
@@ -88,6 +88,6 @@ don't clobber each other; the `iframe` attribute isolates DOM/CSS, not state.
 
 ## Docs
 
-- [Upgrading and Migration](https://tosijs.net/Migration/index.md): Upgrading tosijs: the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component's own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename.
+- [Upgrading and Migration](https://tosijs.net/Migration/index.md): Upgrading tosijs: the 1.11.0 agent-surface change (read() returns exposed state as it is; the map shows the screen), the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component's own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename.
 - [Development](https://tosijs.net/development/index.md): Working on tosijs itself: installing, the dev server, tests, the build, and where tasks and conventions live.
 - [tosijs history](https://tosijs.net/history/index.md): The lineage behind tosijs — b8rjs → xinjs → tosijs: what changed, why, and how to migrate.

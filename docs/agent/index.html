@@ -24,7 +24,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="../doc-system.css?v=69e5e45de53f" data-tosi-doc-system />
+  <link rel="stylesheet" href="../doc-system.css?v=f335dc30d0c5" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Agent API Reference — tosijs</title>
   <meta name="description" content="EXPERIMENTAL agent interface: expose a tosijs app&#39;s state, wiring, and actions to AI agents (and test harnesses) as a described, observable, path-addressed surface." />
@@ -36,13 +36,13 @@
   <meta property="og:description" content="EXPERIMENTAL agent interface: expose a tosijs app&#39;s state, wiring, and actions to AI agents (and test harnesses) as a described, observable, path-addressed surface." />
   <meta property="og:url" content="https://tosijs.net/agent/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Agent API Reference","description":"EXPERIMENTAL agent interface: expose a tosijs app's state, wiring, and actions to AI agents (and test harnesses) as a described, observable, path-addressed surface.","url":"https://tosijs.net/agent/","inLanguage":"en","dateModified":"2026-12-05T09:57:19+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Agent API Reference","description":"EXPERIMENTAL agent interface: expose a tosijs app's state, wiring, and actions to AI agents (and test harnesses) as a described, observable, path-addressed surface.","url":"https://tosijs.net/agent/","inLanguage":"en","dateModified":"2026-12-05T10:32:15.853Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"One User Interface","item":"https://tosijs.net/one-user-interface/"},{"@type":"ListItem","position":2,"name":"Agent API Reference","item":"https://tosijs.net/agent/"}]}</script>
   <link rel="icon" href="../favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="../docs.json?v=4bcf910d06d3" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="../docs.json?v=b87b1fb848bd" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="agent.ts">
 <h1 id="agent-api-reference-experimental">Agent API Reference (EXPERIMENTAL)</h1>
 <p><code>enableAgentInterface()</code> turns a tosijs app&#39;s existing records — the state
@@ -97,19 +97,20 @@ is <strong>refused</strong>, with <code>kind: &#39;path&#39;</code>. It used to 
 then failed as out-of-scope: a broken manifest whose error blamed the reader.
 Worse for a scalar, where <code>String()</code> yields the <em>value</em>, so <code>read(app.filter)</code>
 quietly read whatever path the filter text happened to spell.</p>
-<p>Undeclared state is not redacted, it is <strong>absent</strong>: it never enters the map,
-the elements bound to it never appear in <code>wiring</code>, and every verb refuses the
-path. A manifest scopes <strong>sight</strong>, not reach — <code>roots</code> says what may be seen,
-<code>write: true</code> is a separate grant to change it, and declared <code>actions</code> stay
-callable either way. <code>describe().writable</code> reports which you have.</p>
+<p>A manifest is a curated interface, like a public API: it says what an agent
+may see and depend on, so an agent does not couple to your implementation.
+Undeclared state is <strong>absent</strong>: its paths never appear in the map, and every
+verb refuses them. A manifest scopes <strong>sight</strong>, not reach — <code>roots</code> says what
+may be seen, <code>write: true</code> is a separate grant to change it, and declared
+<code>actions</code> stay callable either way. <code>describe().writable</code> reports which you
+have.</p>
 <p>While developing, one word opens everything:</p>
 <pre><code>const dev = enableAgentInterface({ expose: &#39;all&#39; }) // and warns that it did
 </code></pre>
 <p><code>enableAgentInterface()</code> with no manifest is legal and <strong>exposes nothing</strong> —
 <code>describe()</code> reports an empty app and every verb refuses. That is deliberate:
-the default used to be read-only over the <em>entire registry</em>, which is how four
-separate secret leaks became reachable through one unargumented call. Scope is
-the control; the redaction described below is defence in depth beneath it.</p>
+the default used to be read-only over the <em>entire registry</em>, and an interface
+nobody declared is not one an agent should depend on.</p>
 <h2 id="settled--what-it-means-and-what-it-does-not"><code>settled()</code> — what it means, and what it does not</h2>
 <p>After an action, an agent often needs to know when it is safe to look again.
 <strong>If you know what you are waiting for, use <code>when()</code></strong>: it waits for that
@@ -121,8 +122,8 @@ exact condition and is right every time. <code>settled()</code> is for when you 
 //                &#39;share-sync&#39;, &#39;unbound-dom&#39;] }
 </code></pre>
 <p><strong><code>settled: true</code> means exactly this:</strong> at the moment it resolved, tosijs had
-nothing pending <em>that it knows about</em>, and no state this surface can see had
-changed for <code>quietMs</code>. &quot;Nothing pending&quot; is the four items in <code>covers</code>:</p>
+nothing pending <em>that it knows about</em>, and no state had changed for
+<code>quietMs</code>. &quot;Nothing pending&quot; is the four items in <code>covers</code>:</p>
 <table>
 <thead>
 <tr>
@@ -136,7 +137,7 @@ changed for <code>quietMs</code>. &quot;Nothing pending&quot; is the four items 
 </tr>
 <tr>
 <td><code>state-quiet</code></td>
-<td>no visible state changed during the last <code>quietMs</code> — the window starts when you call, never earlier</td>
+<td>no state changed during the last <code>quietMs</code> — the window starts when you call, never earlier</td>
 </tr>
 <tr>
 <td><code>component-renders</code></td>
@@ -182,17 +183,9 @@ Everything else is listed in <code>notCovered</code>, on every result, settled o
 <td><code>unbound-dom</code></td>
 <td>DOM changed outside bindings, CSS transitions and animations, paint</td>
 </tr>
-<tr>
-<td><code>out-of-scope-state</code></td>
-<td>under a manifest only: undeclared state is deliberately not watched, because waiting on it would disclose that it changed</td>
-</tr>
 </tbody></table>
-<p><strong>Under a manifest, only <code>state-quiet</code> is scoped.</strong> <code>state-notifications</code> and
-<code>component-renders</code> are page-wide: tosijs&#39;s notification queue and render
-queue are shared by the whole page, so a render caused by undeclared state can
-delay <code>settled</code>, and on a timeout <code>pending.renders</code> counts it. That reveals
-<em>that</em> something rendered, never which path or what value; if that timing is
-sensitive for your app, do not expose <code>settled</code> to an agent you do not trust.</p>
+<p>Every item is page-wide, under a manifest too: quiet means the app is quiet,
+not only the part of it the manifest declares.</p>
 <p>Each of those is pinned by a test in which <code>settled</code> resolves <strong>true while that
 work is still pending</strong>, so the limits are part of the contract, not a caveat.
 <strong>Pass <code>notCovered</code> on</strong> to whatever trusts the answer (a test runner, a model),
@@ -205,133 +198,48 @@ only for bad options or a surface revoked while waiting. While the page is
 hidden, animation frames stop, so a queued render keeps it unsettled until the
 page is visible again.</p>
 <h2 id="secrets">Secrets</h2>
-<blockquote>
-<p>⚠️ <strong><code>data-tosi-secret</code> is badly named and the name will change.</strong> It marks
-what <em>this library</em> must not copy into a description. It is <strong>not a security
-boundary and cannot be one</strong>: everything it covers is ordinary client-side
-DOM, readable with one <code>querySelector</code> by any script in your origin, any
-extension, and anyone with devtools — whatever tosijs does.</p>
-<p>Worse, <strong>it is an attribute, so it is a signpost.</strong>
-<code>document.querySelectorAll(&#39;[data-tosi-secret]&#39;)</code> hands a reader your own
-curation of which parts of the page you considered sensitive. That judgement
-is work an attacker would otherwise have to do. Nothing here is disclosed
-that was not already reachable — but the marker tells you where to look.</p>
-<p>So: <strong>mark as little as possible, and do not reach for it as protection.</strong>
-The agent surface is a user interface, not a security layer. <code>expose</code>
-curates what an agent may see and depend on, and the CLOSED default sits
-beneath it; keep sensitive data out of the state you expose. This mechanism
-is a courtesy for the case where a description <strong>leaves the origin</strong> (a
-model-context host receiving <code>tosi_describe</code>); against anything running <em>in</em>
-the page it buys you nothing. A rename, and a way to declare withholding in code rather than
-in markup, are planned for 1.12.0.</p>
-</blockquote>
-<p>A path bound to a password field, a <code>cc-*</code> autocomplete, a hidden CSRF token,
-or anything you mark <code>data-tosi-secret</code> is withheld — it reads back as the
-sentinel <code>⟨secret⟩</code> rather than its value:</p>
+<p><strong>The agent surface is a user interface, not a security layer.</strong> <code>expose</code>
+curates what an agent may see and depend on; it does not isolate data. Keep
+sensitive data out of the state you expose: <code>read()</code>, <code>changes()</code> and
+<code>when()</code> return exposed state as it is.</p>
+<p><code>describe()</code> shows what the screen shows. A password field&#39;s record carries
+its kind, name, bound path and geometry, never its value, because the screen
+shows dots:</p>
 <pre><code>input({ type: &#39;password&#39;, bindValue: app.login.password })
 
-agent.read(&#39;app.login.password&#39;)  // &#39;⟨secret⟩&#39;
-agent.read(&#39;app.login&#39;)           // { user: &#39;ada&#39;, password: &#39;⟨secret⟩&#39; }
+agent.describe()  // { tag: &#39;input&#39;, type: &#39;password&#39;, secret: true,
+                  //   value: &#39;⟷ app.login.password&#39;, … }
 </code></pre>
-<p>This applies to what you DID expose (an undeclared path is absent, not
-redacted). It matches the path as it was bound, which makes it a courtesy,
-not a boundary: credentials do not belong in state you expose.</p>
-<p><strong>And <code>describe()</code> withholds the element&#39;s own content, not just its bound
-value.</strong> A secret-marked element — or any element inside a
-<code>data-tosi-secret</code> region — publishes its tag, role, name, bound path and
-geometry, but <em>not</em> its <code>href</code>, <code>placeholder</code>, <code>title</code>/<code>alt</code>-derived name,
-<code>aria-description</code> or a toggle&#39;s <code>checked</code> state. A reset-link token lives in
-an <code>href</code>, not in a bound path, and until 1.10.2 it travelled in cleartext
-beside a <code>text</code> field that had been correctly withheld. The record carries
-<code>secret: true</code> so a consumer can tell suppression from absence.</p>
-<p>An <strong><code>aria-label</code> survives</strong> — it is authored to be announced, and dropping it
-would make every secret control anonymous to assistive tech and to the audit.
-Names survive secrecy; content and live state do not.</p>
-<p><strong>Secrecy is a property of the PATH, not of an element.</strong> Marking one control
-secret withholds that path everywhere it surfaces — <code>read</code>, <code>describe</code>,
-<code>changes</code>, <code>when</code> — including from <em>other</em> elements bound to the same path,
-and from every field beneath it if the path names an object. It is also
-one-way for the session: a path that was ever secret stays secret, because the
-alternative is a window in which it isn&#39;t.</p>
+<p>The same holds for a hidden input (it shows nothing), for a component whose
+own shadow root draws a password field (its value binding sits on the host),
+and for any element you mark <code>data-tosi-secret</code> or that sits inside a marked
+region. Such a record carries <code>secret: true</code> and no value, <code>href</code>,
+<code>placeholder</code>, <code>title</code>/<code>alt</code> name, <code>aria-description</code> or <code>checked</code> state. Its
+<code>aria-label</code> survives, because it is written to be announced. Text gathered
+from an element skips marked regions and <code>aria-hidden</code> subtrees, and a record
+whose text skipped a marked region says <code>textWithheld: true</code>, so the absence
+reads as withheld rather than empty.</p>
 <blockquote>
-<p>⚠️ <strong>The path has to be LEARNED first, and that is where the gap is.</strong>
-tosijs discovers a secret path by finding a secret control and looking for
-the binding that feeds it: on the control, on its immediate parent, through
-a wrapping <code>&lt;label&gt;</code>, on its owning <code>&lt;form&gt;</code>, or across one shadow boundary.
-<strong>Where the binding sits somewhere else, the path is never learned and the
-value reads back in cleartext.</strong> Known-uncovered as of 1.10.2, each verified
-by execution:</p>
-<ul>
-<li>a <strong>custom element</strong> carrying <code>data-tosi-secret</code> inside a bound <code>&lt;form&gt;</code>
-(<code>el.form</code> is undefined on custom elements; a form-associated one keeps its
-owner on <code>internals.form</code>, unreachable from outside) — so an explicit
-marker is currently <em>weaker</em> than the heuristic</li>
-<li>a <strong>shadow component containing a password</strong>, inside a bound <code>&lt;form&gt;</code></li>
-<li>a <strong>light-DOM container two or more levels up</strong> with no <code>&lt;form&gt;</code> between</li>
-</ul>
-<p>Tracked as <a href="https://github.com/tonioloewald/tosijs/issues/41">tosijs#41</a>.</p>
-<p><strong>The reliable form is to mark the element that CARRIES THE BINDING, or any
-ancestor of it</strong> — not the control. Discovery works outward from a secret
-control looking for a binding; marking the <em>binding&#39;s</em> element instead means
-there is nothing to discover.</p>
-<p>⚠️ A previous version of this note said <em>&quot;marking the control itself, or its
-immediate wrapper, works in all of these&quot;</em>. <strong>The first half is false in ALL
-THREE shapes above, and it shipped in 1.10.2.</strong> Verified by executing the
-published build: marking the control returns the value in cleartext for the
-custom element, the shadow component <em>and</em> the two-levels-up container. The
-marker is only a <em>hint to discovery</em>, and discovery is precisely what fails in
-each of these — an explicit marker is weaker than the heuristic, which bullet
-one already said. The &quot;immediate wrapper&quot; half is true only where that
-wrapper happens to BE the bound element, which is the rule above stated in a
-way that holds by accident. <strong>If you marked a control on the strength of the
-old advice, re-check it.</strong></p>
+<p>⚠️ <strong><code>data-tosi-secret</code> is not protection, and the name will change.</strong> What
+it covers is ordinary DOM that any script in your origin can read, and the
+attribute points at what you considered sensitive. It keeps content out of
+a description that <strong>leaves the page</strong> (a model-context host receiving
+<code>tosi_describe</code>). A rename, and a way to declare it in code rather than in
+markup, are planned for 1.12.0.</p>
 </blockquote>
-<p><strong>What this is for, and what it is not.</strong> It is not a defence against script
-running in your page — that code can read the state directly and never asks
-the agent surface. It exists because <code>describe()</code> output is <em>designed to
-leave the machine</em>: it is assembled to be handed to a model, and typically an
-off-device one. So tosijs does not copy a password field&#39;s value, or a marked
-region&#39;s content, into that channel, the way a screen shows dots. That is UI
-fidelity, not a guarantee: declare a manifest, and keep sensitive data out of
-the roots you expose.</p>
-<p><strong>Shadow roots are covered (since 1.10.0).</strong> Every secret scan used to be
-light-DOM only — <code>querySelectorAll</code> and <code>closest</code> both stop at a shadow
-boundary — while the <em>write</em> path deliberately crosses it. So a password
-inside a styled <code>Component</code> wrote to state normally and was never redacted:
-<code>read</code>, <code>changes</code> and <code>describe</code> all returned it in cleartext, against the
-rule above, for anything using the supported shadow-DOM pattern. Three
-things now cross the boundary: the document sweep descends into open shadow
-trees, a <code>[data-tosi-secret]</code> region marks the paths bound <em>inside</em> it (it
-previously withheld rendered content while leaving <code>read()</code> of the same path
-in cleartext — half of what its name promises), and a component that renders
-a secret control marks the path bound on its own <strong>host</strong>, which is where such
-a binding actually lives. Closed shadow roots stay invisible, correctly:
-nothing outside can bind into one either.</p>
+<p>Under a manifest, the map shows the screen too. A binding to an undeclared
+path never appears in it, and every verb refuses that path, but what an
+element renders is shown: text, headings, a link&#39;s destination, a
+contenteditable region&#39;s text and a component that declares a contract appear
+as they do under <code>expose: &#39;all&#39;</code>.</p>
 <blockquote>
-<p><strong>Matching is by spelling, by design (tosijs#32 and #52, out of scope).</strong>
-The path language is deliberately flexible, so one place has several
-spellings, and the surface does not try to make every spelling meet a
-withholding, a declared action or a contract. Each matches the path as it
-was bound or declared. The manifest&#39;s own scope fails closed: a spelling
-its roots were not declared in is refused. The exact shapes, and why, are
-in <a href="https://github.com/tonioloewald/tosijs/blob/main/SECURITY.md#scope-and-what-the-agent-surface-changes-about-it">SECURITY.md, Scope</a>.</p>
-</blockquote>
-<blockquote>
-<p><strong>Scope withholds what tosijs can trace to a path — not text you wrote into
-the page.</strong> Under a manifest, <code>describe()</code>&#39;s structural tier maps headings and
-landmarks. A heading <strong>bound</strong> to an undeclared path (or containing such a
-binding) publishes no text, and its record carries <code>textWithheld: true</code> so the
-absence reads as withheld rather than empty. An <strong>unbound</strong> heading&#39;s text is
-published: it has no path, so there is nothing for scope to check —
-including when the text was interpolated from state at creation time:</p>
-<pre><code>h2(`Reset token: ${app.token.value}`)   // published: a copy, not a binding
-h2({ bindText: &#39;app.token&#39; })          // withheld: scope sees the path
-</code></pre>
-<p>This is deliberate. Withholding every unbound heading under a manifest would
-withhold the page&#39;s structure, which is most of what makes the map useful.
-To keep authored text out, bind it, or mark the heading <code>data-tosi-secret</code> or
-<code>aria-hidden</code>. <code>describe({ structure: false })</code> is <strong>not</strong> an author control —
-it is the describing caller&#39;s option.</p>
+<p><strong>Declared actions and inline contracts match by spelling, by design</strong>
+(tosijs#32 and #52, out of scope). The path language is deliberately
+flexible, so one place has several spellings, and the surface does not try
+to make every spelling meet a declared action or a contract: each matches
+the path as it was declared. The manifest&#39;s own scope fails closed: a
+spelling its roots were not declared in is refused. The exact shapes are in
+<a href="https://github.com/tonioloewald/tosijs/blob/main/SECURITY.md#scope-and-what-the-agent-surface-changes-about-it">SECURITY.md, Scope</a>.</p>
 </blockquote>
 <p>One call is the whole story: where the browser provides a WebMCP host
 (<code>document.modelContext</code>), <code>enableAgentInterface()</code> also registers the
@@ -427,6 +335,6 @@ auto-registration is a convenience over that adapter, not a dependency.</p>
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="../iife.js?v=69e5e45de53f"></script>
+  <script src="../iife.js?v=f335dc30d0c5"></script>
 </body>
 </html>

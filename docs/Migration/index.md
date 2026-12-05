@@ -1,6 +1,6 @@
 # Upgrading and Migration
 
-<!--{ "pin": "bottom", "description": "Upgrading tosijs: the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component's own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." }-->
+<!--{ "pin": "bottom", "description": "Upgrading tosijs: the 1.11.0 agent-surface change (read() returns exposed state as it is; the map shows the screen), the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component's own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." }-->
 
 In a nutshell:
 
@@ -12,6 +12,37 @@ In a nutshell:
 should be the module names.
 
 > Please [let me know](https://discord.gg/ramJ9rgky5) if there are any issues.
+
+# Upgrading to 1.11.0
+
+The agent surface is a user interface, not a security layer, and 1.11.0
+removes the parts that behaved as if it were one. Nothing changes unless you
+call `enableAgentInterface()`, `webmcpAdapter()` or `setContractValidator()`.
+
+- **`read()`, `changes()` and `when()` return exposed state as it is.** A path
+  bound to a password field used to read back as `⟨secret⟩`; it now returns
+  the value. If credentials live under a root you expose, move them out of it,
+  or out of the manifest: the manifest is what decides what an agent may read.
+- **`describe()` decides what to withhold from the element.** A password
+  field, a hidden input, a component whose own shadow root draws a password
+  field, and anything marked `data-tosi-secret` keep their value off the map,
+  as before. An element that merely renders such a value (a mirror, a label)
+  now shows what it renders, and an `autocomplete="cc-…"` or
+  `one-time-code` field is no longer treated as secret. A password field
+  wrapped in a `<label>` now has its label, and a button holding a hidden
+  input keeps its text.
+- **Under a manifest, the map shows the screen.** Links, contenteditable
+  regions, components that declare a contract, and text that renders
+  undeclared state appear as they do under `expose: 'all'`. An undeclared
+  path still never appears, and every verb still refuses it.
+- **`settled()` waits for all state to go quiet**, not only declared state,
+  and `notCovered` no longer lists `out-of-scope-state`.
+- **WebMCP: `tosi_write` registers wherever the surface allows writes**
+  (`expose: { roots, write: true }` or `expose: 'all'`). `allowWrites` is
+  accepted and does nothing; `allowReads` is gone (a closed surface had
+  nothing to read). If you passed `allowReads` from TypeScript, delete it.
+- **`setContractValidator(v, { final: true })` no longer locks.** A later
+  replacement warns, as any replacement does, instead of throwing.
 
 # Upgrading to 1.10.14
 

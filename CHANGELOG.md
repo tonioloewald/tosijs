@@ -6,6 +6,74 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 For releases before 1.6.0, see the git history (`git log`) and tags.
 
+## [1.11.0] - 2026-12-05
+
+The agent surface stops behaving like a security layer, because it is not
+one (`DECISIONS.md`, 2026-12-05). About 1,200 lines of hardening that
+earlier reviews added go, two UI bugs that hardening caused are fixed, and
+`describe()` shows what the screen shows.
+
+### Security
+
+- **`read()`, `changes()` and `when()` no longer withhold a path bound to a
+  password field.** They returned `⟨secret⟩` for a path learned from the
+  page (a password field, an `autocomplete` credential, a hidden input, a
+  `data-tosi-secret` region), and now return exposed state as it is. No
+  vulnerability is fixed and there is no advisory: this removes a
+  convenience. Affected: anyone on 1.8.0 to 1.10.15 who relied on the
+  sentinel to keep a credential that lives under an exposed root away from
+  an agent. Move it out of the exposed roots; the manifest decides what an
+  agent may read (`SECURITY.md` § Scope). `describe()` still keeps a
+  password field's value, a hidden input's value and a marked region's
+  content off the map.
+
+### Changed
+
+- **`describe()` decides what to withhold from the element, never from a
+  learned path.** Withheld: the value of a password field, a hidden input, a
+  component whose own shadow root draws a password field (on its host; new),
+  and anything marked `data-tosi-secret` or inside a marked region. An
+  element that renders such a value (a mirror, a label) shows what it
+  renders. `autocomplete="cc-…"`, `one-time-code`, `current-password` and
+  `new-password` no longer mark a field secret: the screen shows what was
+  typed.
+- **Under a manifest, the map shows the screen.** Links, contenteditable
+  regions, components that declare a contract, text that renders undeclared
+  state and an unbound control's live value now appear, as under
+  `expose: 'all'`. An undeclared path still never appears, and every verb
+  still refuses it.
+- **Text in the map skips `aria-hidden` subtrees** as well as marked
+  regions, the way assistive tech reads the page.
+- **`settled()` waits for all state to go quiet**, not only declared state,
+  and `notCovered` no longer lists `out-of-scope-state`.
+- **WebMCP: `tosi_write` registers wherever the surface allows writes**
+  (`describe().writable`: a manifest with `write: true`, or `expose: 'all'`).
+  `allowWrites` is accepted and does nothing.
+- **`setContractValidator(v, { final: true })` no longer locks the
+  validator.** A later replacement warns, as every replacement does; code in
+  your page could replace it regardless. The option is accepted and does
+  nothing.
+- **No document sweep on every call.** Every verb used to scan the whole
+  document for secret controls first, measured at about 350 µs at 2,000
+  elements and 1–2 ms at 7,000 in Chromium, per call.
+- **Smaller.** Gzipped, against 1.10.15: `module.js` −1,554 B, `main.js`
+  −1,565 B, `index.js` −204 B, `core.js` −201 B (the validator lock).
+
+### Fixed
+
+- **A password field wrapped in a `<label>` had no name on the map**
+  (`<label>Password <input type=password></label>`), while the same idiom
+  named a text field. It is named now.
+- **A button holding a hidden input lost its text**:
+  `button(span('Sign in'), input({ type: 'hidden' }))` came out with no text
+  and `textWithheld: true`. It reads "Sign in".
+
+### Removed
+
+- **`WebMCPAdapterOptions.allowReads`.** It published `tosi_read` and
+  `tosi_changes` on a closed surface, which refuses every path. A TypeScript
+  caller passing it gets a type error; delete it.
+
 ## [1.10.15] - 2026-12-05
 
 Two path-engine fixes, the engine's read and write walks merged into one, and

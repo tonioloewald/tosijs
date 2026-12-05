@@ -24,7 +24,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="doc-system.css?v=69e5e45de53f" data-tosi-doc-system />
+  <link rel="stylesheet" href="doc-system.css?v=f335dc30d0c5" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Contract Validation — tosijs</title>
   <meta name="description" content="shared zero-dependency contract validation: the structural JSON-Schema subset (type/enum/const) plus the pluggable full-schema validator, used by component value contracts and inline element contracts alike." />
@@ -36,13 +36,13 @@
   <meta property="og:description" content="shared zero-dependency contract validation: the structural JSON-Schema subset (type/enum/const) plus the pluggable full-schema validator, used by component value contracts and inline element contracts alike." />
   <meta property="og:url" content="https://tosijs.net/contract-check/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Contract Validation","description":"shared zero-dependency contract validation: the structural JSON-Schema subset (type/enum/const) plus the pluggable full-schema validator, used by component value contracts and inline element contracts alike.","url":"https://tosijs.net/contract-check/","inLanguage":"en","dateModified":"2026-11-27T10:32:44+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Contract Validation","description":"shared zero-dependency contract validation: the structural JSON-Schema subset (type/enum/const) plus the pluggable full-schema validator, used by component value contracts and inline element contracts alike.","url":"https://tosijs.net/contract-check/","inLanguage":"en","dateModified":"2026-12-05T10:26:41.430Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"One User Interface","item":"https://tosijs.net/one-user-interface/"},{"@type":"ListItem","position":2,"name":"Contract Validation","item":"https://tosijs.net/contract-check/"}]}</script>
   <link rel="icon" href="favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="docs.json?v=4bcf910d06d3" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="docs.json?v=b87b1fb848bd" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="contract-check.ts">
 <h1 id="contract-validation">Contract Validation</h1>
 <p>Contracts (a component&#39;s <code>static contract</code>, an element&#39;s inline <code>contract</code>)
@@ -90,24 +90,21 @@ told you to pass tosijs-schema&#39;s <code>validate</code> in directly, which is
 validator. Affects 1.8.0 to 1.10.12; if you registered a validator that
 returns a boolean, upgrade, and make it strict.</p>
 </blockquote>
-<h2 id="the-plug-is-a-security-boundary">The plug is a security boundary</h2>
-<p>It is process-global: whoever calls it last decides what &quot;valid&quot; means for
-the whole app — including code you did not write but did bundle. So:</p>
+<h2 id="the-plug-is-process-global">The plug is process-global</h2>
+<p>Whoever calls it last decides what &quot;valid&quot; means for the whole app. So:</p>
 <ul>
-<li><strong>Replacing an installed validator warns</strong>, loudly, naming what was
-swapped for what. Removing one (<code>setContractValidator(null)</code>) warns too:
-uninstalling enforcement is the same event wearing a different hat.</li>
+<li><strong>Replacing an installed validator warns</strong>, naming what was swapped for
+what. Removing one (<code>setContractValidator(null)</code>) warns too: uninstalling
+enforcement is the same event wearing a different hat.</li>
 <li><strong><code>getContractValidator()</code></strong> reads back what is actually installed, so an
 app, a test, or an audit can assert on it rather than assume.</li>
-<li><strong><code>setContractValidator(yourValidator, { final: true })</code></strong> locks it: any later
-attempt to replace or remove it <strong>throws</strong> instead of warning. Lock in
-your own startup path and no dependency can downgrade you afterwards.</li>
 </ul>
 <p>Re-registering the <em>same</em> function is a no-op (a module evaluated twice, or
-hot reload, must not trip the lock).</p>
+hot reload). The built-in subset keeps running whatever happens here.</p>
 <blockquote>
-<p>The built-in subset keeps running whatever happens here, so the worst a
-hostile replacement can do is a downgrade, not a bypass.</p>
+<p><strong><code>{ final: true }</code> is a no-op since 1.11.0.</strong> It made a later replacement
+throw, as a defence against code in your own bundle; code in your page can
+change what it likes, so the lock defended nothing. The warning above stays.</p>
 </blockquote>
 
   </article>
@@ -186,6 +183,6 @@ hostile replacement can do is a downgrade, not a bypass.</p>
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="iife.js?v=69e5e45de53f"></script>
+  <script src="iife.js?v=f335dc30d0c5"></script>
 </body>
 </html>

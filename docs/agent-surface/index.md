@@ -24,9 +24,9 @@ host, you see exactly what would register.
 **What actually publishes depends on the posture**, because publishing to a
 WebMCP host hands the surface to a different principal. A closed (default)
 surface publishes only the introspection pair — declaring
-`expose: { roots }` (or `expose: 'all'`, or `webmcp: { allowReads: true }`)
-is what says "yes, publish a read of this". `tosi_write` needs
-`allowWrites`, which is why it appears on this page — see
+`expose: { roots }` (or `expose: 'all'`) is what says "yes, publish a read of
+this", and `tosi_write` registers where the surface allows writes
+(`write: true` in the manifest, or `expose: 'all'`) — see
 [Trust](/trust-and-transports/).
 
 ```js
@@ -234,18 +234,16 @@ channel.)
 
 ### Exposure tiers (what "or what the programmer explicitly tells it" means)
 
-> **`expose` scopes the MAP as well as the state** (changed in 1.9.0 — it used
-> to scope state only, and this callout used to say so). An element earns a
-> place in `describe().wiring` by being _declared_: bound to an in-scope path,
-> or carrying an in-scope handler. Merely existing in the DOM is not enough, so
-> an undeclared link's `href`, an undeclared region's contenteditable text, a
-> private component's contract, and any label or heading rendering a value
-> `read()` refuses are all **absent** rather than redacted.
->
-> The old split — state scoped, map global — is what made four secret leaks
-> reachable: the map is assembled to be handed to a model, so "it's only the
-> DOM" was never only the DOM. `describe({ scope: el })` remains the DOM knob
-> for narrowing to a subtree; `expose` now governs both.
+> **`expose` lists state and actions; the map shows the screen** (1.11.0).
+> An undeclared path never appears in `describe()`, and every verb refuses
+> it. What an element renders is on the screen, so it is on the map: a link's
+> `href`, a contenteditable region's text, a component that declares a
+> contract, and a label or heading that renders undeclared state. A password
+> field, a hidden input and anything marked `data-tosi-secret` keep their
+> content off it, as a screen shows dots. (1.9.0 to 1.10.15 withheld all of
+> those under a manifest, treating the map as a disclosure channel; the agent
+> surface is a user interface, not a security layer.) `describe({ scope: el })`
+> remains the DOM knob for narrowing to a subtree.
 >
 > Two more facts worth stating plainly. `enableAgentInterface()` installs
 > `globalThis.tosiAgent` unless you pass `global: false` — that global is a

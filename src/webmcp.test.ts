@@ -48,33 +48,33 @@ describe('webmcpTools — the tools write themselves', () => {
     expect(names).toContain('tosi_act_mcpApp_addItem') // derived, not declared
   })
 
-  test('write tool: EXPLICIT consent only — never inferred from a mode', async () => {
+  test('write tool: registered exactly where the surface allows writes', async () => {
     tosi({ mcpGate: { x: 1, go() {} } })
     await updates()
-    // 1.8.0: introspection mode is no longer consent to publish an
-    // unvalidated write endpoint to the browser's tool registry
+    // 1.11.0: the surface's own grant decides, and `allowWrites` is a no-op
+    const hasWrite = (agent: any, options = {}) =>
+      webmcpTools(agent, options).some((t) => t.name === 'tosi_write')
     const dev = (current = enableAgentInterface({
       global: false,
       expose: 'all',
     }))
-    expect(webmcpTools(dev).some((t) => t.name === 'tosi_write')).toBe(false)
-    expect(
-      webmcpTools(dev, { allowWrites: true }).some(
-        (t) => t.name === 'tosi_write'
-      )
-    ).toBe(true)
+    expect(hasWrite(dev)).toBe(true)
     dev.disable()
+
+    const writing = (current = enableAgentInterface({
+      global: false,
+      expose: { roots: ['mcpGate'], write: true },
+    }))
+    expect(hasWrite(writing)).toBe(true)
+    writing.disable()
 
     const prod = (current = enableAgentInterface({
       global: false,
       expose: { roots: ['mcpGate'], actions: ['mcpGate.go'] },
     }))
-    expect(webmcpTools(prod).some((t) => t.name === 'tosi_write')).toBe(false)
-    expect(
-      webmcpTools(prod, { allowWrites: true }).some(
-        (t) => t.name === 'tosi_write'
-      )
-    ).toBe(true)
+    expect(hasWrite(prod)).toBe(false)
+    // the old option no longer publishes a tool the surface would refuse
+    expect(hasWrite(prod, { allowWrites: true })).toBe(false)
     // manifest mode still gets its declared action as a named tool
     expect(
       webmcpTools(prod).some((t) => t.name === 'tosi_act_mcpGate_go')
@@ -346,13 +346,12 @@ describe('B5: advertise only what the surface will execute', () => {
 })
 
 describe('SEC-7: an unscoped read-only surface publishes no read tools', () => {
-  test('read/changes need a declared scope — or explicit allowReads', async () => {
+  test('read/changes need a declared scope', async () => {
     tosi({ sec7: { x: 1 }, sec7Private: { token: 'CSRF-TOKEN-123' } })
     await updates()
-    // the no-options default is CLOSED as of 1.9.0. This gate predates that
-    // and was the ONLY thing between a bare enable and the whole registry
-    // reaching a model-context host; it stays, because `allowReads` can still
-    // open it and because publication and verbs are separate decisions.
+    // the no-options default is CLOSED as of 1.9.0, so its read tools would
+    // refuse every path: they are not published (1.11.0 dropped `allowReads`,
+    // which published them anyway)
     const bare = (current = enableAgentInterface({
       global: false,
       quiet: true,
@@ -362,17 +361,8 @@ describe('SEC-7: an unscoped read-only surface publishes no read tools', () => {
     expect(bareNames).toContain('tosi_surface')
     expect(bareNames).not.toContain('tosi_read')
     expect(bareNames).not.toContain('tosi_changes')
-    // and the verb now refuses too — this USED to read the token back in
-    // cleartext, documented as "a PUBLICATION gate, not a verb gate". With a
-    // closed default the two agree, so `allowReads` below re-publishes a tool
-    // over a surface that still exposes nothing.
+    // the verb refuses too: publication and verbs agree
     expect(() => bare.read('sec7Private.token')).toThrow(/not exposed/)
-    // …and the author can still opt in deliberately
-    const consenting = webmcpTools(bare, { allowReads: true }).map(
-      (t) => t.name
-    )
-    expect(consenting).toContain('tosi_read')
-    expect(consenting).toContain('tosi_changes')
     bare.disable()
 
     // declaring what's exposed re-enables them: reads are now bounded
@@ -448,16 +438,16 @@ describe('SEC-11: revocation must not be a claim the host cannot keep', () => {
     const host = { registerTool: (tool: any) => live.set(tool.name, tool) }
     current = enableAgentInterface({
       global: false,
-      expose: 'all',
-      webmcp: { modelContext: host, allowWrites: true },
+      expose: { roots: ['sec11Narrow'], write: true },
+      webmcp: { modelContext: host },
     })
     expect(live.has('tosi_write')).toBe(true)
 
-    // the same surface re-enabled WITHOUT write consent: the host has no
-    // unregisterTool, so "revoked" would otherwise mean "still callable"
+    // re-enabled WITHOUT the write grant: the host has no unregisterTool, so
+    // "revoked" would otherwise mean "still callable"
     current = enableAgentInterface({
       global: false,
-      expose: 'all',
+      expose: { roots: ['sec11Narrow'] },
       webmcp: { modelContext: host },
     })
     expect(current.webmcp?.tools).not.toContain('tosi_write')
@@ -481,23 +471,24 @@ describe('SEC-11: revocation must not be a claim the host cannot keep', () => {
     }
     current = enableAgentInterface({
       global: false,
-      expose: 'all',
-      webmcp: { modelContext: host, allowWrites: true },
+      expose: { roots: ['sec11Once'], write: true },
+      webmcp: { modelContext: host },
     })
     const { errors } = captured(() => {
       current = enableAgentInterface({
         global: false,
-        expose: 'all',
+        expose: { roots: ['sec11Once'] },
         webmcp: { modelContext: host },
       })
     })
     // the tool really is stranded — say so instead of quietly delisting it
     expect(errors.some((e) => /CANNOT REVOKE.*tosi_write/.test(e))).toBe(true)
     expect(current!.webmcp?.tools).not.toContain('tosi_write')
-    // stranded, but not a hole: it is late-bound, so the surface still rules
+    // stranded, but late-bound: the current surface rules, and it refuses
     expect(() =>
       live.get('tosi_write').execute({ path: 'sec11Once.x', value: 2 })
-    ).not.toThrow()
+    ).toThrow(/reading only/)
+    expect(current!.read('sec11Once.x')).toBe(1)
   })
 })
 

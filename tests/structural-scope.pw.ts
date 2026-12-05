@@ -10,10 +10,9 @@ import { join } from 'path'
  * `getBoundingClientRect`, which is validating the fix with a stub of the
  * thing that hid the bug. Here real layout supplies the geometry.
  *
- * Pins both halves of the documented boundary (Secrets, agent.ts): scope
- * withholds a heading BOUND to an undeclared path, and says so with
- * `textWithheld`; it cannot see an UNBOUND heading's text, and the author's
- * `data-tosi-secret` still withholds that.
+ * Pins what the docs say (Secrets, agent.ts): a heading shows what the screen
+ * shows, bound to an undeclared path or not, and the PATH never appears; the
+ * author's `data-tosi-secret` and `aria-hidden` withhold a heading's text.
  */
 
 const moduleSource = readFileSync(
@@ -21,7 +20,7 @@ const moduleSource = readFileSync(
   'utf-8'
 )
 
-test('structural headings under a manifest: bound is withheld and marked, unbound is published', async ({
+test('structural headings under a manifest show what the screen shows', async ({
   page,
 }) => {
   await page.route('**/__tosi-test/module.js', (route) =>
@@ -76,18 +75,17 @@ test('structural headings under a manifest: bound is withheld and marked, unboun
   // POSITIVE CONTROL: real layout put the tier on the map at all
   expect(byId('st-plain')?.text).toBe('Plain Section')
   expect(byId('st-plain')?.textWithheld).toBeUndefined()
-  // bound to an undeclared path: withheld, and marked as withheld
-  expect(byId('st-bound')).toBeDefined()
-  expect(byId('st-bound')?.text).toBeUndefined()
-  expect(byId('st-bound')?.textWithheld).toBe(true)
-  // unbound copy: published — the documented limit of scope
+  // bound to an undeclared path: the text on screen, and never the path
+  expect(byId('st-bound')?.text).toBe('sk-BROWSER-STRUCT')
+  expect(byId('st-bound')?.textWithheld).toBeUndefined()
+  expect(json).not.toContain('stPriv.key')
+  // an unbound copy is published the same way
   expect(byId('st-copied')?.text).toBe('Copied sk-BROWSER-STRUCT')
   // the author's marker still withholds unbound text
   expect(json).not.toContain('MARKED-STRUCT')
   expect(byId('st-marked')?.textWithheld).toBe(true)
   // aria-hidden: hidden from assistive tech means hidden here, in a real engine
   expect(json).not.toContain('HIDDEN-STRUCT')
-  // the landmark is mapped, but carries none of its bound child's value
+  // the landmark is mapped as structure
   expect(byId('st-section')).toBeDefined()
-  expect(JSON.stringify(byId('st-section'))).not.toContain('sk-BROWSER-STRUCT')
 })

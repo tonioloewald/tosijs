@@ -94,18 +94,42 @@ what the screen shows (a password field's dots); and the path engine's
 prototype guards, which protect the library from every caller (share, sync,
 the proxy).
 
-Hardening added by earlier reviews that treated the surface as a security
-boundary is to be stripped (owner, 2026-12-05). The inventory and the
-decisions it needs are board #4795; until it lands, `SECURITY.md` describes
-what 1.10.15 does.
+**Stripped in 1.11.0** (owner, 2026-12-05, board #4795: "All your suggestions
+… including versioning seem solid to me so consider this a go"). The hardening
+earlier reviews added on the theory that the surface was a boundary went:
+paths learned from the DOM and withheld from `read()`/`changes()`/`when()`
+as `⟨secret⟩`, the per-verb document sweep, shadow-crossing scans, text
+withheld because it rendered undeclared state, the scoped `settled()` window,
+`allowReads`, and the validator's `final` lock. About 1,200 lines of
+`agent.ts`. The decisions it took:
 
-## Unbound structural text is published under a manifest (b17d53d)
+1. **A manifest lists state and actions; the map shows the screen.** Under a
+   manifest an undeclared path never appears in `describe()` and every verb
+   refuses it, but links, contenteditable regions, components that declare a
+   contract, and text that renders undeclared state are on the map, as on
+   screen. This replaces "Unbound structural text is published under a
+   manifest" (b17d53d), which framed scope as withholding traceable text.
+2. **A component whose own shadow root draws a password field is masked on
+   its host**, element-locally: one level, no path learned.
+3. **`tosi_write` registers wherever the surface allows writes**
+   (`describe().writable`); `allowWrites` is a no-op, and `allowReads` is
+   gone.
+4. **Kept for now:** a hidden input's value stays off the map (it shows
+   nothing), and the WebMCP revocation stubs stay until a survey of which
+   hosts can unregister a tool.
+5. **A minor, 1.11.0**, because `read`/`changes`/`when` return what they used
+   to withhold. It supersedes #4793, which parked the question for 2.0.
 
-Scope withholds what tosijs can trace to a path. An unbound heading's text has
-no path, including text interpolated from state at creation time, so it is
-published as authored structure; failing closed would withhold the page's
-structure. The author's controls are binding it, `data-tosi-secret` or
-`aria-hidden`. Documented in *Secrets* (`src/agent.ts`).
+## Under a manifest, the map shows the screen (1.11.0)
+
+Scope decides which paths are part of the interface; it does not withhold
+what the page displays. A heading, a label or a mirror that renders
+undeclared state shows that text, as the screen does, and the undeclared
+PATH never appears (decision 1 above; this replaced b17d53d's "unbound
+structural text is published", which drew the line at whether text could be
+traced to a path). The author's controls for keeping displayed text off the
+map are `data-tosi-secret` and `aria-hidden`. Documented in *Secrets*
+(`src/agent.ts`).
 
 ## No `sideEffects` array in `package.json`
 

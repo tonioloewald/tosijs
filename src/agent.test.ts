@@ -14,27 +14,12 @@ import { bind, on } from './bind'
 import { bindings } from './bindings'
 import { auditAccessibility } from './audit'
 
-// the sentinel is internal; the test asserts on its literal text on purpose
-// — if that string ever changes, a consumer's redaction check changes too
-const SECRET_SENTINEL_TEXT = '⟨secret⟩'
-
 let current: ReturnType<typeof enableAgentInterface> | undefined
 afterEach(() => {
   current?.disable()
   current = undefined
-  /*
-   * REMOVE SECRET-BEARING CONTROLS BETWEEN TESTS.
-   *
-   * `refreshSecretPaths()` rescans the WHOLE document before every read, and
-   * `secretPaths` lives for the process — so a password field left appended by
-   * one test keeps registering its path for every test after it. That is a
-   * guard passing for the wrong reason, and it is the same hazard `M5` just
-   * fixed for `warnDeprecated`'s latch: cross-test state that makes an
-   * assertion look verified while proving nothing.
-   *
-   * Neighbouring tests each did `field.remove()` by hand; doing it here means
-   * a new test cannot forget.
-   */
+  // EMPTY THE PAGE BETWEEN TESTS: describe() walks the whole document, so an
+  // element one test left behind would turn up in the next test's map
   document.body.replaceChildren()
 })
 
@@ -1038,18 +1023,17 @@ describe('the posture: safe by default, full access behind one line', () => {
     expect(open.describe().wiring.length).toBeGreaterThan(0)
   })
 
-  test('suppression is MARKED, so it does not read as absence', async () => {
+  test('a password field withholds its value; a mirror shows what it renders', async () => {
     /*
-     * The CHANGELOG promises a suppressed harvest keeps `secret: true`. That
-     * held only for elements whose secrecy comes from their own kind (a
-     * password input, a `data-tosi-secret` node) — `describeElement` sets the
-     * flag there. An element merely BOUND to a secret path is not a secret
-     * control, so its text was correctly withheld while the record said
-     * nothing: an agent could not tell "no text" from "text withheld".
+     * describe() shows what the screen shows (1.11.0). The password field
+     * shows dots, so its record carries the path and no value. A div that
+     * renders the same state as text shows that text on screen, so its record
+     * shows it too: secrecy is decided by the element, never learned from a
+     * path (DECISIONS.md, "The agent surface is a user interface").
      */
-    tosi({ mark: { token: 'eyJ-MARK-SECRET' } })
+    tosi({ mark: { token: 'eyJ-MARK-VISIBLE' } })
     await updates()
-    const pw = elements.input({ type: 'password' })
+    const pw = elements.input({ type: 'password', id: 'mark-pw' })
     document.body.append(pw)
     bind(pw, 'mark.token', bindings.value)
     const mirror = elements.div({ id: 'mark-mirror' })
@@ -1066,31 +1050,27 @@ describe('the posture: safe by default, full access behind one line', () => {
       global: false,
       expose: 'all',
     }))
-    const rec = (agent.describe().wiring as any[]).find(
-      (w) => w.id === 'mark-mirror'
-    )
-    expect(rec).toBeDefined() // the element is still ON the map
-    expect(JSON.stringify(rec)).not.toContain('eyJ-MARK-SECRET')
-    expect(rec.secret).toBe(true) // …and says why its content is missing
+    const wiring = agent.describe().wiring as any[]
+    const pwRec = wiring.find((w) => w.id === 'mark-pw')
+    expect(pwRec.secret).toBe(true)
+    expect(pwRec.value).toBe(`${BOUND_TWO_WAY} mark.token`)
+    const mirrorRec = wiring.find((w) => w.id === 'mark-mirror')
+    expect(mirrorRec.secret).toBeUndefined()
+    expect(mirrorRec.text).toBe('eyJ-MARK-VISIBLE')
   })
 
-  test('a MANIFEST closes the DOM walk too, not just the closed default', async () => {
+  test('a manifest lists state and actions; the map shows the screen', async () => {
     /*
-     * Re-review B-1 — the manifest twin of the closed-posture fixture above.
-     *
-     * The first fix put ONE gate on the walk keyed to `closed`, and I asserted
-     * in the commit message that this was the durable fix because it could not
-     * drift out of sync. It was durable for exactly one posture. The MANIFEST
-     * posture — the one the docs call the production floor, and the one where
-     * `tosi_read` is actually published — kept handing over a token in an
-     * href, a user's live contenteditable text, a private component's action
-     * namespace, and the rendered text of a binding `read()` refuses.
-     *
-     * Nothing broke when this was gated because no test exercised these shapes
-     * under a manifest at all: both were tested only under `expose: 'all'`.
-     * That absence is what this test is.
+     * Owner, 2026-12-05. Under a manifest, a binding to an undeclared path
+     * never appears in the map and every verb refuses the path. What an
+     * element RENDERS is on the screen, so it is on the map: a link's
+     * destination, a contenteditable region's text, a component that declares
+     * a contract, and text that renders undeclared state. 1.9.0 to 1.10.15
+     * withheld all four under a manifest (re-review B-1), treating the map as
+     * a disclosure channel; the surface is a user interface, not a security
+     * layer.
      */
-    tosi({ mApp: { cart: 2 }, mPriv: { csrf: 'CSRF-TOKEN-8f31' } })
+    tosi({ mApp: { cart: 2 }, mPriv: { csrf: 'CSRF-RENDERED-8f31' } })
     await updates()
     const declared = elements.input({ id: 'm-declared' })
     const link = elements.a(
@@ -1101,17 +1081,9 @@ describe('the posture: safe by default, full access behind one line', () => {
       { id: 'm-draft', contentEditable: 'true' },
       'patient SSN 123-45-6789'
     )
-    // bound to an UNDECLARED path: its rendered text is a value read() refuses
+    // bound to an UNDECLARED path alone: not part of the interface
     const mirror = elements.div({ id: 'm-mirror' })
-    /*
-     * The element that makes the GUARD matter, as opposed to the `wired`
-     * gates: bound to a DECLARED path (so it legitimately earns a place on the
-     * map) AND to an undeclared one whose value it renders as text. The `wired`
-     * gates cannot drop this — it is properly in scope — so only a guard that
-     * can SEE the out-of-scope binding stops its text going out. `boundPaths`
-     * is built after the publishing loop's `if (!inScope) continue`, so the
-     * guard was blind to precisely that binding.
-     */
+    // bound to a DECLARED path, and rendering an undeclared one as text
     const both = elements.div({ id: 'm-both' })
     document.body.append(declared, link, draft, mirror, both)
     bind(declared, 'mApp.cart', bindings.value)
@@ -1126,13 +1098,12 @@ describe('the posture: safe by default, full access behind one line', () => {
         el.textContent = v
       },
     })
-    // a self-declaring PRIVATE component: its contract is the component
-    // author's declaration, not the app author's grant
+    // a component that declares a contract announces itself to the surface
     const { Component } = await import('./component')
     class MPriv extends (Component as any) {
       static preferredTagName = 'm-priv-widget'
       static contract = {
-        description: 'internal admin panel — MANIFEST-KILL-SWITCH',
+        description: 'admin panel — MANIFEST-WIDGET',
         actions: { wipe: {} },
       }
       content = null
@@ -1154,29 +1125,19 @@ describe('the posture: safe by default, full access behind one line', () => {
     }))
     expect(agent.describe().exposure).toBe('manifest')
     expect(() => agent.read('mPriv.csrf')).toThrow(/not exposed/)
-    const json = JSON.stringify(agent.describe())
-    // …and describe() must agree with read(), through tosi_describe, which is
-    // published in EVERY posture
-    for (const leak of [
-      'RESET-TOKEN',
-      '123-45-6789',
-      'CSRF-TOKEN-8f31',
-      'mPriv.csrf',
-      'MANIFEST-KILL-SWITCH',
-    ]) {
-      expect(json).not.toContain(leak)
+    const description = agent.describe()
+    const json = JSON.stringify(description)
+    // an undeclared PATH never appears
+    expect(json).not.toContain('mPriv.csrf')
+    // what the screen shows does
+    for (const shown of ['RESET-TOKEN', '123-45-6789', 'MANIFEST-WIDGET']) {
+      expect(json).toContain(shown)
     }
-    // the dual-bound element IS on the map (its declared binding earns that)
-    // — with its out-of-scope value withheld, which is the guard's job
-    const bothRec = (agent.describe().wiring as any[]).find(
-      (w) => w.id === 'm-both'
-    )
-    expect(bothRec).toBeDefined()
-    expect(JSON.stringify(bothRec)).not.toContain('CSRF-TOKEN-8f31')
-    // POSITIVE CONTROL: the declared root is still fully described, so the
-    // assertions above are about scope and not about an empty map
+    const byId = (id: string) =>
+      (description.wiring as any[]).find((w) => w.id === id)
+    expect(byId('m-both')?.text).toBe('CSRF-RENDERED-8f31')
+    expect(byId('m-mirror')).toBeUndefined()
     expect(json).toContain('mApp.cart')
-    expect((agent.describe().wiring as any[]).length).toBeGreaterThan(0)
   })
 
   test('aria-labelledby/describedby cannot launder a secret', async () => {
@@ -1224,27 +1185,22 @@ describe('the posture: safe by default, full access behind one line', () => {
     expect(json).toContain('ARIA-ORDINARY')
   })
 
-  test('every accessible-name source obeys secrecy and scope', async () => {
+  test('every accessible-name source skips a marked region; scope does not hide a label', async () => {
     /*
-     * Round 3, B-1. `record.label` has THREE sources and the previous round
-     * guarded exactly one. `associatedLabel()` — `<label for=…>` and a
-     * wrapping `<label>`, the most common naming idiom in real HTML — had no
-     * guard of any kind, and `harvestWouldLeak` could never have caught it:
-     * its DOM arm is a SUBTREE query on an `<input>`, which has no children.
-     *
-     * All three sources now run through one `ContentGuard` threaded into
-     * `describeElement`, rather than a fourth per-site restatement. This is
-     * the matrix: {label[for], wrapping label, aria-labelledby,
-     * aria-describedby} × {out-of-scope, secret}.
+     * Round 3, B-1 made all four name sources ({label[for], wrapping label,
+     * aria-labelledby, aria-describedby}) obey secrecy AND scope. Since 1.11.0
+     * they obey secrecy only, decided from the element: a label shows what the
+     * screen shows, including text that renders undeclared state, and skips a
+     * `data-tosi-secret` region inside it.
      */
-    tosi({ nApp: { qty: 1 }, nPriv: { tok: 'NAME-SCOPE-LEAK' } })
+    tosi({ nApp: { qty: 1 }, nPriv: { tok: 'NAME-RENDERED' } })
     await updates()
     const mk = (id: string, path: string) => {
       const s = elements.span({ id })
       bind(s, path, bindings.text)
       return s
     }
-    // (a) label[for] wrapping a span bound OUT OF SCOPE
+    // (a) label[for] wrapping a span that renders an undeclared path
     const la = elements.label('Qty ', mk('n-a', 'nPriv.tok'))
     la.setAttribute('for', 'n-in-a')
     const ia = elements.input({ id: 'n-in-a' })
@@ -1256,7 +1212,6 @@ describe('the posture: safe by default, full access behind one line', () => {
     // (c) aria-labelledby, (d) aria-describedby
     const ic = elements.input({ id: 'n-in-c', 'aria-labelledby': 'n-c' })
     const idd = elements.input({ id: 'n-in-d', 'aria-describedby': 'n-d' })
-    // POSITIVE CONTROL: an ordinary label must still name its control
     const lok = elements.label('Ordinary Name ', elements.input({ id: 'n-ok' }))
     document.body.append(
       la,
@@ -1278,61 +1233,30 @@ describe('the posture: safe by default, full access behind one line', () => {
       global: false,
       expose: { roots: ['nApp'] },
     }))
-    const json = JSON.stringify(agent.describe())
+    const description = agent.describe()
+    const json = JSON.stringify(description)
     expect(() => agent.read('nPriv.tok')).toThrow(/not exposed/)
-    // no name source may carry it out
-    expect(json).not.toContain('NAME-SCOPE-LEAK')
-    // …and the author's own opt-in holds in every posture
+    const byId = (id: string) =>
+      (description.wiring as any[]).find((w) => w.id === id)
+    // a name is what the screen shows; the undeclared PATH stays out
+    expect(byId('n-in-a')?.label).toBe('Qty NAME-RENDERED')
+    expect(byId('n-in-c')?.label).toBe('NAME-RENDERED')
+    expect(byId('n-in-d')?.description).toBe('NAME-RENDERED')
+    expect(json).not.toContain('nPriv.tok')
+    // the author's own opt-in holds in every posture
+    expect(byId('n-in-b')?.label).toBe('Key:')
     expect(json).not.toContain('NAME-SECRET-LEAK')
-    // POSITIVE CONTROL — without this, breaking the name harvest outright
-    // would pass every assertion above
     expect(json).toContain('Ordinary Name')
   })
 
-  test('a wired ancestor cannot publish a bound DESCENDANT it may not read', async () => {
+  test('the structural tier obeys secrecy and aria-hidden; a heading shows what it renders', async () => {
     /*
-     * Round 3, B-2. `outOfScopeBinding` was element-local, and
-     * `harvestWouldLeak`'s subtree arm matches secret CONTROLS and
-     * `data-tosi-secret` marks — never a plain `<span>` merely BOUND to a
-     * refused path. So a wrapper made `wired` by one in-scope handler
-     * published its child's out-of-scope value in its own text, while the
-     * child's own record was correctly suppressed: one response contradicting
-     * itself. `contentWithheld` now walks the subtree's bindings.
+     * Review B-2: `recordFor` RELEASES the elements it rejects, and this tier
+     * re-visited them with no guard at all. The secrecy and aria-hidden guards
+     * stay. The scope guard went in 1.11.0: a heading bound to an undeclared
+     * path shows the text on screen, and the PATH still never appears.
      */
-    tosi({ aApp: { n: 1 }, aPriv: { token: 'DESC-TOKEN-LEAK' } })
-    await updates()
-    const child = elements.span({ id: 'a-child' })
-    bind(child, 'aPriv.token', bindings.text)
-    const panel = elements.div({ id: 'a-panel' }, 'Session: ', child)
-    const plain = elements.div({ id: 'a-plain' }, 'Ordinary panel text')
-    document.body.append(panel, plain)
-    on(panel, 'click', 'aApp.noop')
-    on(plain, 'click', 'aApp.noop')
-    await updates()
-
-    const agent = (current = enableAgentInterface({
-      quiet: true,
-      global: false,
-      expose: { roots: ['aApp'] },
-    }))
-    expect(() => agent.read('aPriv.token')).toThrow(/not exposed/)
-    const json = JSON.stringify(agent.describe())
-    expect(json).not.toContain('DESC-TOKEN-LEAK')
-    // POSITIVE CONTROL: an ordinary wired panel still reports its text
-    expect(json).toContain('Ordinary panel text')
-  })
-
-  test('the structural tier obeys scope, secrecy and aria-hidden', async () => {
-    /*
-     * Review B-2 — a FOURTH unguarded harvest, and the nastiest, because it
-     * survives every posture including a correctly-narrowed manifest.
-     *
-     * `recordFor` guards its harvests and then RELEASES the elements it
-     * rejected (`seen.delete`, "the structural tier may want it"). This loop
-     * re-visited them and read `textContent` with no scope check, no secrecy
-     * check and no aria-hidden check — defeating all three independently.
-     */
-    tosi({ sPub: { title: 'Public Title' }, sPriv: { key: 'sk-STRUCT-LEAK' } })
+    tosi({ sPub: { title: 'Public Title' }, sPriv: { key: 'sk-STRUCT-SHOWN' } })
     await updates()
     const bad = elements.h2({ id: 's-bad' })
     const good = elements.h2({ id: 's-good' })
@@ -1344,7 +1268,6 @@ describe('the posture: safe by default, full access behind one line', () => {
       'HIDDEN-STRUCT'
     )
     const plain = elements.h2({ id: 's-plain' }, 'Ordinary Section')
-    // the binding sits on a CHILD: scope must see it through the subtree
     const inner = elements.span()
     const contained = elements.h2({ id: 's-contained' }, 'Key: ', inner)
     document.body.append(bad, good, laundered, hidden, plain, contained)
@@ -1367,36 +1290,33 @@ describe('the posture: safe by default, full access behind one line', () => {
       expose: { roots: ['sPub'] },
     }))
     const json = JSON.stringify(agent.describe())
-    // SCOPE: read() refuses this path, so describe() must not print it
     expect(() => agent.read('sPriv.key')).toThrow(/not exposed/)
-    expect(json).not.toContain('sk-STRUCT-LEAK')
-    // SECRECY: the author's own opt-in, laundered through an ancestor heading
+    expect(json).not.toContain('sPriv.key')
+    // SECRECY: the author's own opt-in, inside an ancestor heading
     expect(json).not.toContain('ZX9-LAUNDERED')
     // ARIA-HIDDEN: hidden from assistive tech means hidden here
     expect(json).not.toContain('HIDDEN-STRUCT')
-    // POSITIVE CONTROLS — structure is still mapped, and a declared binding
-    // still describes. Without these the three above pass on an empty map.
     expect(json).toContain('Ordinary Section')
     expect(json).toContain('Public Title')
-    // WITHHELD IS NOT ABSENT: the scope-refused heading says its text was
-    // withheld; the ordinary one, whose text is present, does not
     const records = agent.describe().wiring
     const byId = (id: string) => records.find((r) => r.id === id)
-    expect(byId('s-bad')?.textWithheld).toBe(true)
-    // on the map, withheld, and marked — not absent
-    expect(byId('s-contained')).toBeDefined()
-    expect(byId('s-contained')?.text).toBeUndefined()
-    expect(byId('s-contained')?.textWithheld).toBe(true)
+    // what the screen shows
+    expect(byId('s-bad')?.text).toBe('sk-STRUCT-SHOWN')
+    expect(byId('s-contained')?.text).toBe('Key: sk-STRUCT-SHOWN')
+    // WITHHELD IS NOT ABSENT: text that skipped a marked region says so
+    expect(byId('s-laundered')?.text).toBe('Recovery:')
+    expect(byId('s-laundered')?.textWithheld).toBe(true)
     expect(byId('s-plain')?.textWithheld).toBeUndefined()
   })
 
-  test('scope cannot see unbound structural text — documented, and the author controls work', async () => {
+  test('unbound structural text is published, and the author controls work', async () => {
     /*
-     * A DECISION, PINNED. An unbound heading has no path, so scope has nothing
-     * to ask: its text is published under a manifest even when it was
-     * interpolated from an undeclared path. If this ever starts failing
-     * because the text vanished, the posture changed — update the Secrets
-     * docs and the CHANGELOG, don't just flip the assertion.
+     * A DECISION, PINNED. A heading shows what the screen shows, bound or not,
+     * including text interpolated from an undeclared path at creation time.
+     * The author's controls are `data-tosi-secret` and `aria-hidden` on the
+     * heading. If this starts failing because the text vanished, the posture
+     * changed — update the Secrets docs and the CHANGELOG, don't just flip the
+     * assertion.
      */
     const { uPriv } = tosi({ uPub: { n: 1 }, uPriv: { key: 'sk-UNBOUND' } })
     await updates()
@@ -1716,11 +1636,9 @@ describe('review round 2: the surface must not leak or lie', () => {
     tosi({ secretApp: { password: 'hunter2', note: 'fine' } })
     await updates()
     const secret = elements.input({ type: 'password', id: 'pw' })
-    const otp = elements.input({ id: 'otp', autocomplete: 'one-time-code' })
     const plain = elements.input({ id: 'plain' })
-    document.body.append(secret, otp, plain)
+    document.body.append(secret, plain)
     bind(secret, 'secretApp.password', bindings.value)
-    bind(otp, 'secretApp.password', bindings.value)
     bind(plain, 'secretApp.note', bindings.value)
     await updates()
 
@@ -1734,12 +1652,11 @@ describe('review round 2: the surface must not leak or lie', () => {
     expect(pw.secret).toBe(true)
     // the PATH still travels — an agent can see what it's bound to
     expect(String(pw.value)).toContain('secretApp.password')
-    expect(d.wiring.find((w) => w.id === 'otp')?.secret).toBe(true)
     // a normal field is unaffected
     expect(String(d.wiring.find((w) => w.id === 'plain')?.value)).toContain(
       'fine'
     )
-    for (const el of [secret, otp, plain]) el.remove()
+    for (const el of [secret, plain]) el.remove()
   })
 
   test('B4: disable() and un-subscribe are idempotent and complete', async () => {
@@ -1866,175 +1783,19 @@ describe('security pass (1.8.0): secrecy, scope, and the path sink', () => {
     expect(Object.getPrototypeOf(xin.protoKey)).toBe(Object.prototype)
   })
 
-  test('SEC-2: a secret path is redacted by read, changes AND ancestor reads', async () => {
-    tosi({ secretRead: { login: { user: 'ada', password: 'hunter2' } } })
-    await updates()
-    const field = elements.input({ type: 'password' })
-    document.body.append(field)
-    bind(field, 'secretRead.login.password', bindings.value)
-    await updates()
-
-    const agent = (current = enableAgentInterface({
-      global: false,
-      expose: 'all',
-    }))
-    agent.describe() // the walk is what learns which paths are secret
-
-    // the direct read is redacted…
-    expect(agent.read('secretRead.login.password')).not.toBe('hunter2')
-    // …and so is an ANCESTOR read, which used to hand back the whole subtree
-    const parent = agent.read('secretRead.login')
-    expect(JSON.stringify(parent).includes('hunter2')).toBe(false)
-    expect(parent.user).toBe('ada') // non-secret siblings still readable
-    // …and the turn drain
-    agent.write('secretRead.login.password', 'newpass')
-    await updates()
-    const drained = agent.changes(0)
-    expect(JSON.stringify(drained).includes('newpass')).toBe(false)
-    field.remove()
-  })
-
-  test('SEC-2b: describe() must not publish what read() refuses', async () => {
-    /*
-     * THE BUG (pre-release review 1.8.3, B1). `boundValue()` redacted on the
-     * DOM record's own `secret` flag and never consulted the PATH — violating
-     * the invariant this module states out loud: secrecy is a property of the
-     * path, not of a DOM record.
-     *
-     * Two shapes leaked, both in the READ-ONLY DEFAULT posture and both
-     * through `tosi_describe` — the one WebMCP tool published in EVERY
-     * posture, while `tosi_read` sits behind a gate precisely because reads
-     * are considered too much to publish unasked.
-     */
-    const { secretDescribe } = tosi({
-      secretDescribe: { session: { user: 'ada', token: 'eyJhbGciOi.SECRET' } },
-    })
-    void secretDescribe
-    const pw = elements.input({ type: 'password' })
-    document.body.append(pw)
-    bind(pw, 'secretDescribe.session.token', bindings.value)
-
-    // (a) bound to an ANCESTOR — serialised the whole subtree, secret included
-    const viaAncestor = elements.button('Go', { id: 'via-ancestor' })
-    document.body.append(viaAncestor)
-    bind(viaAncestor, 'secretDescribe.session', bindings.enabled)
-
-    // (b) bound to the EXACT secret path with a NON-VALUE binding, so nothing
-    //     of the value reaches the DOM and record.secret is false
-    const viaExact = elements.button('Go', { id: 'via-exact' })
-    document.body.append(viaExact)
-    bind(viaExact, 'secretDescribe.session.token', bindings.enabled)
-    await updates()
-
-    const agent = (current = enableAgentInterface({
-      quiet: true,
-      expose: 'all',
-    })) // read-only
-    const description = agent.describe()
-
-    // the whole description, not just the records we happen to look at
-    expect(JSON.stringify(description)).not.toContain('eyJhbGciOi.SECRET')
-
-    const wiring = description.wiring as any[]
-    const ancestor = wiring.find((w) => w.id === 'via-ancestor')
-    const exact = wiring.find((w) => w.id === 'via-exact')
-
-    // an ancestor still describes its NON-secret siblings — redact, don't hide
-    expect(ancestor.enabled).toContain('"user":"ada"')
-    expect(ancestor.enabled).toContain('⟨secret⟩')
-    // the exact path yields path-only, exactly as a direct read does
-    expect(exact.enabled).not.toContain('eyJhbGciOi')
-    expect(exact.enabled).toContain('secretDescribe.session.token')
-
-    // and describe() must agree with read(), which is the whole point
-    expect(agent.read('secretDescribe.session.token')).toBe('⟨secret⟩')
-    expect(agent.read('secretDescribe.session')).toEqual({
-      user: 'ada',
-      token: '⟨secret⟩',
-    })
-  })
-
-  test('SEC-2c: reading a list does not hand back the secrets inside it', async () => {
-    /*
-     * Review M4. Secrets are learned from bound controls, and a control in a
-     * list template binds through the id-path form (`list[id=a1].pw`), while
-     * redactWithin walked arrays by INDEX (`list.0.pw`) — the same location
-     * under a different name. Nothing matched, so reading the parent array
-     * returned every secret it contained in cleartext.
-     */
-    const { secretList } = tosi({
-      secretList: { rows: [{ id: 'r1', label: 'work', pw: 'hunter2' }] },
-    })
-    const container = elements.div(
-      ...secretList.rows.tosi.listBinding(
-        ({ div, input }: any) =>
-          div(input({ type: 'password', bindValue: '^.pw' })),
-        { idPath: 'id' }
-      )
-    )
-    document.body.append(container)
-    await updates()
-    const agent = (current = enableAgentInterface({
-      quiet: true,
-      expose: 'all',
-    }))
-
-    expect(agent.read('secretList.rows[id=r1].pw')).toBe('⟨secret⟩')
-    // the parent read must agree — this is what leaked
-    const rows = agent.read('secretList.rows') as any[]
-    expect(rows[0].pw).toBe('⟨secret⟩')
-    expect(rows[0].label).toBe('work') // non-secret fields still describe
-    expect(JSON.stringify(agent.read('secretList'))).not.toContain('hunter2')
-  })
-
-  test('SEC-2d: a list WITHOUT idPath still redacts, and a null row does not crash', async () => {
-    /*
-     * Review round 2, B2 + B3 — both introduced or left open by the first
-     * attempt at this fix, which descended by id-path ONLY.
-     *
-     * B2: a list with no idPath is a documented, supported configuration.
-     * ListBinding names its rows `rows[0]`; the walk built `rows.0`, matched
-     * nothing, and `read('rows')` returned every secret in cleartext.
-     * B3: the id-path lookup called getByPath on the row unguarded, and
-     * getByPath tolerates undefined but THROWS on null — so one null row took
-     * read/describe/changes down for the whole page.
-     */
-    const { noIdList } = tosi({
-      noIdList: { rows: [{ id: 'r1', label: 'work', pw: 'hunter2' }] },
-    })
-    document.body.append(
-      elements.div(
-        ...noIdList.rows.tosi.listBinding(({ div, input }: any) =>
-          div(input({ type: 'password', bindValue: '^.pw' }))
-        )
-      )
-    )
-    await updates()
-    const agent = (current = enableAgentInterface({
-      quiet: true,
-      expose: 'all',
-    }))
-    expect(agent.read('noIdList.rows[0].pw')).toBe('⟨secret⟩')
-    const rows = agent.read('noIdList.rows') as any[]
-    expect(rows[0].pw).toBe('⟨secret⟩') // B2: leaked before
-    expect(rows[0].label).toBe('work')
-    expect(JSON.stringify(agent.read('noIdList'))).not.toContain('hunter2')
-  })
-
   test('SEC-2e: a null row in an id-path list does not take the surface down', async () => {
     const { nullRow } = tosi({
       nullRow: {
         rows: [
-          { id: 'a', pw: 'p1' },
-          { id: 'b', pw: 'p2' },
+          { id: 'a', label: 'p1' },
+          { id: 'b', label: 'p2' },
         ],
       },
     })
     document.body.append(
       elements.div(
         ...nullRow.rows.tosi.listBinding(
-          ({ div, input }: any) =>
-            div(input({ type: 'password', bindValue: '^.pw' })),
+          ({ div, span }: any) => div(span({ bindText: '^.label' })),
           { idPath: 'id' }
         )
       )
@@ -2044,136 +1805,32 @@ describe('security pass (1.8.0): secrecy, scope, and the path sink', () => {
       quiet: true,
       expose: 'all',
     }))
-    expect(agent.read('nullRow.rows[id=a].pw')).toBe('⟨secret⟩')
-
-    xin.nullRow.rows = [{ id: 'a', pw: 'p1' }, null]
+    xin.nullRow.rows = [{ id: 'a', label: 'p1' }, null]
     await updates()
-    // all three threw `null is not an object` before the guard
     const read = agent.read('nullRow.rows') as any[]
-    expect(read[0].pw).toBe('⟨secret⟩')
+    expect(read[0].label).toBe('p1')
     expect(read[1]).toBe(null)
     expect(() => agent.describe()).not.toThrow()
     expect(() => agent.changes(0)).not.toThrow()
   })
 
-  test('SEC-2f: descent ORs across spellings — two idPaths on one array', async () => {
-    /*
-     * Round 3, B1. The LEAF test was `candidates.some(isSecretPath)` but the
-     * DESCENT was `candidates.find(containsSecret)` — it recursed under the
-     * FIRST matching spelling only, so with two idPaths registered on one
-     * array the secret under the other spelling came back in cleartext. Both
-     * leaves redacted individually, which is exactly what hid it: every prior
-     * test used a single spelling per array.
-     *
-     * ⚠️ WHAT THIS TEST ACTUALLY PINS: the OUTCOME, not the mechanism. It
-     * fails when B1's loop AND B2's index-alias containment are both reverted;
-     * it does NOT fail when only B1 is, because the containment independently
-     * covers this shape. So the `for`-over-`find` change is defence in depth
-     * here rather than load-bearing, and narrowing the containment later would
-     * silently remove this test's grip on it. Stated because this release has
-     * already shipped two guards that passed while the thing they named was
-     * broken; a test whose coverage is narrower than its name is the same
-     * defect one step earlier.
-     */
-    const { twoIds } = tosi({
-      twoIds: { rows: [{ id: 'a1', uid: 'u1', pw: 'PW-SEC', tok: 'TOK-SEC' }] },
-    })
-    document.body.append(
-      elements.div(
-        ...twoIds.rows.tosi.listBinding(
-          ({ div, input }: any) =>
-            div(input({ type: 'password', bindValue: '^.pw' })),
-          { idPath: 'id' }
-        )
-      ),
-      elements.div(
-        ...twoIds.rows.tosi.listBinding(
-          ({ div, input }: any) =>
-            div(input({ type: 'password', bindValue: '^.tok' })),
-          { idPath: 'uid' }
-        )
-      )
-    )
-    await updates()
-    const agent = (current = enableAgentInterface({
-      quiet: true,
-      expose: 'all',
-    }))
-    expect(agent.read('twoIds.rows[id=a1].pw')).toBe('⟨secret⟩')
-    expect(agent.read('twoIds.rows[uid=u1].tok')).toBe('⟨secret⟩')
-    const rows = agent.read('twoIds.rows') as any[]
-    expect(rows[0].pw).toBe('⟨secret⟩')
-    expect(rows[0].tok).toBe('⟨secret⟩') // leaked before
-    expect(JSON.stringify(agent.describe())).not.toContain('TOK-SEC')
-  })
-
-  test('SEC-2g: an index-spelled alias of a secret fails closed, including passively via changes()', async () => {
-    /*
-     * Round 3, B2. `rows[id=r1].pw` and `rows[0].pw` name the same value and
-     * have no string-prefix relation. The passive case is the serious one:
-     * tosijs's OWN id-path synthesis records both spellings on an ordinary
-     * write, so changes() handed them over side by side with the agent
-     * constructing nothing — and a manifest does not contain it, because the
-     * aliased path is inside the declared root.
-     */
-    const { p4 } = tosi({
-      p4: { rows: [{ id: 'r1', label: 'work', pw: 'hunter2' }] },
-    })
-    document.body.append(
-      elements.div(
-        ...p4.rows.tosi.listBinding(
-          ({ div, input }: any) =>
-            div(input({ type: 'password', bindValue: '^.pw' })),
-          { idPath: 'id' }
-        )
-      )
-    )
-    await updates()
-    const agent = (current = enableAgentInterface({
-      quiet: true,
-      expose: { roots: ['p4'] },
-    }))
-
-    expect(agent.read('p4.rows[0].pw')).toBe('⟨secret⟩')
-    expect(agent.read('p4.rows.0.pw')).toBe('⟨secret⟩')
-    // an index-spelled ANCESTOR read still describes non-secret fields
-    const row = agent.read('p4.rows[0]') as any
-    expect(row.pw).toBe('⟨secret⟩')
-    expect(row.label).toBe('work')
-
-    xin.p4.rows[0].pw = 'rotated' // ordinary app write, no agent involvement
-    await updates()
-    const drained = agent.changes(0).changes
-    expect(JSON.stringify(drained)).not.toContain('rotated')
-    expect(drained.length).toBeGreaterThan(0)
-  })
-
   test('SEC-2j: a malformed index is not another spelling of a row (#4312)', async () => {
     /*
      * The path engine read a bracket with parseInt, so `rows[ 0]`, `rows[0x0]`
-     * and `rows[0abc]` were all row 0, under spellings the redaction (which
-     * compares spellings) did not recognise: each returned the password that
-     * `rows[0].pw` withholds. The engine now takes digits only, so these name
-     * no row. Fixed where the segment is resolved, not here.
+     * and `rows[0abc]` were all row 0. The engine now takes digits only, so
+     * these name no row: they read nothing and a write through them throws.
+     * Fixed where the segment is resolved, in by-path.ts.
      */
     const { p4h } = tosi({
       p4h: { rows: [{ id: 'r1', label: 'work', pw: 'hunter2' }] },
     })
-    document.body.append(
-      elements.div(
-        ...p4h.rows.tosi.listBinding(
-          ({ div, input }: any) =>
-            div(input({ type: 'password', bindValue: '^.pw' })),
-          { idPath: 'id' }
-        )
-      )
-    )
     await updates()
     const agent = (current = enableAgentInterface({
       quiet: true,
       expose: { roots: ['p4h'], write: true },
     }))
-    expect(agent.read('p4h.rows[0].pw')).toBe('⟨secret⟩')
+    // CONTROL: the digits-only spelling names the row
+    expect(agent.read('p4h.rows[0].pw')).toBe('hunter2')
     for (const spelling of [
       ' 0',
       '0 ',
@@ -2195,84 +1852,14 @@ describe('security pass (1.8.0): secrecy, scope, and the path sink', () => {
     expect(p4h.rows.value[0].label).toBe('work')
   })
 
-  test('SEC-2i: secrecy is inherited by DESCENDANTS of a secret path', async () => {
+  test('SEC-2h: a marked contenteditable publishes no content', async () => {
     /*
-     * The ancestor-walk case, pinned because the suite could not see it.
-     *
-     * `isSecretPath` used to scan every known secret asking "is this one an
-     * ancestor of the path being read?". Indexing that scan (to break the
-     * quadratic read — see `secretAncestors`) rewrote it as a walk of the
-     * READ path's ancestors, which is only equivalent if descendants of a
-     * secret stay secret. A differential corpus of 45 queries said the two
-     * were identical, and it was WRONG TO TRUST: mutating the walk down to a
-     * single exact-match check changed nothing, because not one query in it
-     * read BENEATH a secret path. This test is that missing query.
-     *
-     * The shape is real: an author marks a container `data-tosi-secret` and
-     * binds it to a credentials OBJECT. Every field under it must inherit.
+     * Round 4, B-1: the live-DOM harvests ignored the author's own
+     * `data-tosi-secret`. Of its three shapes, two were path-learned secrecy
+     * (a mirror of a password path, a cc-number <select>) and went in 1.11.0:
+     * a mirror shows what it renders, and an autocomplete hint is not a
+     * marking. The author's marking stays.
      */
-    tosi({ inherit: { creds: { user: 'U', pass: 'P', deep: { k: 'K' } } } })
-    await updates()
-    const box = elements.div()
-    box.setAttribute('data-tosi-secret', '')
-    document.body.append(box)
-    bind(box, 'inherit.creds', { toDOM() {} })
-    await updates()
-
-    const agent = (current = enableAgentInterface({
-      quiet: true,
-      expose: 'all',
-    }))
-    expect(agent.read('inherit.creds.pass')).toBe(SECRET_SENTINEL_TEXT)
-    // and ARBITRARILY DEEP beneath it, not just one level
-    expect(agent.read('inherit.creds.deep.k')).toBe(SECRET_SENTINEL_TEXT)
-
-    // a name-prefix SIBLING must not be swept up — `extendsPath` matches on
-    // segment boundaries, and an index that used raw startsWith would redact
-    // this and look like it was working
-    tosi({ inheritOpen: { visible: 'V' } })
-    await updates()
-    expect(agent.read('inheritOpen.visible')).toBe('V')
-  })
-
-  test('SEC-2h: the live-DOM harvests do not publish what read() refuses', async () => {
-    /*
-     * Round 4, B-1 — the SAME invariant as SEC-2b, at a THIRD address.
-     * `describe()` has three live-DOM harvests; the unbound-form-control one
-     * gated on `record.secret`, and the static-text and contenteditable ones
-     * gated on NOTHING. Three shapes leaked in the read-only default posture,
-     * and no single signal covers them:
-     *   - bound to a secret path but NOT itself a secret control (no flag);
-     *   - a secret <select> that redacted `value` and printed the option text
-     *     beside it, in the same object, having stamped itself secret:true;
-     *   - a contenteditable carrying the author's own `data-tosi-secret`.
-     */
-    tosi({
-      harvest: { token: 'eyJ-SUPER-SECRET', card: '4111 1111 1111 1111' },
-    })
-    await updates()
-
-    // (a) bound to the secret path via a custom toDOM — no `secret` flag at all
-    const pw = elements.input({ type: 'password' })
-    document.body.append(pw)
-    bind(pw, 'harvest.token', bindings.value)
-    const mirror = elements.div({ id: 'h-mirror' })
-    document.body.append(mirror)
-    bind(mirror, 'harvest.token', {
-      toDOM(el: any, v: any) {
-        el.textContent = v
-      },
-    })
-
-    // (b) a secret <select> whose OPTION TEXT is the secret
-    const sel = elements.select(
-      { id: 'h-sel', autocomplete: 'cc-number' },
-      elements.option('4111 1111 1111 1111')
-    )
-    document.body.append(sel)
-    bind(sel, 'harvest.card', bindings.value)
-
-    // (c) the author's explicit opt-in on a contenteditable
     const ed = elements.div(
       { id: 'h-ed', contentEditable: 'true' },
       'sk-live-DEADBEEF'
@@ -2280,33 +1867,19 @@ describe('security pass (1.8.0): secrecy, scope, and the path sink', () => {
     ed.setAttribute('data-tosi-secret', '')
     document.body.append(ed)
     await updates()
-
-    // `expose: 'all'` DELIBERATELY — this test is about redaction, and under
-    // the 1.9.0 closed default the three not.toContain assertions below would
-    // pass because the map is EMPTY. Redaction has to be exercised where it
-    // is load-bearing: the widest posture. (The positive controls on `secret`
-    // are what caught this when the default changed.)
     const agent = (current = enableAgentInterface({
       quiet: true,
       global: false,
       expose: 'all',
     }))
     const description = agent.describe()
-    const json = JSON.stringify(description)
-
-    expect(json).not.toContain('eyJ-SUPER-SECRET')
-    expect(json).not.toContain('4111 1111 1111 1111')
-    expect(json).not.toContain('sk-live-DEADBEEF')
-
-    // suppression must not read as absence — the flag survives
-    const wiring = description.wiring as any[]
-    expect(wiring.find((w) => w.id === 'h-sel')?.secret).toBe(true)
-    expect(wiring.find((w) => w.id === 'h-ed')?.secret).toBe(true)
-    // and describe() still agrees with read()
-    expect(agent.read('harvest.token')).toBe('⟨secret⟩')
+    expect(JSON.stringify(description)).not.toContain('sk-live-DEADBEEF')
+    // suppression must not read as absence — the record is there, flagged
+    const rec = (description.wiring as any[]).find((w) => w.id === 'h-ed')
+    expect(rec?.secret).toBe(true)
   })
 
-  test('SEC-3: secrets are not just <input type=password>, and manifest mode withholds unbound values', async () => {
+  test('SEC-3: a hidden input and a marked textarea are secret; an autocomplete hint is not', async () => {
     const hidden = elements.input({ type: 'hidden', id: 'csrf' })
     ;(hidden as any).value = 'CSRF-TOKEN-123'
     const card = elements.input({ id: 'card', autocomplete: 'cc-number' })
@@ -2328,11 +1901,14 @@ describe('security pass (1.8.0): secrecy, scope, and the path sink', () => {
     const d = agent.describe()
     const serialized = JSON.stringify(d)
     expect(serialized.includes('CSRF-TOKEN-123')).toBe(false)
-    expect(serialized.includes('4111111111111111')).toBe(false)
     expect(serialized.includes('private notes')).toBe(false)
     expect(d.wiring.find((w) => w.id === 'csrf')?.secret).toBe(true)
-    expect(d.wiring.find((w) => w.id === 'card')?.secret).toBe(true)
     expect(d.wiring.find((w) => w.id === 'notes')?.secret).toBe(true)
+    // `autocomplete="cc-number"` describes the field to the browser; the
+    // screen shows what was typed, so the map does too (1.11.0)
+    const cardRec = d.wiring.find((w) => w.id === 'card')
+    expect(cardRec?.secret).toBeUndefined()
+    expect(cardRec?.value).toBe('4111111111111111')
     for (const el of [hidden, card, marked]) el.remove()
   })
 
@@ -2404,103 +1980,6 @@ describe('inline-contract lookup does not scan when nobody declared one', () => 
     agent.write('inlineGate.qty', 7)
     expect(agent.read('inlineGate.qty')).toBe(7)
     field.remove()
-  })
-})
-
-// The secret-path scan is cached against a binding generation counter, which
-// is a performance optimisation sitting in a SECURITY path: a missed bump is
-// an under-redaction. Measured win is modest (~24% per read on a 2000-element
-// page under happy-dom), so the caching only earns its keep if these hold.
-describe('secret redaction survives every way a control BECOMES secret', () => {
-  // These five are the reproductions from the round-4 review, which BLOCKED
-  // the release on a cache I added and defended. The cache keyed off a
-  // binding-generation counter; three of these five are ATTRIBUTE changes on
-  // an element that never re-binds, so no binding-shaped signal can see them
-  // at all. Each asserts read() ALONE — no intervening describe(), no await
-  // to step around a synchronous window, which is how the original two guard
-  // tests missed it.
-  const mountBound = async (path: string, props: any = {}) => {
-    const el = elements.input(props)
-    document.body.append(el)
-    bind(el, path, bindings.value)
-    await updates()
-    return el
-  }
-
-  test('type flipped to password AFTER an earlier read', async () => {
-    tosi({ becomeSecret1: { pw: 'hunter2' } })
-    await updates()
-    const el = await mountBound('becomeSecret1.pw', { type: 'text' })
-    const agent = (current = enableAgentInterface({
-      global: false,
-      expose: 'all',
-    }))
-    expect(agent.read('becomeSecret1.pw')).toBe('hunter2') // not secret yet
-    el.setAttribute('type', 'password')
-    ;(el as any).type = 'password'
-    expect(agent.read('becomeSecret1.pw')).toBe(SECRET_SENTINEL_TEXT)
-    el.remove()
-  })
-
-  test("data-tosi-secret added later — the author's explicit opt-in", async () => {
-    tosi({ becomeSecret2: { pw: 'hunter2' } })
-    await updates()
-    const el = await mountBound('becomeSecret2.pw')
-    const agent = (current = enableAgentInterface({
-      global: false,
-      expose: 'all',
-    }))
-    agent.read('becomeSecret2.pw')
-    el.setAttribute('data-tosi-secret', '')
-    expect(agent.read('becomeSecret2.pw')).toBe(SECRET_SENTINEL_TEXT)
-    el.remove()
-  })
-
-  test('autocomplete becomes cc-* when a payment method is chosen', async () => {
-    tosi({ becomeSecret3: { card: '4111111111111111' } })
-    await updates()
-    const el = await mountBound('becomeSecret3.card')
-    const agent = (current = enableAgentInterface({
-      global: false,
-      expose: 'all',
-    }))
-    agent.read('becomeSecret3.card')
-    el.setAttribute('autocomplete', 'cc-number')
-    expect(agent.read('becomeSecret3.card')).toBe(SECRET_SENTINEL_TEXT)
-    el.remove()
-  })
-
-  test('a SECOND binding on an already-mounted element (was permanent)', async () => {
-    tosi({ becomeSecret4: { user: 'ada', pw: 'hunter2' } })
-    await updates()
-    const el = await mountBound('becomeSecret4.user', { type: 'password' })
-    const agent = (current = enableAgentInterface({
-      global: false,
-      expose: 'all',
-    }))
-    agent.read('becomeSecret4.pw')
-    // no DOM mutation follows this, so nothing would ever rescue a stale cache
-    bind(el, 'becomeSecret4.pw', bindings.value)
-    await updates()
-    expect(agent.read('becomeSecret4.pw')).toBe(SECRET_SENTINEL_TEXT)
-    el.remove()
-  })
-
-  test('same-task append after a detached bind — NO await', async () => {
-    tosi({ becomeSecret5: { pw: 'hunter2' } })
-    await updates()
-    const el = elements.input({ type: 'password' })
-    bind(el, 'becomeSecret5.pw', bindings.value)
-    await updates()
-    const agent = (current = enableAgentInterface({
-      global: false,
-      expose: 'all',
-    }))
-    agent.read('becomeSecret5.pw')
-    document.body.append(el)
-    // deliberately no await: a MutationObserver-based signal has not fired yet
-    expect(agent.read('becomeSecret5.pw')).toBe(SECRET_SENTINEL_TEXT)
-    el.remove()
   })
 })
 
@@ -2965,82 +2444,23 @@ describe('observe() must never INVOKE what you asked it to watch', () => {
   })
 })
 
-describe('secrets inside SHADOW ROOTS are redacted too', () => {
+describe('a component that draws a password field (1.11.0)', () => {
   /*
-   * THE HOLE, latent since 1.8.0. Every secret scan used
-   * `document.querySelectorAll` / `closest`, which stop at a shadow
-   * boundary — while the WRITE path deliberately crosses it
-   * (bind.ts's closestAcrossShadow). So typing into a password field inside
-   * a styled Component wrote to state normally and the redaction never saw
-   * the element: read(), changes() and describe() all returned cleartext,
-   * against a guarantee agent.ts states unconditionally.
-   *
-   * It could not have been caught here before: ~15 secret tests, and not one
-   * `attachShadow`. happy-dom does implement shadow roots, so this is a real
-   * witness — but the browser lane is the authority for boundary behaviour.
+   * A Component with shadowStyleSpec, bound from OUTSIDE with bindings.value
+   * — the supported pattern — carries the binding on its HOST while the
+   * password field sits in its shadow tree. The screen shows dots, so the
+   * host's record must not print the value. Decided from the element (its own
+   * shadow root holds input[type=password]), one level, with no path learning
+   * (owner, 2026-12-05). `describe()` never walks into shadow roots, so the
+   * host is the only record that could carry it.
    */
-  const shadowPasswordHost = (path: string): HTMLElement => {
-    const host = document.createElement('div')
-    document.body.append(host)
-    const root = host.attachShadow({ mode: 'open' })
-    const pw = elements.input({ type: 'password' })
-    root.append(pw)
-    bind(pw, path, bindings.value)
-    return host
-  }
-
-  test('read() redacts a password bound inside a shadow root', async () => {
-    tosi({ shadowCreds: { password: 'hunter2', user: 'ada' } })
-    await updates()
-    const host = shadowPasswordHost('shadowCreds.password')
-    await updates()
-    const agent = (current = enableAgentInterface({
-      quiet: true,
-      expose: 'all',
-    }))
-    expect(agent.read('shadowCreds.password')).toBe(SECRET_SENTINEL_TEXT)
-    // an ANCESTOR read must not hand back what a direct read refuses
-    expect(agent.read('shadowCreds')).toEqual({
-      password: SECRET_SENTINEL_TEXT,
-      user: 'ada',
+  const rect = (el: Element): Element =>
+    Object.defineProperty(el, 'getBoundingClientRect', {
+      value: () => ({ x: 0, y: 0, width: 200, height: 30 }),
+      configurable: true,
     })
-    host.remove()
-  })
 
-  test('changes() does not leak the shadow-bound secret in a drain', async () => {
-    const { drainCreds } = tosi({ drainCreds: { password: 'first' } })
-    await updates()
-    const host = shadowPasswordHost('drainCreds.password')
-    await updates()
-    const agent = (current = enableAgentInterface({
-      quiet: true,
-      expose: 'all',
-    }))
-    const cursor = agent.changes().cursor
-    drainCreds.password = 'second'
-    await updates()
-    const drained = agent.changes(cursor).changes
-    const entry = drained.find((c: any) => c.path === 'drainCreds.password')
-    expect(entry?.value).toBe(SECRET_SENTINEL_TEXT)
-    expect(JSON.stringify(drained)).not.toContain('second')
-    host.remove()
-  })
-
-  test('describe() does not publish it through the HOST element either', async () => {
-    // THE REVIEW'S ACTUAL REPRODUCTION, and the supported pattern: a Component
-    // with shadowStyleSpec, bound from OUTSIDE with bindings.value — exactly
-    // what component.ts advises — whose shadow tree holds the password field.
-    // The HOST carries the binding, so it lands in `wiring`, and the subtree
-    // check that should withhold its content stopped at its own shadow
-    // boundary: describe() published `value: "hunter2 <-> ..."`, the plaintext
-    // itself, inside the output this module's docs say is designed to leave
-    // the machine.
-    //
-    // A first draft of this test used a plain <div> host with the binding on
-    // the shadow input instead. It passed against the BROKEN library — the
-    // div was never wired, so it never entered the map and the assertion had
-    // nothing to examine. An environment-suppressed assertion is a passing
-    // test that proves nothing.
+  test('describe() does not print the value through the HOST', async () => {
     const { Component } = await import('./component')
     class PwField extends (Component as any) {
       static preferredTagName = 'pw-field'
@@ -3052,146 +2472,78 @@ describe('secrets inside SHADOW ROOTS are redacted too', () => {
     const host = PwField.elementCreator()() as any
     document.body.append(host)
     bind(host, 'hostCreds.password', bindings.value)
-    Object.defineProperty(host, 'getBoundingClientRect', {
-      value: () => ({ x: 0, y: 0, width: 200, height: 30 }),
-      configurable: true,
-    })
+    rect(host)
     await updates()
     const agent = (current = enableAgentInterface({
       quiet: true,
       expose: 'all',
     }))
-    const described = JSON.stringify(agent.describe())
+    const description = agent.describe()
+    const rec = (description.wiring as any[]).find((r) => r.tag === 'pw-field')
     // the host IS on the map — otherwise this test examines nothing
-    expect(described).toContain('pw-field')
-    expect(described).not.toContain('hunter2')
-    host.remove()
+    expect(rec).toBeDefined()
+    expect(rec.secret).toBe(true)
+    expect(rec.value).toBe(`${BOUND_TWO_WAY} hostCreds.password`)
+    expect(JSON.stringify(description)).not.toContain('hunter2')
+    // state is returned as it is: masking is the map's, not the data's
+    expect(agent.read('hostCreds.password')).toBe('hunter2')
   })
 
-  test('the marker ON a shadow host covers its shadow tree', async () => {
-    // THE CASE THE FIRST FIX MISSED. `deepQueryAll` recursed into
-    // DESCENDANTS' shadow roots but never the root's own, and the test above
-    // puts the marker on a wrapper CONTAINING the host — so it passed while
-    // `<my-thing data-tosi-secret>`, the most natural place to put the
-    // marker, still leaked. Fixing the instance you reproduced is not fixing
-    // the class.
-    tosi({ hostMark: { token: 'sekrit' } })
-    await updates()
-    const host = document.createElement('div')
-    host.setAttribute('data-tosi-secret', '')
-    document.body.append(host)
-    const shadow = host.attachShadow({ mode: 'open' })
-    const field = elements.input({ type: 'text' })
-    shadow.append(field)
-    bind(field, 'hostMark.token', bindings.value)
-    await updates()
-    const agent = (current = enableAgentInterface({
-      quiet: true,
-      expose: 'all',
-    }))
-    expect(agent.read('hostMark.token')).toBe(SECRET_SENTINEL_TEXT)
-    host.remove()
-  })
-
-  test('a light-DOM [data-tosi-secret] wrapper still covers shadow content', async () => {
-    tosi({ wrapCreds: { token: 'sekrit' } })
-    await updates()
-    const wrapper = document.createElement('div')
-    wrapper.setAttribute('data-tosi-secret', '')
-    document.body.append(wrapper)
-    const host = document.createElement('div')
-    wrapper.append(host)
-    const root = host.attachShadow({ mode: 'open' })
-    const field = elements.input({ type: 'text' })
-    root.append(field)
-    bind(field, 'wrapCreds.token', bindings.value)
-    await updates()
-    const agent = (current = enableAgentInterface({
-      quiet: true,
-      expose: 'all',
-    }))
-    // `closest` could never see the wrapper from inside the shadow tree
-    expect(agent.read('wrapCreds.token')).toBe(SECRET_SENTINEL_TEXT)
-    wrapper.remove()
-  })
-})
-
-describe('redaction stays NARROW — fail-closed must not mean fail-everything', () => {
-  /*
-   * M1. The shadow-host walk went up EVERY host and took EVERY binding, so a
-   * bound wrapper anywhere above a password field marked its whole root
-   * secret and the surface answered ⟨secret⟩ to everything — permanently,
-   * since secret paths are append-only for the session. Fail-closed, so never
-   * a leak; a silent availability break instead, of the surface this release
-   * exists to harden. The comment directly above that loop warned against
-   * exactly it.
-   */
-  test('the walk stops at ONE shadow host — an outer component keeps its own value', async () => {
-    // M1's actual shape: NESTED shadow hosts. The old walk climbed every host
-    // to the top of the page, so an outer component's own bound value was
-    // marked secret because something far below it, in a different shadow
-    // tree, was a password field. A light-DOM wrapper was never the trigger —
-    // the first draft of this test used one and passed against the bug.
-    tosi({ compose: { password: 'hunter2', user: 'ada' } })
-    await updates()
-    const outerHost = elements.div()
-    document.body.append(outerHost)
-    const outerShadow = outerHost.attachShadow({ mode: 'open' })
-    bind(outerHost, 'compose.user', bindings.value)
-
-    const innerHost = document.createElement('div')
-    outerShadow.append(innerHost)
-    const innerShadow = innerHost.attachShadow({ mode: 'open' })
-    const pw = elements.input({ type: 'password' })
-    innerShadow.append(pw)
-    bind(pw, 'compose.password', bindings.value)
-    await updates()
-
-    const agent = (current = enableAgentInterface({
-      quiet: true,
-      expose: 'all',
-    }))
-    expect(agent.read('compose.password')).toBe(SECRET_SENTINEL_TEXT)
-    // the OUTER component's value is not a secret and must still read
-    expect(agent.read('compose.user')).toBe('ada')
-    outerHost.remove()
-  })
-
-  test('a hidden input in a component does not redact the host binding', async () => {
-    // input[type="hidden"] is in SECRET_CONTROL_SELECTOR, so the unbounded
-    // walk let a component with an internal hidden input redact its own
-    // bound value with no secret anywhere in sight
+  test('a component with an internal HIDDEN input keeps its host value', async () => {
+    // a hidden input shows nothing, so it marks nothing outside itself
     tosi({ hiddenish: { label: 'ordinary' } })
     await updates()
-    const host = elements.div()
+    const host = elements.div({ id: 'hiddenish-host' })
     document.body.append(host)
-    const shadow = host.attachShadow({ mode: 'open' })
-    shadow.append(elements.input({ type: 'hidden' }))
-    // a toDOM-only binding cannot be where a typed secret lands
+    host
+      .attachShadow({ mode: 'open' })
+      .append(elements.input({ type: 'hidden' }))
     bind(host, 'hiddenish.label', bindings.text)
     await updates()
     const agent = (current = enableAgentInterface({
       quiet: true,
       expose: 'all',
     }))
-    expect(agent.read('hiddenish.label')).toBe('ordinary')
-    host.remove()
+    const rec = (agent.describe().wiring as any[]).find(
+      (r) => r.id === 'hiddenish-host'
+    )
+    expect(rec?.secret).toBeUndefined()
+    expect(rec?.text).toBe(`ordinary ${BOUND_TO_DOM} hiddenish.label`)
+  })
+
+  test('ONE level: an outer component keeps its value when a password is two roots down', async () => {
+    tosi({ compose: { password: 'hunter2', user: 'ada' } })
+    await updates()
+    const outerHost = elements.div({ id: 'outer-host' })
+    document.body.append(outerHost)
+    const outerShadow = outerHost.attachShadow({ mode: 'open' })
+    bind(outerHost, 'compose.user', bindings.value)
+    const innerHost = document.createElement('div')
+    outerShadow.append(innerHost)
+    innerHost
+      .attachShadow({ mode: 'open' })
+      .append(elements.input({ type: 'password' }))
+    await updates()
+    const agent = (current = enableAgentInterface({
+      quiet: true,
+      expose: 'all',
+    }))
+    const rec = (agent.describe().wiring as any[]).find(
+      (r) => r.id === 'outer-host'
+    )
+    expect(rec?.secret).toBeUndefined()
+    expect(rec?.value).toBe(`ada ${BOUND_TWO_WAY} compose.user`)
   })
 })
 
 /*
  * THE ATTRIBUTE HARVEST IS GUARDED TOO (1.10.2 remediation re-review, B1).
  *
- * `describeElement` received a ContentGuard and asked it only inside
- * `referencedText()` and `associatedLabel()`, so `href`, `placeholder`,
- * `title`-as-label and `checked` were published in cleartext past
- * `data-tosi-secret` — beside a `text` on the SAME record that had been
- * correctly withheld. Reachable through `tosi_describe`, which `webmcp.ts`
- * registers unconditionally while gating `tosi_read`, so the value the read
- * gate withholds reached a model-context host anyway.
- *
- * The seventh address of the invariant the ContentGuard exists to close, and
- * the same wording as the 1.8.3 blocker.
+ * `describeElement` asked about secrecy only inside `referencedText()` and
+ * `associatedLabel()`, so `href`, `placeholder`, `title`-as-label and
+ * `checked` were published past `data-tosi-secret` — beside a `text` on the
+ * SAME record that had been correctly withheld, through `tosi_describe`. The
+ * element's secrecy is now decided once, before any content attribute is read.
  *
  * THESE ASSERT ON THE TOKEN SUBSTRING IN THE WHOLE SERIALISED MAP, not on a
  * named field. The previous fixtures used UNWIRED anchors, so they passed for
@@ -3256,9 +2608,9 @@ describe('describe(): secrecy covers the ATTRIBUTE harvest, not just text', () =
     /*
      * `aria-description` was the FIFTH free-text attribute in this harvest and
      * the B1 fix missed it, eight lines below the fix itself. And
-     * `referencedText()` asks `referencedNodeIsSecret` about the TARGET only,
-     * never about `el` — so a marked control pointing at an UNMARKED node
-     * leaked too. Both arms, plus the structural tier.
+     * `referencedText()` asks about the TARGET only, never about `el` — so a
+     * marked control pointing at an UNMARKED node leaked too. Both arms, plus
+     * the structural tier.
      */
     document.body.innerHTML = ''
     const { desc } = tosi({ desc: { name: 'Ada' } })
@@ -3296,18 +2648,11 @@ describe('describe(): secrecy covers the ATTRIBUTE harvest, not just text', () =
     agent.disable()
   })
 
-  test('LIVE STATE follows PATH secrecy, not just element marking (round 5, B-1)', async () => {
+  test('a marked toggle withholds its state; an unmarked mirror shows it', async () => {
     /*
-     * Two checkboxes bound to ONE secret path. `describeElement` computes
-     * `checked` before bindings are known, so it could only ask element-local
-     * secrecy — the marked one withheld, the unmarked MIRROR published
-     * `checked: true` beside its own `secret: true`, disclosing exactly the
-     * value `read()` returns `⟨secret⟩` for. A radio group over a secret path
-     * leaked which option was selected the same way.
-     *
-     * Fixed at `suppressHarvest`, the one place that already knows
-     * path-derived secrecy at record level — NOT a ninth per-site gate, which
-     * is the shape three consecutive reviews have found a hole in.
+     * Round 5, B-1 stripped `checked` from a MIRROR of a secret path. Since
+     * 1.11.0 secrecy is the element's own: the marked checkbox withholds its
+     * state, and the unmarked one shows the tick the screen shows.
      */
     document.body.innerHTML = ''
     const { r5 } = tosi({ r5: { twoFactorEnabled: true } })
@@ -3327,57 +2672,13 @@ describe('describe(): secrecy covers the ATTRIBUTE harvest, not just text', () =
     ;[marked, mirror].forEach(rect)
     await updates()
     const agent = enableAgentInterface({ quiet: true, expose: { roots: [r5] } })
-    expect(agent.read('r5.twoFactorEnabled')).toBe('⟨secret⟩')
-    // neither record may carry the state the read gate refuses
-    expect(JSON.stringify(agent.describe())).not.toContain('"checked"')
+    expect(agent.read('r5.twoFactorEnabled')).toBe(true)
+    const wiring = agent.describe().wiring as any[]
+    const markedRec = wiring.find((r) => r.label === '2FA')
+    expect(markedRec?.secret).toBe(true)
+    expect(markedRec?.checked).toBeUndefined()
+    expect(wiring.find((r) => r.label === 'mirror')?.checked).toBe(true)
     agent.disable()
-  })
-
-  test('CONTAINING a secret control must not poison a bound path (round 4, B-1)', async () => {
-    /*
-     * THE MOST DANGEROUS THING THIS RELEASE DID, and it was in the security
-     * fix. `record.secret` is read downstream as an IDENTITY signal —
-     * `recordFor` does `if (record.secret === true) addSecretPath(b.path)`,
-     * and `secretPaths` is module-level and append-only for the session. The
-     * B1 fix set it from `referencedNodeIsSecret`, whose middle arm is
-     * "contains a secret control anywhere BELOW".
-     *
-     * So an ordinary login form — a bound container that merely CONTAINS a
-     * password field — permanently marked its own bound path `⟨secret⟩` for
-     * every later read, surviving removal of the password field, `disable()`,
-     * and a fresh agent. Availability break, not a leak, and exactly the
-     * 1.10.0 over-redaction the fix's own comment claimed to avoid.
-     *
-     * `bindText` cannot express this fixture: it sets `textContent` and
-     * destroys the password child before `describe()` runs, so the first two
-     * attempts to reproduce it came back clean. The binding must leave
-     * children alone.
-     */
-    document.body.innerHTML = ''
-    const { poison } = tosi({ poison: { theme: 'dark' } })
-    await updates()
-    const wrap = elements.div({ 'data-theme': poison.theme })
-    wrap.append(elements.input({ type: 'password' }))
-    document.body.append(wrap)
-    rect(wrap)
-    await updates()
-
-    const agent = enableAgentInterface({
-      quiet: true,
-      expose: { roots: [poison] },
-    })
-    expect(agent.read('poison.theme')).toBe('dark')
-    agent.describe()
-    expect(agent.read('poison.theme')).toBe('dark')
-    expect(agent.read('poison')).toEqual({ theme: 'dark' })
-    agent.disable()
-    // and it must not have leaked into the module-level, append-only set
-    const fresh = enableAgentInterface({
-      quiet: true,
-      expose: { roots: [poison] },
-    })
-    expect(fresh.read('poison.theme')).toBe('dark')
-    fresh.disable()
   })
 
   test('an ANCESTOR marker still withholds — the narrowing kept what B1 fixed', async () => {
@@ -3430,23 +2731,11 @@ describe('describe(): secrecy covers the ATTRIBUTE harvest, not just text', () =
 
   test('AND ORDINARY MAP DATA SURVIVES — the over-redaction control', async () => {
     /*
-     * The other half, and the reason this uses `referencedNodeIsSecret` rather
-     * than the `contentWithheld` guard the other harvests use: that guard
-     * answers secrecy AND SCOPE, so routing `href` through it would strip the
-     * destination from every link outside the exposed roots. Over-redaction is
-     * the failure this class produced in 1.10.0, where one password field
-     * marked a whole state root secret, permanently.
+     * The other half: withholding must stay on the elements that ask for it.
+     * Over-redaction is the failure this class produced in 1.10.0, where one
+     * password field marked a whole state root secret, permanently.
      */
     document.body.innerHTML = ''
-    /*
-     * EVERY ORDINARY CONTROL IS ON ITS OWN PATH, and the password has one to
-     * itself. The first version of this test bound the checkbox AND the
-     * password to a single path, so that path was legitimately secret and the
-     * assertion below demanded that `checked` be published anyway — the
-     * control was asserting a leak, and round 5 found it that way. Secrecy is
-     * a property of the PATH, so a fixture that shares one cannot ask "does
-     * ordinary data survive?"
-     */
     const { ord } = tosi({
       ord: { name: 'Ada', email: 'a@b.c', on: true, secret: '' },
     })
@@ -3540,9 +2829,6 @@ describe('describe(): secrecy covers the ATTRIBUTE harvest, not just text', () =
    */
   test('secret never co-occurs with the content it claims to withhold', async () => {
     document.body.innerHTML = ''
-    // DISTINCT paths: binding the panel to the password's path would make it
-    // genuinely secret-by-path, which is correct behaviour and not what this
-    // test is about.
     const { inv } = tosi({ inv: { title: 'Dashboard', pw: 'hunter2' } })
     await updates()
 
@@ -3577,10 +2863,9 @@ describe('describe(): secrecy covers the ATTRIBUTE harvest, not just text', () =
      * content must never ship together.
      *
      * A bare PROVENANCE ARROW is not content — `value: '⟷ inv.pw'` says "this
-     * is two-way bound to inv.pw", which is the map doing its job, and
-     * `read('inv.pw')` still refuses. The leak shape is a LITERAL prefix
-     * before the arrow (`'hunter2 ⟷ inv.pw'`), or a literal with no arrow at
-     * all.
+     * is two-way bound to inv.pw", which is the map doing its job. The leak
+     * shape is a LITERAL prefix before the arrow (`'hunter2 ⟷ inv.pw'`), or a
+     * literal with no arrow at all.
      */
     const CONTENT = ['text', 'value', 'placeholder', 'href', 'image']
     const provenanceOnly = new RegExp(`^(${BOUND_TWO_WAY}|${BOUND_TO_DOM})\\s`)
@@ -3600,17 +2885,10 @@ describe('describe(): secrecy covers the ATTRIBUTE harvest, not just text', () =
   })
 
   /*
-   * A `<select>` HOLDING A SECRET `<option>` MUST NOT PUBLISH ITS VALUE
-   * (round 11, B-1) — a regression introduced by round 10's own M-1 fix.
-   *
-   * The unbound-form-control harvest gated on `record.secret !== true` (the
-   * FLAG) while its two sibling harvests gate on `mayNotCarryContent` (the
-   * DECISION). Those were the same question only while `suppressHarvest` set
-   * the flag for every reason it suppressed; the moment containment stopped
-   * setting it — correctly — this gate opened.
-   *
-   * `<input>`/`<textarea>` admit no element children, so this shape is the
-   * only reachable one, which is why fifteen secrecy tests missed it.
+   * A `<select>` HOLDING A MARKED `<option>` MUST NOT PUBLISH ITS VALUE
+   * (round 11, B-1): its value would be that option's. `<input>`/`<textarea>`
+   * admit no element children, so this shape is the only reachable one, which
+   * is why fifteen secrecy tests missed it.
    */
   test('a <select> with a secret <option> withholds its live value', async () => {
     document.body.innerHTML = ''
@@ -3670,38 +2948,49 @@ describe('describe(): secrecy covers the ATTRIBUTE harvest, not just text', () =
    * ORDER — when the question is "was this record's text withheld". Wrong in
    * both directions at once:
    *
-   *   M-1  a record suppressed by CONTAINMENT carries no `secret` flag, so
-   *        the gate missed it and `anonymous-affordance` fired — as an
-   *        `error`, inflating `report.failed` — about a button whose visible
-   *        text reads "Sign in".
+   *   M-1  a record whose text skipped a marked region carries no `secret`
+   *        flag, so the gate missed it and `anonymous-affordance` fired — as
+   *        an `error`, inflating `report.failed` — about a named button.
    *   M-2  `bounds` are NEVER redacted, so abstaining from `target-size` on
    *        every secret record hid genuinely undersized secret controls.
    *
    * `textWithheld` is the decision; the size rule now abstains only for the
    * one shape whose missing text would have exempted it.
    */
-  test('a contained-secret element is not accused of being nameless', async () => {
+  test('a button holding a hidden input keeps its text; a marked label is withheld, not missing', async () => {
     document.body.innerHTML = ''
     tosi({ r12a: { n: 1 } })
     await updates()
 
-    // visible text "Sign in"; the harvest is suppressed only because a CSRF
-    // hidden input sits inside it
+    // visible text "Sign in", beside a CSRF hidden input that shows nothing
     const btn = elements.button(
-      { onClick: () => {} },
+      { onClick: () => {}, id: 'r12-signin' },
       elements.span('Sign in'),
       elements.input({ type: 'hidden', name: 'csrf' })
     )
-    document.body.append(btn)
+    // a button whose only text sits in a marked region: no text, and the
+    // record says it was WITHHELD, which is what the audit asks
+    const marked = elements.button(
+      { onClick: () => {}, id: 'r12-marked' },
+      elements.span({ 'data-tosi-secret': '' }, 'Account 4471')
+    )
+    document.body.append(btn, marked)
     rect(btn)
+    rect(marked)
     await updates()
 
     const agent = enableAgentInterface({ quiet: true, expose: 'all' })
     const described = agent.describe()
-    const rec = (described.wiring as any[]).find((r) => r.tag === 'button')
-    // the decision is on the record; the redaction ORDER is NOT
-    expect(rec?.textWithheld).toBe(true)
-    expect(rec?.secret).toBeUndefined()
+    const byId = (id: string) =>
+      (described.wiring as any[]).find((r) => r.id === id)
+    expect(byId('r12-signin')?.text).toBe('Sign in')
+    expect(byId('r12-signin')?.textWithheld).toBeUndefined()
+    expect(byId('r12-signin')?.secret).toBeUndefined()
+    expect(byId('r12-marked')?.text).toBeUndefined()
+    expect(byId('r12-marked')?.textWithheld).toBe(true)
+    // the redaction ORDER is not set: nothing of the button itself is secret
+    expect(byId('r12-marked')?.secret).toBeUndefined()
+    expect(JSON.stringify(described)).not.toContain('Account 4471')
 
     const report = auditAccessibility(described)
     expect(report.findings.map((f) => f.rule)).not.toContain(
@@ -3796,325 +3085,86 @@ test('the two provenance tokens are declared once, not twice (floorplan#4 class)
 })
 
 /*
- * tosijs#41 — SECRECY THROUGH A LIGHT-DOM WRAPPER (partial fix).
- *
- * `refreshSecretPaths` walked up from a secret control only across a SHADOW
- * boundary. Light DOM has no `.host`, so a wrapper carrying the value binding
- * over a contained password field was never harvested and the path was never
- * learned — defeating `read()` and `changes()` too, with no `describe()`
- * involved. Present in every released version, verified back to v1.10.1.
- *
- * THE CONTROLS ARE THE POINT. Two earlier cuts of this fix passed the positive
- * case and were caught only by these:
- *   - "nearest ancestor carrying any binding" bounds by BINDEDNESS, not
- *     DISTANCE, so the app-shell fixture below marked a whole root permanently;
- *   - propagating on `input[type="hidden"]` marked an ordinary CSRF wrapper.
- * Both are the append-only availability break this file has now hit three
- * separate ways. A negative test here is worth more than the positive one.
+ * WHAT THE SURFACE RETURNS (1.11.0). The agent surface is a user interface,
+ * not a security layer (DECISIONS.md, 2026-12-05): read(), changes() and
+ * when() return exposed state as it is, and describe() shows what the screen
+ * shows. Until 1.10.15 a path bound to a password field was learned from the
+ * DOM and withheld everywhere as `⟨secret⟩`, through a document sweep on every
+ * verb (tosijs#41 and its rounds). These pin that it no longer is, and that a
+ * labelled password field, which that machinery left unnamed, is named.
  */
-describe('#41: light-DOM wrapper secrecy, and what must NOT be marked', () => {
+describe('the surface returns what you exposed (1.11.0)', () => {
   const rect = (el: Element): Element =>
     Object.defineProperty(el, 'getBoundingClientRect', {
       value: () => ({ x: 0, y: 0, width: 200, height: 30 }),
       configurable: true,
     })
 
-  test('a wrapper carrying the binding over a password IS learned', async () => {
-    document.body.innerHTML = ''
-    const { w41 } = tosi({ w41: { pw: '' } })
+  test('read, changes and when return a password-bound path as it is', async () => {
+    const { rxLogin } = tosi({ rxLogin: { user: 'ada', password: 'hunter2' } })
     await updates()
-    const wrap = elements.div({ bindValue: w41.pw })
-    wrap.append(elements.input({ type: 'password' }))
-    document.body.append(wrap)
-    rect(wrap)
+    const field = elements.input({ type: 'password', id: 'rx-pw' })
+    document.body.append(field)
+    bind(field, 'rxLogin.password', bindings.value)
     await updates()
-    w41.pw.value = 'PW-LEAK-41'
-    await updates()
-    const agent = enableAgentInterface({
+    const agent = (current = enableAgentInterface({
       quiet: true,
-      expose: { roots: [w41] },
+      global: false,
+      expose: { roots: ['rxLogin'] },
+    }))
+    expect(agent.read('rxLogin.password')).toBe('hunter2')
+    expect(agent.read('rxLogin')).toEqual({ user: 'ada', password: 'hunter2' })
+    const cursor = agent.changes().cursor
+    rxLogin.password.value = 'rotated'
+    await updates()
+    expect(agent.changes(cursor).changes).toContainEqual({
+      path: 'rxLogin.password',
+      value: 'rotated',
     })
-    expect(agent.read('w41.pw')).toBe('⟨secret⟩')
-    expect(JSON.stringify(agent.describe())).not.toContain('PW-LEAK-41')
-    agent.disable()
+    await expect(
+      agent.when('rxLogin.password', (v) => v === 'rotated')
+    ).resolves.toBe('rotated')
+    // describe() still shows what the screen shows: dots, so no value
+    const rec = (agent.describe().wiring as any[]).find((w) => w.id === 'rx-pw')
+    expect(rec?.secret).toBe(true)
+    expect(JSON.stringify(rec)).not.toContain('rotated')
   })
 
-  test('the OWNING FORM is learned at any depth (el.form, not closest)', async () => {
-    /*
-     * The multi-level case: the binding on the `<form>`, the password two
-     * levels below. A form OWNS every control under it — a structural
-     * relationship the author declared — which is a real bound where "how
-     * many levels up" was a guess.
-     *
-     * `el.form`, deliberately, NOT `closest('form')`: under happy-dom that
-     * (and a manual walk, and `parentElement.parentElement`) returns a
-     * DIFFERENT wrapper object for the same element, so `getElementBindings`
-     * comes back empty and the arm silently does nothing while appearing to
-     * find the form. `.form` also honours the `form=` attribute, so a control
-     * outside its form still resolves.
-     */
-    document.body.innerHTML = ''
-    const { f41 } = tosi({ f41: { login: '' } })
+  test('when() resolves with the value that satisfied it, after a wait', async () => {
+    const { rxWait } = tosi({ rxWait: { status: 'pending' } })
     await updates()
-    const form = elements.form({ bindValue: f41.login })
-    const row = elements.div({ class: 'row' })
-    row.append(elements.input({ type: 'password' }))
-    form.append(row)
-    document.body.append(form)
-    rect(form)
-    await updates()
-    f41.login.value = 'FORM-PW-41'
-    await updates()
-    const agent = enableAgentInterface({
+    const agent = (current = enableAgentInterface({
       quiet: true,
-      expose: { roots: [f41] },
-    })
-    expect(agent.read('f41.login')).toBe('⟨secret⟩')
-    expect(JSON.stringify(agent.describe())).not.toContain('FORM-PW-41')
-    agent.disable()
+      global: false,
+      expose: { roots: ['rxWait'] },
+    }))
+    const waiting = agent.when('rxWait.status', (v) => v === 'done')
+    rxWait.status.value = 'done'
+    await updates()
+    await expect(waiting).resolves.toBe('done')
   })
 
-  test('a wrapping <label> is stepped through (round 6)', async () => {
-    /*
-     * `<label>Password <input type="password"></label>` inside a bound
-     * container is the commonest way to write a labelled field, and it
-     * defeated the one-step parent arm outright — the parent is the LABEL,
-     * which carries no binding. This file already treats a wrapping label as
-     * belonging to the control (`associatedLabel` reads `closest('label')`),
-     * so stepping through one is consistent. Bounded to a single label.
-     */
-    document.body.innerHTML = ''
-    const { lb } = tosi({ lb: { pw: '' } })
+  test('a label wrapping a password field names it', async () => {
+    tosi({ rxLabel: { pw: 'x', user: 'y' } })
     await updates()
-    const wrap = elements.div({ bindValue: lb.pw })
-    wrap.append(
-      elements.label({}, 'Password ', elements.input({ type: 'password' }))
+    const pwField = elements.input({ type: 'password', id: 'rx-lpw' })
+    const userField = elements.input({ id: 'rx-luser' })
+    document.body.append(
+      elements.label('Password ', pwField),
+      elements.label('Username ', userField)
     )
-    document.body.append(wrap)
-    rect(wrap)
+    bind(pwField, 'rxLabel.pw', bindings.value)
+    bind(userField, 'rxLabel.user', bindings.value)
+    ;[pwField, userField].forEach(rect)
     await updates()
-    lb.pw.value = 'TOK-LABEL-6'
-    await updates()
-    const agent = enableAgentInterface({ quiet: true, expose: { roots: [lb] } })
-    expect(agent.read('lb.pw')).toBe('⟨secret⟩')
-    expect(JSON.stringify(agent.describe())).not.toContain('TOK-LABEL-6')
-    agent.disable()
-  })
-
-  test('a binding ON the wrapping label is harvested TOO (round 7)', async () => {
-    /*
-     * THE REGRESSION CONTROL, placed beside the round-6 label test so the two
-     * directions are pinned together and the trade cannot be made again.
-     *
-     * Round 6 made the label step a SUBSTITUTION — it read
-     * `label.parentElement` instead of `el.parentElement` — so this shape went
-     * from `⟨secret⟩` to cleartext while the shape below went the other way.
-     * A straight trade, and 113 tests were green over it because nothing in
-     * the suite bound a prop to a `<label>`.
-     */
-    document.body.innerHTML = ''
-    const { onlbl } = tosi({ onlbl: { pw: '' } })
-    await updates()
-    const lbl = elements.label(
-      { bindValue: onlbl.pw },
-      'Password ',
-      elements.input({ type: 'password' })
-    )
-    document.body.append(lbl)
-    rect(lbl)
-    await updates()
-    onlbl.pw.value = 'TOK-ON-LABEL'
-    await updates()
-    const agent = enableAgentInterface({
+    const agent = (current = enableAgentInterface({
       quiet: true,
-      expose: { roots: [onlbl] },
-    })
-    expect(agent.read('onlbl.pw')).toBe('⟨secret⟩')
-    expect(JSON.stringify(agent.describe())).not.toContain('TOK-ON-LABEL')
-    agent.disable()
-  })
-
-  test('live state is stripped even when the record has a text binding (round 7)', async () => {
-    /*
-     * `suppressHarvest` — the choke point that deletes `record.checked` for
-     * PATH-derived secrecy — sat behind `record.text === undefined &&`, so a
-     * record that already had a text binding never reached it. The unmarked
-     * mirror published `checked: true` beside a `read()` returning
-     * `⟨secret⟩`. The round-5 pin used a bare mirror with no text binding and
-     * passed either way.
-     */
-    document.body.innerHTML = ''
-    const { r7 } = tosi({ r7: { twoFactor: true, caption: 'mirror' } })
-    await updates()
-    const marked = elements.input({
-      type: 'checkbox',
-      'data-tosi-secret': '',
-      'aria-label': '2FA',
-      bindValue: r7.twoFactor,
-    })
-    const mirror = elements.input({
-      type: 'checkbox',
-      'aria-label': 'm',
-      bindValue: r7.twoFactor,
-      bindText: r7.caption,
-    })
-    document.body.append(marked, mirror)
-    ;[marked, mirror].forEach(rect)
-    await updates()
-    const agent = enableAgentInterface({ quiet: true, expose: { roots: [r7] } })
-    expect(agent.read('r7.twoFactor')).toBe('⟨secret⟩')
-    expect(JSON.stringify(agent.describe())).not.toContain('"checked"')
-    agent.disable()
-  })
-
-  test('the upward gate consults autocomplete, not only type (round 6)', async () => {
-    /*
-     * The gate keyed only on `type`, so `input[type="hidden"
-     * autocomplete="cc-number"]` fell into the bare-hidden exclusion while the
-     * comment above it and the CHANGELOG both said a `cc-*` autocomplete
-     * propagates. `isSecretControl` has always consulted this list; the upward
-     * gate did not, so the two disagreed about the same element.
-     */
-    document.body.innerHTML = ''
-    const { ac } = tosi({ ac: { pan: '', plain: 'p' } })
-    await updates()
-    const ccForm = elements.form({ bindValue: ac.pan })
-    ccForm.append(elements.input({ type: 'hidden', autocomplete: 'cc-number' }))
-    // the control: a bare hidden input still must NOT propagate
-    const bareForm = elements.form({ bindValue: ac.plain })
-    bareForm.append(elements.input({ type: 'hidden', name: 'csrf' }))
-    document.body.append(ccForm, bareForm)
-    ;[ccForm, bareForm].forEach(rect)
-    await updates()
-    ac.pan.value = '4111111111111111'
-    await updates()
-    const agent = enableAgentInterface({ quiet: true, expose: { roots: [ac] } })
-    expect(agent.read('ac.pan')).toBe('⟨secret⟩')
-    expect(JSON.stringify(agent.describe())).not.toContain('4111111111111111')
-    expect(agent.read('ac.plain')).toBe('p')
-    agent.disable()
-  })
-
-  test('CONTROL — a form with NO secret control is untouched', async () => {
-    document.body.innerHTML = ''
-    const { f41b } = tosi({ f41b: { plain: 'p' } })
-    await updates()
-    const form = elements.form({ bindValue: f41b.plain })
-    form.append(elements.input({ type: 'text' }))
-    document.body.append(form)
-    rect(form)
-    await updates()
-    const agent = enableAgentInterface({
-      quiet: true,
-      expose: { roots: [f41b] },
-    })
-    agent.describe()
-    expect(agent.read('f41b.plain')).toBe('p')
-    agent.disable()
-  })
-
-  test('CONTROL — a form whose only secret is a bare hidden CSRF is untouched', async () => {
-    document.body.innerHTML = ''
-    const { f41c } = tosi({ f41c: { csrf: 'v' } })
-    await updates()
-    const form = elements.form({ bindValue: f41c.csrf })
-    form.append(elements.input({ type: 'hidden', name: 'csrf' }))
-    document.body.append(form)
-    rect(form)
-    await updates()
-    const agent = enableAgentInterface({
-      quiet: true,
-      expose: { roots: [f41c] },
-    })
-    agent.describe()
-    expect(agent.read('f41c.csrf')).toBe('v')
-    agent.disable()
-  })
-
-  test('CONTROL — a toDOM-only container over a password is NOT marked', async () => {
-    // the round-4 regression fixture. `fromDOM != null` is what keeps it
-    // readable; without that narrowing this is a permanent availability break.
-    document.body.innerHTML = ''
-    const { c41a } = tosi({ c41a: { theme: 'dark' } })
-    await updates()
-    const wrap = elements.div({ 'data-theme': c41a.theme })
-    wrap.append(elements.input({ type: 'password' }))
-    document.body.append(wrap)
-    rect(wrap)
-    await updates()
-    const agent = enableAgentInterface({
-      quiet: true,
-      expose: { roots: [c41a] },
-    })
-    agent.describe()
-    expect(agent.read('c41a.theme')).toBe('dark')
-    agent.disable()
-  })
-
-  test('CONTROL — a bound APP SHELL far above a password is NOT climbed to', async () => {
-    // caught the first cut: "nearest bound ancestor" is not a distance bound,
-    // so unbound elements in between let the walk reach the shell.
-    document.body.innerHTML = ''
-    const { c41b } = tosi({ c41b: { deep: 'shell' } })
-    await updates()
-    const shell = elements.div({ bindValue: c41b.deep })
-    const mid = elements.div({ class: 'mid' })
-    const inner = elements.div({ class: 'inner' })
-    inner.append(elements.input({ type: 'password' }))
-    mid.append(inner)
-    shell.append(mid)
-    document.body.append(shell)
-    rect(shell)
-    await updates()
-    const agent = enableAgentInterface({
-      quiet: true,
-      expose: { roots: [c41b] },
-    })
-    agent.describe()
-    expect(agent.read('c41b.deep')).toBe('shell')
-    agent.disable()
-  })
-
-  test('CONTROL — a bare hidden CSRF input does NOT propagate upward', async () => {
-    // caught the second cut. Hidden inputs carry ids and flags at least as
-    // often as tokens; the element stays classified secret, the upward claim
-    // does not follow from it.
-    document.body.innerHTML = ''
-    const { c41c } = tosi({ c41c: { wrap: 'v' } })
-    await updates()
-    const wrap = elements.div({ bindValue: c41c.wrap })
-    wrap.append(elements.input({ type: 'hidden', name: 'csrf' }))
-    document.body.append(wrap)
-    rect(wrap)
-    await updates()
-    const agent = enableAgentInterface({
-      quiet: true,
-      expose: { roots: [c41c] },
-    })
-    agent.describe()
-    expect(agent.read('c41c.wrap')).toBe('v')
-    agent.disable()
-  })
-
-  test('an EXPLICIT data-tosi-secret hidden input DOES propagate', async () => {
-    // the author saying so is the strong evidence the bare `type` is not
-    document.body.innerHTML = ''
-    const { c41d } = tosi({ c41d: { wrap: 'v' } })
-    await updates()
-    const wrap = elements.div({ bindValue: c41d.wrap })
-    wrap.append(
-      elements.input({ type: 'hidden', 'data-tosi-secret': '', name: 'csrf' })
-    )
-    document.body.append(wrap)
-    rect(wrap)
-    await updates()
-    const agent = enableAgentInterface({
-      quiet: true,
-      expose: { roots: [c41d] },
-    })
-    agent.describe()
-    expect(agent.read('c41d.wrap')).toBe('⟨secret⟩')
-    agent.disable()
+      global: false,
+      expose: 'all',
+    }))
+    const wiring = agent.describe().wiring as any[]
+    expect(wiring.find((w) => w.id === 'rx-lpw')?.label).toBe('Password')
+    expect(wiring.find((w) => w.id === 'rx-luser')?.label).toBe('Username')
   })
 })
 
@@ -4304,7 +3354,13 @@ describe('settled(): what it checks, and what it cannot see (tosijs#48)', () => 
     }
   })
 
-  test('NOT COVERED under a manifest — out-of-scope state is not watched (watching it would disclose it)', async () => {
+  test('quiet means the whole app: undeclared state keeps a manifest surface unsettled', async () => {
+    /*
+     * 1.10.7 to 1.10.15 scoped the quiet window to the manifest, so settled()
+     * resolved true while undeclared state churned ("watching it would
+     * disclose it"). Since 1.11.0 every state change counts: settled() says
+     * the app is quiet, not the part of it a manifest declares.
+     */
     const { stHidden } = tosi({ stShown: { n: 0 }, stHidden: { n: 0 } })
     await updates()
     const agent = (current = enableAgentInterface({
@@ -4314,21 +3370,12 @@ describe('settled(): what it checks, and what it cannot see (tosijs#48)', () => 
     }))
     const timer = setInterval(() => stHidden.n.value++, 5)
     try {
-      const r = await agent.settled({ timeout: 500, quietMs: 30 })
-      expect(r.settled).toBe(true) // ← settled while undeclared state churns
-      expect(r.notCovered).toContain('out-of-scope-state')
+      const r = await agent.settled({ timeout: 200, quietMs: 30 })
+      expect(r.settled).toBe(false)
+      expect(r.notCovered).not.toContain('out-of-scope-state')
     } finally {
       clearInterval(timer)
     }
-    // and under expose: 'all' there is no such category
-    const all = (current = enableAgentInterface({
-      quiet: true,
-      global: false,
-      expose: 'all',
-    }))
-    expect((await all.settled({ quietMs: 5 })).notCovered).not.toContain(
-      'out-of-scope-state'
-    )
   })
 
   test('bad options and a revoked surface reject; a timeout never does', async () => {
@@ -4618,16 +3665,16 @@ describe('what the reverted 1.10.14 canonicaliser let through stays refused (rev
    * 1.10.14's first cut resolved every spelling of a path to one canonical
    * string before the gates compared strings (#4312). Its pre-release review
    * (`reviews/1.10.14-pre-release.md`) found two regressions and it was
-   * reverted before the tag. These pin the 1.10.13 behaviour it broke, so the
-   * redesign (gates comparing resolved places, not spellings) cannot quietly
-   * break it again. Each test fails against the canonicaliser (de53398d).
+   * reverted before the tag. These pin the 1.10.13 behaviour it broke. Each
+   * test fails against the canonicaliser (de53398d).
    *
    * B1: a key holding `]` was respelt `[=key]`, which the engine re-parses as
    * two segments, so a path the engine refuses became a valid path one level
    * deeper, past the action guard and both kinds of contract.
-   * B2: secrets and manifest actions were filed under a spelling worked out
-   * once, while a query was resolved against live state, so a sort or a late
-   * idPath moved the query off what was on file.
+   * B2: manifest actions were filed under a spelling worked out once, while a
+   * query was resolved against live state, so a late idPath moved the query
+   * off what was on file. (Its two secret-path tests went with path-learned
+   * secrecy in 1.11.0.)
    */
   const { div, span, input, template } = elements
 
@@ -4667,70 +3714,6 @@ describe('what the reverted 1.10.14 canonicaliser let through stays refused (rev
     }))
     expect(() => agent.write('b1c.a][=b', {})).toThrow()
     expect(typeof b1c.a.b.checkout.value).toBe('function')
-  })
-
-  test('B2: a secret bound by index stays withheld after the rows are sorted', async () => {
-    tosi({
-      b2a: {
-        rows: [
-          { id: 'r1', pw: 'first-secret', label: 'a' },
-          { id: 'r2', pw: 'second-secret', label: 'b' },
-        ],
-      },
-    })
-    await updates()
-    const detail = input({ type: 'password', bindValue: 'b2a.rows[0].pw' })
-    document.body.append(
-      div(
-        { bindList: { value: 'b2a.rows', idPath: 'id' } },
-        template(span({ bindText: '^.label' }))
-      ),
-      detail
-    )
-    await updates()
-    const agent = (current = enableAgentInterface({
-      expose: { roots: ['b2a'] },
-    }))
-    expect(agent.read('b2a.rows[0].pw')).toBe(SECRET_SENTINEL_TEXT)
-    ;(xin['b2a.rows'] as any[]).reverse()
-    await updates()
-    expect(detail.value).toBe('second-secret')
-    expect(agent.read('b2a.rows[0].pw')).toBe(SECRET_SENTINEL_TEXT)
-    expect(JSON.stringify(agent.read('b2a.rows[0]'))).not.toContain(
-      'second-secret'
-    )
-  })
-
-  test('B2: a secret learned before an idPath registers stays withheld after', async () => {
-    tosi({
-      b2b: {
-        rows: [
-          { id: 'r1', pw: 'first-secret', label: 'a' },
-          { id: 'r2', pw: 'second-secret', label: 'b' },
-        ],
-      },
-    })
-    await updates()
-    document.body.append(
-      input({ type: 'password', bindValue: 'b2b.rows[0].pw' })
-    )
-    await updates()
-    const agent = (current = enableAgentInterface({
-      expose: { roots: ['b2b'] },
-    }))
-    expect(agent.read('b2b.rows[0].pw')).toBe(SECRET_SENTINEL_TEXT)
-    // a second view over the same array, keyed by id, mounts later
-    document.body.append(
-      div(
-        { bindList: { value: 'b2b.rows', idPath: 'id' } },
-        template(span({ bindText: '^.label' }))
-      )
-    )
-    await updates()
-    expect(agent.read('b2b.rows[0].pw')).toBe(SECRET_SENTINEL_TEXT)
-    expect(JSON.stringify(agent.read('b2b.rows[0]'))).not.toContain(
-      'first-secret'
-    )
   })
 
   test('B2: an action declared by index stays an action after an idPath list mounts', async () => {

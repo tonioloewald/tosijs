@@ -2,9 +2,9 @@ import { describe, test, expect } from 'bun:test'
 import { validate } from 'tosijs-schema'
 
 // The validator plug is process-global BY DESIGN (one gate, every
-// declaration site), and { final: true } is permanent BY DESIGN — there is
-// no unlock. So every test takes its own module instance via a cache-busting
-// query specifier; without this a single lock test would poison the file.
+// declaration site), so every test takes its own module instance via a
+// cache-busting query specifier: one test's validator must not leak into the
+// next.
 let instances = 0
 const freshModule = async (): Promise<typeof import('./contract-check')> =>
   (await import(`./contract-check.ts?case=${++instances}`)) as any
@@ -28,7 +28,7 @@ const strict = function strict() {
   return new Error('nope')
 }
 
-describe('setContractValidator — the plug is a security boundary (SEC-13)', () => {
+describe('setContractValidator — the plug is process-global (SEC-13)', () => {
   test('getContractValidator reads back what is actually installed', async () => {
     const { setContractValidator, getContractValidator } = await freshModule()
     expect(getContractValidator()).toBe(null)
@@ -57,7 +57,6 @@ describe('setContractValidator — the plug is a security boundary (SEC-13)', ()
     expect(warnings[0]).toContain('strict()')
     expect(warnings[0]).toContain('permissive()')
     expect(warnings[0]).toContain('getContractValidator()')
-    expect(warnings[0]).toContain('final: true')
     // the replacement still happens — this announces, it does not veto
     expect(getContractValidator()).toBe(permissive)
   })
@@ -84,46 +83,26 @@ describe('setContractValidator — the plug is a security boundary (SEC-13)', ()
     expect(warnings.length).toBe(2)
   })
 
-  test('{ final: true } makes a later replacement THROW', async () => {
-    const { setContractValidator, getContractValidator } = await freshModule()
-    setContractValidator(strict, { final: true })
-    expect(() => setContractValidator(permissive)).toThrow(/FINAL/)
-    expect(() => setContractValidator(permissive, { final: true })).toThrow(
-      /FINAL/
-    )
-    expect(getContractValidator()).toBe(strict)
-  })
-
-  test('a final validator cannot be REMOVED either', async () => {
-    const { setContractValidator, getContractValidator } = await freshModule()
-    setContractValidator(strict, { final: true })
-    expect(() => setContractValidator(null)).toThrow(/FINAL/)
-    expect(getContractValidator()).toBe(strict)
-  })
-
-  test('locking BEFORE anyone installs one keeps the surface at the built-in subset', async () => {
-    const { setContractValidator, getContractValidator } = await freshModule()
-    setContractValidator(null, { final: true })
-    expect(() => setContractValidator(permissive)).toThrow(/FINAL/)
-    expect(getContractValidator()).toBe(null)
-  })
-
-  test('re-registering the SAME function is a no-op and does not trip the lock', async () => {
+  test('{ final: true } is a no-op since 1.11.0: a later replacement warns, never throws', async () => {
+    // the lock defended against code in your own bundle, which can change
+    // what it likes; the replacement warning is the useful half, and stays
     const { setContractValidator, getContractValidator } = await freshModule()
     setContractValidator(strict, { final: true })
     const warnings = await captureWarnings(() => {
+      expect(() => setContractValidator(permissive)).not.toThrow()
+    })
+    expect(warnings.length).toBe(1)
+    expect(getContractValidator()).toBe(permissive)
+  })
+
+  test('re-registering the SAME function is a no-op', async () => {
+    const { setContractValidator, getContractValidator } = await freshModule()
+    setContractValidator(strict)
+    const warnings = await captureWarnings(() => {
       setContractValidator(strict) // a module evaluated twice, or hot reload
-      setContractValidator(strict, { final: true })
     })
     expect(warnings).toEqual([])
     expect(getContractValidator()).toBe(strict)
-  })
-
-  test('a validator installed without { final: true } can be locked by a later identical call', async () => {
-    const { setContractValidator } = await freshModule()
-    setContractValidator(strict)
-    setContractValidator(strict, { final: true })
-    expect(() => setContractValidator(null)).toThrow(/FINAL/)
   })
 
   test('a hostile always-true validator is a DOWNGRADE, not a bypass', async () => {

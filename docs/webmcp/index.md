@@ -37,19 +37,14 @@ The generated set:
 | `tosi_read` | serializable value at a path — **scoped surfaces only** |
 | `tosi_changes` | turn drain: final-value-per-path since your cursor — **scoped surfaces only** |
 | `tosi_act_<path>` | one **named** tool per discovered/declared action |
-| `tosi_write` | direct state writes — **dev-gated** (see below) |
+| `tosi_write` | direct state writes — **only where the surface allows writes** |
 
-`tosi_write` registers only with an explicit `allowWrites: true`: an
-unvalidated write tool is an RPC endpoint with good documentation.
-
-`tosi_read` and `tosi_changes` register only once the surface says what it
-exposes — `expose: { roots: [...] }` or `expose: 'all'` — or with an
-explicit `allowReads: true`. Since 1.9.0 the no-options default is **closed**
-— it exposes nothing, so those two tools would have nothing to read — and
-before that it was read-only over the *whole registry*, which a browser agent
-(a different principal) should not receive as a side effect of one
-unargumented call. The introspection tools still register in every posture:
-they report the shape of the surface, not its contents.
+The tools follow the surface. `tosi_read` and `tosi_changes` register once the
+surface says what it exposes — `expose: { roots: [...] }` or `expose: 'all'`
+— because a closed surface has nothing to read. `tosi_write` registers where
+the surface allows writes (`describe().writable`: a manifest with
+`write: true`, or `expose: 'all'`). The introspection tools register in every
+posture: they report the shape of the surface, not its contents.
 
 Tool names are global to the page. Where another script (or a second
 surface) already owns `tosi_*`, pass a distinct `prefix` — the adapter

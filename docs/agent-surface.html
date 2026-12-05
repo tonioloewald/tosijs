@@ -24,7 +24,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="doc-system.css?v=69e5e45de53f" data-tosi-doc-system />
+  <link rel="stylesheet" href="doc-system.css?v=f335dc30d0c5" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>The Agent Surface — tosijs</title>
   <meta name="description" content="enableAgentInterface(): the protocol-neutral surface, push-and-drain observation, exposure tiers (schema-first), authoring-time declarations, and ComponentMap." />
@@ -36,13 +36,13 @@
   <meta property="og:description" content="enableAgentInterface(): the protocol-neutral surface, push-and-drain observation, exposure tiers (schema-first), authoring-time declarations, and ComponentMap." />
   <meta property="og:url" content="https://tosijs.net/agent-surface/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"The Agent Surface","description":"enableAgentInterface(): the protocol-neutral surface, push-and-drain observation, exposure tiers (schema-first), authoring-time declarations, and ComponentMap.","url":"https://tosijs.net/agent-surface/","inLanguage":"en","dateModified":"2026-10-29T16:52:42+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"The Agent Surface","description":"enableAgentInterface(): the protocol-neutral surface, push-and-drain observation, exposure tiers (schema-first), authoring-time declarations, and ComponentMap.","url":"https://tosijs.net/agent-surface/","inLanguage":"en","dateModified":"2026-12-05T10:36:39.511Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"One User Interface","item":"https://tosijs.net/one-user-interface/"},{"@type":"ListItem","position":2,"name":"The Agent Surface","item":"https://tosijs.net/agent-surface/"}]}</script>
   <link rel="icon" href="favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="docs.json?v=4bcf910d06d3" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="docs.json?v=b87b1fb848bd" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="agent-surface.md">
 <h1 id="the-agent-surface">The Agent Surface</h1>
 <!--{ "parent": "One User Interface", "order": 2, "description": "enableAgentInterface(): the protocol-neutral surface, push-and-drain observation, exposure tiers (schema-first), authoring-time declarations, and ComponentMap." }-->
@@ -65,9 +65,9 @@ host, you see exactly what would register.</p>
 <p><strong>What actually publishes depends on the posture</strong>, because publishing to a
 WebMCP host hands the surface to a different principal. A closed (default)
 surface publishes only the introspection pair — declaring
-<code>expose: { roots }</code> (or <code>expose: &#39;all&#39;</code>, or <code>webmcp: { allowReads: true }</code>)
-is what says &quot;yes, publish a read of this&quot;. <code>tosi_write</code> needs
-<code>allowWrites</code>, which is why it appears on this page — see
+<code>expose: { roots }</code> (or <code>expose: &#39;all&#39;</code>) is what says &quot;yes, publish a read of
+this&quot;, and <code>tosi_write</code> registers where the surface allows writes
+(<code>write: true</code> in the manifest, or <code>expose: &#39;all&#39;</code>) — see
 <a href="/trust-and-transports/">Trust</a>.</p>
 <pre><code class="language-js">import { elements, tosi, enableAgentInterface, webmcpTools } from &#39;tosijs&#39;
 
@@ -294,17 +294,16 @@ doubling as the existence proof that the standard needs a real notification
 channel.)</p>
 <h3 id="exposure-tiers-what-or-what-the-programmer-explicitly-tells-it-means">Exposure tiers (what &quot;or what the programmer explicitly tells it&quot; means)</h3>
 <blockquote>
-<p><strong><code>expose</code> scopes the MAP as well as the state</strong> (changed in 1.9.0 — it used
-to scope state only, and this callout used to say so). An element earns a
-place in <code>describe().wiring</code> by being <em>declared</em>: bound to an in-scope path,
-or carrying an in-scope handler. Merely existing in the DOM is not enough, so
-an undeclared link&#39;s <code>href</code>, an undeclared region&#39;s contenteditable text, a
-private component&#39;s contract, and any label or heading rendering a value
-<code>read()</code> refuses are all <strong>absent</strong> rather than redacted.</p>
-<p>The old split — state scoped, map global — is what made four secret leaks
-reachable: the map is assembled to be handed to a model, so &quot;it&#39;s only the
-DOM&quot; was never only the DOM. <code>describe({ scope: el })</code> remains the DOM knob
-for narrowing to a subtree; <code>expose</code> now governs both.</p>
+<p><strong><code>expose</code> lists state and actions; the map shows the screen</strong> (1.11.0).
+An undeclared path never appears in <code>describe()</code>, and every verb refuses
+it. What an element renders is on the screen, so it is on the map: a link&#39;s
+<code>href</code>, a contenteditable region&#39;s text, a component that declares a
+contract, and a label or heading that renders undeclared state. A password
+field, a hidden input and anything marked <code>data-tosi-secret</code> keep their
+content off it, as a screen shows dots. (1.9.0 to 1.10.15 withheld all of
+those under a manifest, treating the map as a disclosure channel; the agent
+surface is a user interface, not a security layer.) <code>describe({ scope: el })</code>
+remains the DOM knob for narrowing to a subtree.</p>
 <p>Two more facts worth stating plainly. <code>enableAgentInterface()</code> installs
 <code>globalThis.tosiAgent</code> unless you pass <code>global: false</code> — that global is a
 convenience, never a boundary (any script already on your origin can reach
@@ -854,6 +853,6 @@ a component <em>says so in a checkable form</em>.</p>
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="iife.js?v=69e5e45de53f"></script>
+  <script src="iife.js?v=f335dc30d0c5"></script>
 </body>
 </html>

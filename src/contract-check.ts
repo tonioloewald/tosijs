@@ -48,25 +48,22 @@ reported as "schema violation". Return an `Error` to say why, and its
 > validator. Affects 1.8.0 to 1.10.12; if you registered a validator that
 > returns a boolean, upgrade, and make it strict.
 
-## The plug is a security boundary
+## The plug is process-global
 
-It is process-global: whoever calls it last decides what "valid" means for
-the whole app — including code you did not write but did bundle. So:
+Whoever calls it last decides what "valid" means for the whole app. So:
 
-- **Replacing an installed validator warns**, loudly, naming what was
-  swapped for what. Removing one (`setContractValidator(null)`) warns too:
-  uninstalling enforcement is the same event wearing a different hat.
+- **Replacing an installed validator warns**, naming what was swapped for
+  what. Removing one (`setContractValidator(null)`) warns too: uninstalling
+  enforcement is the same event wearing a different hat.
 - **`getContractValidator()`** reads back what is actually installed, so an
   app, a test, or an audit can assert on it rather than assume.
-- **`setContractValidator(yourValidator, { final: true })`** locks it: any later
-  attempt to replace or remove it **throws** instead of warning. Lock in
-  your own startup path and no dependency can downgrade you afterwards.
 
 Re-registering the *same* function is a no-op (a module evaluated twice, or
-hot reload, must not trip the lock).
+hot reload). The built-in subset keeps running whatever happens here.
 
-> The built-in subset keeps running whatever happens here, so the worst a
-> hostile replacement can do is a downgrade, not a bypass.
+> **`{ final: true }` is a no-op since 1.11.0.** It made a later replacement
+> throw, as a defence against code in your own bundle; code in your page can
+> change what it likes, so the lock defended nothing. The warning above stays.
 */
 
 /**
@@ -100,7 +97,7 @@ export type ContractValidator = (
 ) => boolean | Error
 
 export interface SetContractValidatorOptions {
-  /** later replacement (or removal) throws instead of warning */
+  /** @deprecated A no-op since 1.11.0: a replacement warns, and never throws */
   final?: boolean
 }
 
@@ -108,9 +105,6 @@ export interface SetContractValidatorOptions {
 // tosijs stays zero-dep); until one is registered, the native structural
 // subset below (type / enum / const) still enforces
 let contractValidator: ContractValidator | null = null
-// set by { final: true }: the app has claimed this decision, so a later
-// caller (a dependency, an injected script) cannot silently take it back
-let validatorIsFinal = false
 const replacementWarned = new Set<string>()
 
 const nameValidator = (validator: ContractValidator | null): string =>
@@ -125,29 +119,15 @@ const nameValidator = (validator: ContractValidator | null): string =>
  *
  * This is process-global and last-writer-wins, which is why replacement is
  * announced: one line anywhere in the bundle changes what every contract in
- * the app means. Pass `{ final: true }` to make later replacement throw.
+ * the app means.
  */
 export function setContractValidator(
   validator: ContractValidator | null,
-  options?: SetContractValidatorOptions
+  _options?: SetContractValidatorOptions
 ): void {
-  if (validator === contractValidator) {
-    // idempotent re-registration must not trip the lock — the same module
-    // can evaluate twice (dual bundles, hot reload) with nothing changing
-    if (options?.final === true) validatorIsFinal = true
-    return
-  }
-  if (validatorIsFinal) {
-    throw new Error(
-      `tosijs contracts: the schema validator is FINAL (${nameValidator(
-        contractValidator
-      )}) and cannot be replaced — something tried to install ${nameValidator(
-        validator
-      )}. This is the point of { final: true }: no later code, yours or a ` +
-        'dependency\'s, can change what "valid" means. Drop { final: true } ' +
-        'from the call that locked it if the replacement is intended.'
-    )
-  }
+  // idempotent: the same module can evaluate twice (dual bundles, hot reload)
+  // with nothing changing
+  if (validator === contractValidator) return
   if (contractValidator != null) {
     const key = `${nameValidator(contractValidator)}>${nameValidator(
       validator
@@ -164,13 +144,11 @@ export function setContractValidator(
           'weaker validator (or none) is a silent downgrade, and the ' +
           'unenforceable-keyword warning stays suppressed while any ' +
           'validator is installed. Read the current one back with ' +
-          'getContractValidator(); pass { final: true } to the call you ' +
-          'trust to make later replacement throw. Warned once per swap.'
+          'getContractValidator(). Warned once per swap.'
       )
     }
   }
   contractValidator = validator
-  validatorIsFinal = options?.final === true
 }
 
 /**

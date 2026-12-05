@@ -449,11 +449,14 @@ Still open on this axis: a read through an inherited `constructor` (#4271).
 manifest curates what an agent may see and depend on, so it does not couple
 to the implementation; it does not isolate data. Security means not putting
 sensitive data where an agent may read it. The manifest's scope fails closed
-on any spelling a root was not declared in. Secret withholding, declared
-actions and inline contracts match the path as it was bound or declared
-(`SECURITY.md` § Scope has the one list), and that is
-deliberate. **Do not propose making every spelling meet them.** It was tried
-twice, and what the two attempts taught is general:
+on any spelling a root was not declared in. `read`/`changes`/`when` return
+exposed state as it is (1.11.0), and `describe()` shows what the screen shows,
+deciding what to withhold from the ELEMENT (a password field, a hidden input,
+a component drawing a password field, a `data-tosi-secret` region), never from
+a learned path. Declared actions and inline contracts match the path as it was
+declared (`SECURITY.md` § Scope has the one list), and that is deliberate.
+**Do not propose making every spelling meet them.** It was tried twice, and
+what the two attempts taught is general:
 
 - **A spelling that names nothing is refused where it is resolved** (shipped
   in 1.10.14, and it stays: this is the engine's correctness, not a gate).
@@ -482,10 +485,16 @@ twice, and what the two attempts taught is general:
   read back. Its first generator, an LCG taken `% n`, produced 347 distinct
   paths while claiming 20,000 (1.10.15 review, F2): **count distinct inputs
   when you claim a number**.
-- **Hardening that earlier reviews added to the agent surface is being
-  stripped** (owner, 2026-12-05). Before adding a guard there, ask whether it
+- **Hardening that earlier reviews added to the agent surface was stripped
+  in 1.11.0** (owner, 2026-12-05; board #4795; the decisions are in
+  `DECISIONS.md`): path learning, the `⟨secret⟩` sentinel, the per-verb
+  document sweep, the shadow-crossing scans, scope-withheld text, the scoped
+  `settled()`, `allowReads` and the validator's `final` lock, about 1,200
+  lines of `agent.ts` and 35 tests. It had also caused two UI bugs: a
+  password field wrapped in a `<label>` had no name, and a button holding a
+  hidden input lost its text. Before adding a guard there, ask whether it
   serves the interface (curation, what the screen shows) or treats the agent
-  as an adversary.
+  as an adversary, and if a review asks for one, ask the review the same.
 
 Known and not done: a write to a parent path still skips an inline contract
 (#4288).
@@ -514,8 +523,8 @@ Known and not done: a write to a parent path still skips an inline contract
   (`textWithheld`), separate from the flag (`secret`).
 - **A flag meaning "we withheld something" must not be set by a condition that
   withholds nothing.** `record.secret` was set on mere subtree *containment* —
-  which is the right reason to stop a free-text harvest, and the wrong reason to
-  claim redaction. It was harmless while the flag was inert, and became a defect
+  then a reason to stop a free-text harvest (since 1.11.0 it stops nothing: an
+  input's value is not text), and never a reason to claim redaction. It was harmless while the flag was inert, and became a defect
   the moment floorplan 0.5.0 made it a redaction order: one bare
   `<input type="hidden" name="csrf">` blanked the caption of every wired
   ancestor, and records shipped `secret: true` beside the text they claimed was

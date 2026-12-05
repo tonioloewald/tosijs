@@ -39,19 +39,14 @@ The generated set:
 | `tosi_read` | serializable value at a path — **scoped surfaces only** |
 | `tosi_changes` | turn drain: final-value-per-path since your cursor — **scoped surfaces only** |
 | `tosi_act_<path>` | one **named** tool per discovered/declared action |
-| `tosi_write` | direct state writes — **dev-gated** (see below) |
+| `tosi_write` | direct state writes — **only where the surface allows writes** |
 
-`tosi_write` registers only with an explicit `allowWrites: true`: an
-unvalidated write tool is an RPC endpoint with good documentation.
-
-`tosi_read` and `tosi_changes` register only once the surface says what it
-exposes — `expose: { roots: [...] }` or `expose: 'all'` — or with an
-explicit `allowReads: true`. Since 1.9.0 the no-options default is **closed**
-— it exposes nothing, so those two tools would have nothing to read — and
-before that it was read-only over the *whole registry*, which a browser agent
-(a different principal) should not receive as a side effect of one
-unargumented call. The introspection tools still register in every posture:
-they report the shape of the surface, not its contents.
+The tools follow the surface. `tosi_read` and `tosi_changes` register once the
+surface says what it exposes — `expose: { roots: [...] }` or `expose: 'all'`
+— because a closed surface has nothing to read. `tosi_write` registers where
+the surface allows writes (`describe().writable`: a manifest with
+`write: true`, or `expose: 'all'`). The introspection tools register in every
+posture: they report the shape of the surface, not its contents.
 
 Tool names are global to the page. Where another script (or a second
 surface) already owns `tosi_*`, pass a distinct `prefix` — the adapter
@@ -76,13 +71,10 @@ export interface WebMCPTool {
 export interface WebMCPAdapterOptions {
   /** explicit host (tests, or a future relocation of the API) */
   modelContext?: any
-  /** register tosi_write even outside `expose: 'all'` (default false) */
+  /** @deprecated A no-op since 1.11.0: `tosi_write` registers wherever the
+   * surface allows writes (`expose: { roots, write: true }` or
+   * `expose: 'all'`), and nowhere else. */
   allowWrites?: boolean
-  /** register tosi_read / tosi_changes on a CLOSED surface (default false).
-   * Rarely what you want since 1.9.0: a closed surface exposes nothing, so
-   * the published tools refuse every path. Declare `expose: { roots }`
-   * instead — that publishes them AND gives them something to read. */
-  allowReads?: boolean
   /** tool-name prefix (default 'tosi') — namespace this surface when the
    * page carries more than one, or when another script owns the plain names */
   prefix?: string
@@ -99,7 +91,7 @@ export const webmcpTools = (
   agent: AgentInterface,
   options: WebMCPAdapterOptions = {}
 ): WebMCPTool[] => {
-  const { prefix = 'tosi', allowWrites = false, allowReads = false } = options
+  const { prefix = 'tosi' } = options
   const description = agent.describe()
   const tools: WebMCPTool[] = [
     {
@@ -126,17 +118,12 @@ export const webmcpTools = (
       execute: () => agent.version,
     },
   ]
-  // DECLARED SCOPE, OR EXPLICIT CONSENT — the same gate as tosi_write, for
-  // the same reason. 'closed' is the no-options default, and until 1.9.0 it
-  // was ALSO the widest read the surface had: with no manifest, inScope()
-  // was unconditionally true, so these two tools published the ENTIRE
-  // registry (and, via changes(), every value that settles in it) to a
-  // model-context host — a different principal — on the strength of one
-  // unargumented call. The default is now empty, so this gate is belt and
-  // braces rather than the only thing standing there; it stays because
-  // `allowReads` can still open it.
-  const canRead = description.exposure !== 'closed' || allowReads
-  if (canRead) {
+  // Only advertise what the surface will actually execute: a closed surface
+  // refuses every path, so its read tools would be a menu where every item
+  // throws, and a read-only surface used to publish one tosi_act_* tool per
+  // discovered function on the same terms.
+  const open = description.exposure !== 'closed'
+  if (open) {
     tools.push(
       {
         name: toolName(prefix, 'read'),
@@ -164,12 +151,8 @@ export const webmcpTools = (
       }
     )
   }
-  // Only advertise what the surface will actually execute. A read-only
-  // surface used to publish one tosi_act_* tool per discovered function —
-  // a menu of the whole app where every item throws on invocation.
-  const canAct = description.exposure !== 'closed'
   const actionNames = new Set<string>()
-  for (const actionPath of canAct ? description.actions : []) {
+  for (const actionPath of open ? description.actions : []) {
     // toolName collapses every non-alphanumeric char, so `app.do.thing` and
     // `app.do_thing` both become tosi_act_app_do_thing. Disambiguate rather
     // than silently registering one tool for two actions.
@@ -193,10 +176,8 @@ export const webmcpTools = (
         agent.call(actionPath, ...((input?.args as any[]) ?? [])),
     })
   }
-  // EXPLICIT CONSENT ONLY. This used to register whenever the surface was
-  // in introspection mode, i.e. by default — publishing an unvalidated
-  // write endpoint to the browser's tool registry without anyone asking.
-  if (allowWrites) {
+  // the surface's own grant: `write: true` in the manifest, or 'all'
+  if (description.writable) {
     tools.push({
       name: toolName(prefix, 'write'),
       description:

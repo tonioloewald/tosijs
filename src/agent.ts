@@ -59,11 +59,13 @@ then failed as out-of-scope: a broken manifest whose error blamed the reader.
 Worse for a scalar, where `String()` yields the *value*, so `read(app.filter)`
 quietly read whatever path the filter text happened to spell.
 
-Undeclared state is not redacted, it is **absent**: it never enters the map,
-the elements bound to it never appear in `wiring`, and every verb refuses the
-path. A manifest scopes **sight**, not reach — `roots` says what may be seen,
-`write: true` is a separate grant to change it, and declared `actions` stay
-callable either way. `describe().writable` reports which you have.
+A manifest is a curated interface, like a public API: it says what an agent
+may see and depend on, so an agent does not couple to your implementation.
+Undeclared state is **absent**: its paths never appear in the map, and every
+verb refuses them. A manifest scopes **sight**, not reach — `roots` says what
+may be seen, `write: true` is a separate grant to change it, and declared
+`actions` stay callable either way. `describe().writable` reports which you
+have.
 
 While developing, one word opens everything:
 
@@ -71,9 +73,8 @@ While developing, one word opens everything:
 
 `enableAgentInterface()` with no manifest is legal and **exposes nothing** —
 `describe()` reports an empty app and every verb refuses. That is deliberate:
-the default used to be read-only over the *entire registry*, which is how four
-separate secret leaks became reachable through one unargumented call. Scope is
-the control; the redaction described below is defence in depth beneath it.
+the default used to be read-only over the *entire registry*, and an interface
+nobody declared is not one an agent should depend on.
 
 ## `settled()` — what it means, and what it does not
 
@@ -88,13 +89,13 @@ exact condition and is right every time. `settled()` is for when you don't.
     //                'share-sync', 'unbound-dom'] }
 
 **`settled: true` means exactly this:** at the moment it resolved, tosijs had
-nothing pending *that it knows about*, and no state this surface can see had
-changed for `quietMs`. "Nothing pending" is the four items in `covers`:
+nothing pending *that it knows about*, and no state had changed for
+`quietMs`. "Nothing pending" is the four items in `covers`:
 
 | `covers` | |
 | --- | --- |
 | `state-notifications` | every queued observer and binding notification has been delivered (`bind()`'s DOM updates happen there) |
-| `state-quiet` | no visible state changed during the last `quietMs` — the window starts when you call, never earlier |
+| `state-quiet` | no state changed during the last `quietMs` — the window starts when you call, never earlier |
 | `component-renders` | no `Component` render is queued |
 | `agent-calls` | every promise **returned** by an action started through *this surface's* `call()` has settled |
 
@@ -111,14 +112,9 @@ Everything else is listed in `notCovered`, on every result, settled or not:
 | `list-throttle` | a `bindList`'s throttled DOM update changes the DOM, not state |
 | `share-sync` | `share()` / `sync()` outbound queues |
 | `unbound-dom` | DOM changed outside bindings, CSS transitions and animations, paint |
-| `out-of-scope-state` | under a manifest only: undeclared state is deliberately not watched, because waiting on it would disclose that it changed |
 
-**Under a manifest, only `state-quiet` is scoped.** `state-notifications` and
-`component-renders` are page-wide: tosijs's notification queue and render
-queue are shared by the whole page, so a render caused by undeclared state can
-delay `settled`, and on a timeout `pending.renders` counts it. That reveals
-*that* something rendered, never which path or what value; if that timing is
-sensitive for your app, do not expose `settled` to an agent you do not trust.
+Every item is page-wide, under a manifest too: quiet means the app is quiet,
+not only the part of it the manifest declares.
 
 Each of those is pinned by a test in which `settled` resolves **true while that
 work is still pending**, so the limits are part of the contract, not a caveat.
@@ -135,141 +131,50 @@ page is visible again.
 
 ## Secrets
 
-> ⚠️ **`data-tosi-secret` is badly named and the name will change.** It marks
-> what *this library* must not copy into a description. It is **not a security
-> boundary and cannot be one**: everything it covers is ordinary client-side
-> DOM, readable with one `querySelector` by any script in your origin, any
-> extension, and anyone with devtools — whatever tosijs does.
->
-> Worse, **it is an attribute, so it is a signpost.**
-> `document.querySelectorAll('[data-tosi-secret]')` hands a reader your own
-> curation of which parts of the page you considered sensitive. That judgement
-> is work an attacker would otherwise have to do. Nothing here is disclosed
-> that was not already reachable — but the marker tells you where to look.
->
-> So: **mark as little as possible, and do not reach for it as protection.**
-> The agent surface is a user interface, not a security layer. `expose`
-> curates what an agent may see and depend on, and the CLOSED default sits
-> beneath it; keep sensitive data out of the state you expose. This mechanism
-> is a courtesy for the case where a description **leaves the origin** (a
-> model-context host receiving `tosi_describe`); against anything running *in*
-> the page it buys you nothing. A rename, and a way to declare withholding in code rather than
-> in markup, are planned for 1.12.0.
+**The agent surface is a user interface, not a security layer.** `expose`
+curates what an agent may see and depend on; it does not isolate data. Keep
+sensitive data out of the state you expose: `read()`, `changes()` and
+`when()` return exposed state as it is.
 
-A path bound to a password field, a `cc-*` autocomplete, a hidden CSRF token,
-or anything you mark `data-tosi-secret` is withheld — it reads back as the
-sentinel `⟨secret⟩` rather than its value:
+`describe()` shows what the screen shows. A password field's record carries
+its kind, name, bound path and geometry, never its value, because the screen
+shows dots:
 
     input({ type: 'password', bindValue: app.login.password })
 
-    agent.read('app.login.password')  // '⟨secret⟩'
-    agent.read('app.login')           // { user: 'ada', password: '⟨secret⟩' }
+    agent.describe()  // { tag: 'input', type: 'password', secret: true,
+                      //   value: '⟷ app.login.password', … }
 
-This applies to what you DID expose (an undeclared path is absent, not
-redacted). It matches the path as it was bound, which makes it a courtesy,
-not a boundary: credentials do not belong in state you expose.
+The same holds for a hidden input (it shows nothing), for a component whose
+own shadow root draws a password field (its value binding sits on the host),
+and for any element you mark `data-tosi-secret` or that sits inside a marked
+region. Such a record carries `secret: true` and no value, `href`,
+`placeholder`, `title`/`alt` name, `aria-description` or `checked` state. Its
+`aria-label` survives, because it is written to be announced. Text gathered
+from an element skips marked regions and `aria-hidden` subtrees, and a record
+whose text skipped a marked region says `textWithheld: true`, so the absence
+reads as withheld rather than empty.
 
-**And `describe()` withholds the element's own content, not just its bound
-value.** A secret-marked element — or any element inside a
-`data-tosi-secret` region — publishes its tag, role, name, bound path and
-geometry, but *not* its `href`, `placeholder`, `title`/`alt`-derived name,
-`aria-description` or a toggle's `checked` state. A reset-link token lives in
-an `href`, not in a bound path, and until 1.10.2 it travelled in cleartext
-beside a `text` field that had been correctly withheld. The record carries
-`secret: true` so a consumer can tell suppression from absence.
+> ⚠️ **`data-tosi-secret` is not protection, and the name will change.** What
+> it covers is ordinary DOM that any script in your origin can read, and the
+> attribute points at what you considered sensitive. It keeps content out of
+> a description that **leaves the page** (a model-context host receiving
+> `tosi_describe`). A rename, and a way to declare it in code rather than in
+> markup, are planned for 1.12.0.
 
-An **`aria-label` survives** — it is authored to be announced, and dropping it
-would make every secret control anonymous to assistive tech and to the audit.
-Names survive secrecy; content and live state do not.
+Under a manifest, the map shows the screen too. A binding to an undeclared
+path never appears in it, and every verb refuses that path, but what an
+element renders is shown: text, headings, a link's destination, a
+contenteditable region's text and a component that declares a contract appear
+as they do under `expose: 'all'`.
 
-**Secrecy is a property of the PATH, not of an element.** Marking one control
-secret withholds that path everywhere it surfaces — `read`, `describe`,
-`changes`, `when` — including from *other* elements bound to the same path,
-and from every field beneath it if the path names an object. It is also
-one-way for the session: a path that was ever secret stays secret, because the
-alternative is a window in which it isn't.
-
-> ⚠️ **The path has to be LEARNED first, and that is where the gap is.**
-> tosijs discovers a secret path by finding a secret control and looking for
-> the binding that feeds it: on the control, on its immediate parent, through
-> a wrapping `<label>`, on its owning `<form>`, or across one shadow boundary.
-> **Where the binding sits somewhere else, the path is never learned and the
-> value reads back in cleartext.** Known-uncovered as of 1.10.2, each verified
-> by execution:
->
-> - a **custom element** carrying `data-tosi-secret` inside a bound `<form>`
->   (`el.form` is undefined on custom elements; a form-associated one keeps its
->   owner on `internals.form`, unreachable from outside) — so an explicit
->   marker is currently *weaker* than the heuristic
-> - a **shadow component containing a password**, inside a bound `<form>`
-> - a **light-DOM container two or more levels up** with no `<form>` between
->
-> Tracked as [tosijs#41](https://github.com/tonioloewald/tosijs/issues/41).
->
-> **The reliable form is to mark the element that CARRIES THE BINDING, or any
-> ancestor of it** — not the control. Discovery works outward from a secret
-> control looking for a binding; marking the *binding's* element instead means
-> there is nothing to discover.
->
-> ⚠️ A previous version of this note said *"marking the control itself, or its
-> immediate wrapper, works in all of these"*. **The first half is false in ALL
-> THREE shapes above, and it shipped in 1.10.2.** Verified by executing the
-> published build: marking the control returns the value in cleartext for the
-> custom element, the shadow component *and* the two-levels-up container. The
-> marker is only a *hint to discovery*, and discovery is precisely what fails in
-> each of these — an explicit marker is weaker than the heuristic, which bullet
-> one already said. The "immediate wrapper" half is true only where that
-> wrapper happens to BE the bound element, which is the rule above stated in a
-> way that holds by accident. **If you marked a control on the strength of the
-> old advice, re-check it.**
-
-**What this is for, and what it is not.** It is not a defence against script
-running in your page — that code can read the state directly and never asks
-the agent surface. It exists because `describe()` output is *designed to
-leave the machine*: it is assembled to be handed to a model, and typically an
-off-device one. So tosijs does not copy a password field's value, or a marked
-region's content, into that channel, the way a screen shows dots. That is UI
-fidelity, not a guarantee: declare a manifest, and keep sensitive data out of
-the roots you expose.
-
-**Shadow roots are covered (since 1.10.0).** Every secret scan used to be
-light-DOM only — `querySelectorAll` and `closest` both stop at a shadow
-boundary — while the *write* path deliberately crosses it. So a password
-inside a styled `Component` wrote to state normally and was never redacted:
-`read`, `changes` and `describe` all returned it in cleartext, against the
-rule above, for anything using the supported shadow-DOM pattern. Three
-things now cross the boundary: the document sweep descends into open shadow
-trees, a `[data-tosi-secret]` region marks the paths bound *inside* it (it
-previously withheld rendered content while leaving `read()` of the same path
-in cleartext — half of what its name promises), and a component that renders
-a secret control marks the path bound on its own **host**, which is where such
-a binding actually lives. Closed shadow roots stay invisible, correctly:
-nothing outside can bind into one either.
-
-> **Matching is by spelling, by design (tosijs#32 and #52, out of scope).**
-> The path language is deliberately flexible, so one place has several
-> spellings, and the surface does not try to make every spelling meet a
-> withholding, a declared action or a contract. Each matches the path as it
-> was bound or declared. The manifest's own scope fails closed: a spelling
-> its roots were not declared in is refused. The exact shapes, and why, are
-> in [SECURITY.md, Scope](https://github.com/tonioloewald/tosijs/blob/main/SECURITY.md#scope-and-what-the-agent-surface-changes-about-it).
-
-> **Scope withholds what tosijs can trace to a path — not text you wrote into
-> the page.** Under a manifest, `describe()`'s structural tier maps headings and
-> landmarks. A heading **bound** to an undeclared path (or containing such a
-> binding) publishes no text, and its record carries `textWithheld: true` so the
-> absence reads as withheld rather than empty. An **unbound** heading's text is
-> published: it has no path, so there is nothing for scope to check —
-> including when the text was interpolated from state at creation time:
->
->     h2(`Reset token: ${app.token.value}`)   // published: a copy, not a binding
->     h2({ bindText: 'app.token' })          // withheld: scope sees the path
->
-> This is deliberate. Withholding every unbound heading under a manifest would
-> withhold the page's structure, which is most of what makes the map useful.
-> To keep authored text out, bind it, or mark the heading `data-tosi-secret` or
-> `aria-hidden`. `describe({ structure: false })` is **not** an author control —
-> it is the describing caller's option.
+> **Declared actions and inline contracts match by spelling, by design**
+> (tosijs#32 and #52, out of scope). The path language is deliberately
+> flexible, so one place has several spellings, and the surface does not try
+> to make every spelling meet a declared action or a contract: each matches
+> the path as it was declared. The manifest's own scope fails closed: a
+> spelling its roots were not declared in is refused. The exact shapes are in
+> [SECURITY.md, Scope](https://github.com/tonioloewald/tosijs/blob/main/SECURITY.md#scope-and-what-the-agent-surface-changes-about-it).
 
 One call is the whole story: where the browser provides a WebMCP host
 (`document.modelContext`), `enableAgentInterface()` also registers the
@@ -302,7 +207,7 @@ import {
   pendingUpdates,
 } from './path-listener'
 import { pendingRenders } from './component'
-import { getByPath, setByPath } from './by-path'
+import { setByPath } from './by-path'
 import { xin } from './xin'
 import {
   BOUND_CLASS,
@@ -312,7 +217,6 @@ import {
   anyInlineContracts,
   tosiValue,
   tosiPath,
-  getArrayIdPaths,
 } from './metadata'
 import { contractViolation, ownContract } from './contract-check'
 import { bindings } from './bindings'
@@ -545,17 +449,17 @@ export interface AgentWiringRecord {
   type?: string
   /** live checked state for checkboxes and radios — DOM truth at map time */
   checked?: boolean
-  /** this control holds a secret (password / one-time code): its VALUE is
-   * never emitted, only the fact that it exists and what it's bound to.
-   * A REDACTION ORDER — the renderer draws `<tag> [withheld]` for it. */
+  /** the screen does not show this control's content (a password field, a
+   * hidden input, a component drawing a password field) or the author
+   * marked it, or a region around it, `data-tosi-secret`: its VALUE is never
+   * emitted, only the fact that it exists and what it's bound to. A
+   * REDACTION ORDER — the renderer draws `<tag> [withheld]` for it. */
   secret?: boolean
-  /** this record's free text was NOT harvested, so an absent `text` means
-   * "not shown", not "not there". Set whenever the harvest is suppressed —
-   * including for an element that merely CONTAINS a secret control, where
-   * nothing about the record itself is secret and `secret` is correctly
-   * unset. A lint must not read an empty `text` as a missing name without
-   * checking this: `auditAccessibility` reported `anonymous-affordance` on a
-   * button whose visible text read "Sign in". */
+  /** some or all of this record's free text was NOT harvested, so an absent
+   * `text` means "not shown", not "not there". Set on a `secret` record, and
+   * on one whose text skipped a marked region inside it, where nothing about
+   * the record itself is secret and `secret` is correctly unset. A lint must
+   * not read an empty `text` as a missing name without checking this. */
   textWithheld?: boolean
   /** this element holds keyboard focus right now — where the user IS */
   focused?: boolean
@@ -574,8 +478,8 @@ export interface AgentWiringRecord {
    * href in the legend (URLs are the facts most often too long to draw)
    *
    * WITHHELD on a secret-marked element or one inside a `data-tosi-secret`
-   * region (1.10.2): a reset/magic-link token lives here, not in a bound
-   * path. Such a record carries `secret: true` and no `href` at all, so a
+   * region (1.10.2): a reset/magic-link token lives here. Such a record
+   * carries `secret: true`, `interactive: true` and no `href` at all, so a
    * renderer's caption fallback has nothing to fall back to — filed upstream.
    */
   href?: string
@@ -672,7 +576,7 @@ export const SETTLED_COVERS = [
   /** every queued observer and binding notification has been delivered
    * (bind()'s DOM updates run in that drain) */
   'state-notifications',
-  /** no state this surface can see changed for `quietMs` */
+  /** no state changed for `quietMs` */
   'state-quiet',
   /** no Component render is queued */
   'component-renders',
@@ -702,13 +606,6 @@ export const SETTLED_NOT_COVERED = [
    * and paint */
   'unbound-dom',
 ] as const
-
-/** Reported under a manifest only: undeclared state is deliberately not
- * watched, because a settled() that waited on it would disclose it. NOTE:
- * only the QUIET WINDOW is scoped. The notification and render queues are
- * page-wide, so renders caused by undeclared state still delay settled()
- * and appear in pending.renders (timing only: never a path or a value). */
-export const SETTLED_OUT_OF_SCOPE = 'out-of-scope-state'
 
 export type SettledCoverage = (typeof SETTLED_COVERS)[number]
 
@@ -1057,137 +954,100 @@ const measureBounds = (
   }
 }
 
+/*
+ * WHAT `describe()` WITHHOLDS: what the screen does not show.
+ *
+ * The agent surface is a user interface, not a security layer (DECISIONS.md,
+ * 2026-12-05). A password field shows dots, so its record carries no value,
+ * and a region the author marks `data-tosi-secret` stays out of the
+ * description. Both are decided by asking the ELEMENT. Nothing here learns
+ * paths: state read through read(), changes() and when() is returned as it is.
+ */
+
+/** is this element, or an ancestor of it, marked `data-tosi-secret`? */
+const inMarkedRegion = (el: Element): boolean =>
+  el.closest?.('[data-tosi-secret]') != null
+
+/**
+ * Does this control's value stay off the map, the way a screen shows dots? A
+ * password field, a hidden input (it shows nothing), an element the author
+ * marked, or a component whose OWN shadow root draws a password field. Such a
+ * component carries its value binding on its host, so the host is the record
+ * that must not print the value. One level, and the host's own shadow root
+ * only: nothing outside the element is consulted.
+ */
+const isSecretControl = (el: Element): boolean => {
+  if (el.hasAttribute?.('data-tosi-secret')) return true
+  if (el.tagName === 'INPUT') {
+    const type = (el as HTMLInputElement).type
+    return type === 'password' || type === 'hidden'
+  }
+  const shadow = (el as any).shadowRoot as ShadowRoot | null | undefined
+  return shadow?.querySelector?.('input[type="password"]') != null
+}
+
+/**
+ * The text a person sees in this element: its text nodes, skipping
+ * `aria-hidden` subtrees (assistive tech skips them too) and marked regions.
+ * `withheld` says a marked region was skipped, so a missing or partial text
+ * reads as withheld rather than absent.
+ *
+ * An input's value is not a text node, and a shadow root is not walked (as
+ * with `textContent`), so a wrapper never picks up a child control's value: a
+ * button holding "Sign in" and a hidden input reads "Sign in", and a label
+ * wrapping a password field still names it. Gathering stops once `max`
+ * characters are in.
+ */
+const visibleText = (
+  node: Element,
+  max = Infinity
+): { text: string; withheld: boolean } => {
+  let text = ''
+  let withheld = false
+  const visit = (parent: Node): void => {
+    for (
+      let child = parent.firstChild;
+      child != null && text.length <= max;
+      child = child.nextSibling
+    ) {
+      if (child.nodeType === 3) {
+        const chunk = child.nodeValue ?? ''
+        // leading whitespace does not count toward `max`
+        text += text === '' ? chunk.trimStart() : chunk
+      } else if (child.nodeType === 1) {
+        const el = child as Element
+        if (el.hasAttribute('data-tosi-secret')) withheld = true
+        else if (el.getAttribute('aria-hidden') !== 'true') visit(el)
+      }
+    }
+  }
+  visit(node)
+  return { text: text.trim(), withheld }
+}
+
 // the join: the element's own semantic self-description, harvested from
-// attributes the developer wrote for humans and a11y
-const referencedText = (
-  el: Element,
-  attr: string,
-  withheld?: ContentGuard
-): string | null => {
+// attributes the developer wrote for humans and a11y. An id reference can
+// point anywhere in the document, so the TARGET is asked whether it sits in a
+// marked region, not the element that points at it (re-review M-2).
+const referencedText = (el: Element, attr: string): string | null => {
   const ids = el.getAttribute(attr)
   if (!ids) return null
   const text = ids
     .split(/\s+/)
     .map((id) => {
       const target = el.ownerDocument?.getElementById(id)
-      if (target == null) return undefined
-      /*
-       * AN ID REFERENCE ESCAPES THE SUBTREE. (Re-review M-2.)
-       *
-       * `aria-labelledby` / `aria-describedby` point at ANY node in the
-       * document, and this text became `record.label` / `record.description`
-       * with no secrecy check ever applied to those two fields. Every other
-       * guard here is a SUBTREE query (`el.querySelector(...)`), so a
-       * referenced node outside the element's own subtree was invisible to
-       * all of them — and a `<h2 aria-labelledby="x">` pointing at a
-       * `<span id="x" data-tosi-secret>` published the secret as a label.
-       * Worse, an element whose own record was correctly suppressed had its
-       * value republished as a NEIGHBOUR's label.
-       *
-       * So check the node we are about to read, and the ancestors that could
-       * have marked it — the same question `isSecretControl` asks, asked at
-       * the place the text is actually taken from.
-       */
-      // secrecy (M-2) AND scope (round 3): the referenced node may be bound
-      // to a path this surface refuses, and an id reference escapes the
-      // subtree every other guard queries
-      if (referencedNodeIsSecret(target)) return undefined
-      if (withheld?.(target) === true) return undefined
-      return target.textContent?.trim()
+      if (target == null || inMarkedRegion(target)) return undefined
+      return visibleText(target).text
     })
     .filter(Boolean)
     .join(' ')
   return text || null
 }
 
-/**
- * SHADOW ROOTS ARE PART OF THE PAGE, AND SECRETS LIVE IN THEM.
- *
- * `querySelectorAll` and `closest` both stop at a shadow boundary, so every
- * secret scan in this module was light-DOM only — while the WRITE path
- * deliberately crosses the boundary (`bind.ts`'s `closestAcrossShadow`).
- * Typing into a `<input type="password">` inside a styled Component wrote to
- * state normally, and the redaction that was supposed to cover it never saw
- * the element: `read()`, `changes()` and `describe()` all returned the
- * password in cleartext, against a guarantee this module's own docs state
- * unconditionally.
- *
- * It is not an exotic case. It is the supported one — a Component with
- * `shadowStyleSpec`, bound from outside, exactly as `component.ts` advises.
- * And no test could have caught it: ~15 secret tests, zero `attachShadow`.
- *
- * Closed shadow roots are invisible here, and that is correct: nothing
- * outside can bind into one either, so there is no path for it to leak.
- */
-const deepQueryAll = (
-  root: Document | ShadowRoot | Element,
-  selector: string
-): Element[] => {
-  const found: Element[] = Array.from(root.querySelectorAll(selector))
-  // THE ROOT'S OWN SHADOW TREE, not only its descendants'. Omitting this arm
-  // was a real leak: `<my-thing data-tosi-secret>` — the marker ON the host,
-  // which is the most natural place to put it — has a subtree that looks
-  // EMPTY from the light DOM, so nothing inside it was ever marked and
-  // `read()` returned the value in cleartext. The first version of this
-  // function checked only descendants, and the accompanying test put the
-  // marker on a wrapper CONTAINING the host, so it passed.
-  const ownShadow = (root as any).shadowRoot as ShadowRoot | null | undefined
-  if (ownShadow != null) found.push(...deepQueryAll(ownShadow, selector))
-  for (const el of Array.from(root.querySelectorAll('*'))) {
-    const shadow = (el as any).shadowRoot as ShadowRoot | null | undefined
-    if (shadow != null) found.push(...deepQueryAll(shadow, selector))
-  }
-  return found
-}
-
-/**
- * Does anything in this node's subtree — INCLUDING shadow trees, including
- * its own — match?
- *
- * ONE walker. This used to hand-code its own traversal, which is how the two
- * disagreed: it checked the node's own `shadowRoot` and `deepQueryAll` did
- * not. Two near-duplicate walkers written in the same commit, answering the
- * same question differently, and the security guarantee rode on the one that
- * was wrong.
- */
-const deepHas = (node: Element, selector: string): boolean =>
-  deepQueryAll(node, selector).length > 0
-
-/**
- * `closest`, but stepping out through shadow hosts — the read-side twin of
- * bind.ts's `closestAcrossShadow`. A `[data-tosi-secret]` wrapper in the
- * light DOM must still cover content rendered inside a component's shadow.
- */
-const closestAcrossRoots = (
-  node: Element | null | undefined,
-  selector: string
-): Element | null => {
-  if (node == null) return null
-  const hit = node.closest?.(selector)
-  if (hit != null) return hit
-  const root = node.getRootNode?.() as ShadowRoot | Document | undefined
-  const host = (root as ShadowRoot | undefined)?.host
-  return host != null ? closestAcrossRoots(host, selector) : null
-}
-
-/** is this referenced node — or an ancestor of it — marked secret? */
-const referencedNodeIsSecret = (target: Element): boolean => {
-  try {
-    if (isSecretControl(target)) return true
-    if (deepHas(target, SECRET_CONTROL_SELECTOR)) return true
-    return closestAcrossRoots(target, '[data-tosi-secret]') != null
-  } catch {
-    return true // cannot tell === must not publish
-  }
-}
-
 // a form control's <label> — wrapping, or associated via for="id" — names
 // it, exactly as the accessible-name algorithm says (the kitchen-sink
 // lesson: real HTML names controls with <label>, not aria-label)
-const associatedLabel = (
-  el: Element,
-  withheld?: ContentGuard
-): string | undefined => {
+const associatedLabel = (el: Element): string | undefined => {
   const tag = el.tagName
   if (tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA') {
     return undefined
@@ -1208,709 +1068,13 @@ const associatedLabel = (
       labelEl = null // a shim without CSS.escape and an exotic id: no label
     }
   }
-  if (labelEl == null) return undefined
-  /*
-   * A `<label>` ESCAPES THE SUBTREE, exactly as an aria-* id reference does —
-   * `closest('label')` walks UP and `label[for=…]` searches the whole
-   * document. This had no guard of any kind: not secrecy, not scope. It is the
-   * most common naming idiom in real HTML (the comment above says so), so it
-   * was the highest-traffic of the three name sources and the only completely
-   * unguarded one. `harvestWouldLeak` could never have caught it — its DOM arm
-   * is a SUBTREE query on an `<input>`, which has no children.
-   */
-  if (referencedNodeIsSecret(labelEl)) return undefined
-  if (withheld?.(labelEl) === true) return undefined
-  const text = labelEl.textContent?.trim().slice(0, 60)
+  // a label inside a marked region is part of what the author withheld; a
+  // label that merely WRAPS a password field is not: it names the field
+  if (labelEl == null || inMarkedRegion(labelEl)) return undefined
+  const text = visibleText(labelEl, 60).text.slice(0, 60)
   return text || undefined
 }
 
-/**
- * Paths bound to a secret-bearing control. SECRECY IS A PROPERTY OF THE
- * PATH, not of a DOM record: `describe()` redacting a password field while
- * `read('app.login.password')` returns the cleartext is not redaction, it
- * is a speed bump — and the map publishes the very path to ask for. Learned
- * the hard way in the 1.8.0 security pass.
- *
- * Consulted by read / changes / when. It only ever grows: a path that was
- * once bound to a password field stays secret for the session, because the
- * alternative is a window where it isn't. (Over-redaction is the safe
- * direction; under-redaction is a leak.)
- */
-const secretPaths = new Set<string>()
-
-/**
- * Every ancestor-or-self spelling of every path in `secretPaths`, so that
- * `containsSecret` is a lookup instead of a scan.
- *
- * `extendsPath(prefix, path)` is a segment-boundary prefix test, which makes
- * this an EXACT restatement, not an approximation:
- *   - `containsSecret(p)` — "∃ secret with p an ancestor-or-self of it" — is
- *     `secretAncestors.has(p)`;
- *   - `isSecretPath(p)` — "∃ secret that is an ancestor-or-self of p" — is
- *     an ancestor walk of `p` against `secretPaths`.
- * Both were linear scans of `secretPaths`, and every node of a read walks
- * them, so a page whose SECRET COUNT grows with its row count read
- * quadratically: 800 password-bound rows took 686ms, 4.1× per doubling.
- * (The ordinary shape — a few secrets, many rows — was and remains linear
- * and sub-millisecond; this bounds the pathological one.)
- *
- * Add ONLY via `addSecretPath`, never `secretPaths.add`: a missed update here
- * makes `containsSecret` under-report, and under-redaction is a leak. That is
- * why this is a derived index behind one choke point rather than a second set
- * maintained alongside the first.
- */
-const secretAncestors = new Set<string>()
-
-/** every prefix of `path` that ends on a segment boundary, plus `path` */
-const pathAncestors = (path: string): string[] => {
-  const out: string[] = []
-  for (let i = 1; i < path.length; i++) {
-    const c = path.charAt(i)
-    if (c === '.' || c === '[') out.push(path.slice(0, i))
-  }
-  out.push(path)
-  return out
-}
-
-/**
- * ancestor spelling -> the id-segment REMAINDERS of the secrets beneath it.
- *
- * `indexSpellingAliasesSecret` filters secrets by `extendsPath(arrayPath, …)`
- * and then compares only each one's remainder after its first id-segment —
- * a function of the secret alone, so it can be computed once at add time.
- * Storing remainders in a Set is what actually breaks the quadratic: 800 rows
- * bound to `rows[id=rN].pw` share the single remainder `.pw`.
- */
-const secretRestsByAncestor = new Map<string, Set<string>>()
-
-/** secrets whose remainder could not be computed; scanned the slow way */
-const unindexedSecrets = new Set<string>()
-
-const addSecretPath = (path: string): void => {
-  if (secretPaths.has(path)) return
-  secretPaths.add(path)
-  const ancestors = pathAncestors(path)
-  for (const ancestor of ancestors) secretAncestors.add(ancestor)
-  let rest: string | null
-  try {
-    const split = splitAtElement(path, ID_SEGMENT)
-    rest = split == null ? null : split[1]
-  } catch {
-    // cannot index it -> keep scanning it, rather than silently dropping it
-    unindexedSecrets.add(path)
-    return
-  }
-  // no id-segment: this secret can never alias an index spelling
-  if (rest == null) return
-  for (const ancestor of ancestors) {
-    let rests = secretRestsByAncestor.get(ancestor)
-    if (rests == null) {
-      rests = new Set<string>()
-      secretRestsByAncestor.set(ancestor, rests)
-    }
-    rests.add(rest)
-  }
-}
-
-/*
- * FAIL CLOSED ON A SPELLING WE CANNOT RESOLVE.
- *
- * Matching is a string-prefix test, so `rows[id=r1].pw` has no prefix relation
- * to `rows[0].pw` even though they name the same value. That is not only an
- * agent constructing an odd query — tosijs's OWN id-path synthesis records
- * both spellings on an ordinary write, and `changes()` handed them over side
- * by side:
- *
- *   [{path:'rows[0].pw', value:'rotated'}, {path:'rows[id=r1].pw', value:'⟨secret⟩'}]
- *
- * The agent constructed nothing. A manifest does not contain it either — the
- * aliased path is INSIDE the declared root, and declaring the manifest is what
- * turns `read`/`changes` on in the first place.
- *
- * Rewriting the index to the id spelling against live state was tried for
- * 1.10.14 and reverted: the rewrite is only true at the moment it is made, so
- * a rewrite filed here goes stale when the rows move (board #4312, review B2).
- * Resolving places at query time was then dropped as out of scope (DECISIONS.md,
- * 2026-12-05). This containment predates that: if a path indexes into an array that
- * has BOTH a registered idPath and some registered secret beneath it, then it
- * is an alias of a path we cannot cheaply resolve — so treat it as secret.
- *
- * Deliberately OVER-redacts (a non-secret sibling read by index is withheld
- * too). That is the correct direction for a redaction predicate, and it is
- * bounded to arrays that are both id-path-registered and actually carry a
- * secret. Anything that throws in here must also mean "secret".
- */
-// NOTE the required trailing separator: this must match `rows[0].pw` (a path
-// that could ALIAS a secret leaf) and NOT bare `rows[0]` (a row, which is an
-// ANCESTOR of the secret and belongs to redactWithin's descent). Without it
-// the rule blanket-redacted whole rows and `read('rows')` returned
-// ['⟨secret⟩'] instead of the row with one field withheld — destroying the
-// map's usefulness to buy nothing, since the descent already covers it.
-const INDEX_SEGMENT = /^(.*?)(?:\[(\d+)\]|\.(\d+))(?:([.[].*)|$)/
-const ID_SEGMENT = /^(.*?)\[[^\]=]+=[^\]]*\](?:([.[].*)|$)/
-
-/**
- * Split a path at its first array-element segment: `[a, rest]`.
- * `rows[0].pw` and `rows[id=r1].pw` both split to `['rows', '.pw']`, which is
- * what lets one be recognised as an alias of the other.
- */
-const splitAtElement = (
-  path: string,
-  pattern: RegExp
-): [string, string] | undefined => {
-  const m = pattern.exec(path)
-  if (m == null || m[1] === '') return undefined
-  return [m[1], m[m.length - 1] ?? '']
-}
-
-const indexSpellingAliasesSecret = (
-  path: string,
-  wantLeaf: boolean
-): boolean => {
-  try {
-    const split = splitAtElement(path, INDEX_SEGMENT)
-    if (split == null) return false
-    const [arrayPath, rest] = split
-    // only arrays whose rows are ALSO named by an idPath can be aliased
-    const idPaths = getArrayIdPaths(arrayPath)
-    if (idPaths == null || idPaths.size === 0) return false
-    // COMPARE THE REMAINDER, not just the array. `rows[0].pw` aliases
-    // `rows[id=r1].pw`; `rows[0].label` aliases nothing and must still be
-    // described — blanket-redacting the array withheld ordinary fields and
-    // made the map useless to buy nothing.
-    const rests = secretRestsByAncestor.get(arrayPath)
-    if (rests != null) {
-      for (const secretRest of rests) {
-        if (wantLeaf ? rest === secretRest : secretRest.startsWith(rest)) {
-          return true
-        }
-      }
-    }
-    // anything the index could not absorb still gets the original scan
-    for (const secret of unindexedSecrets) {
-      if (!extendsPath(arrayPath, secret)) continue
-      const secretSplit = splitAtElement(secret, ID_SEGMENT)
-      if (secretSplit == null) continue
-      const secretRest = secretSplit[1]
-      if (wantLeaf ? rest === secretRest : secretRest.startsWith(rest)) {
-        return true
-      }
-    }
-    return false
-  } catch {
-    return true // an error here means "possibly secret", never "not secret"
-  }
-}
-
-/** is this path, or an ancestor of it, bound to a secret-bearing control? */
-const isSecretPath = (path: string): boolean => {
-  // THE OVERWHELMINGLY COMMON PAGE HAS NO SECRETS AT ALL. Every index here
-  // is populated only from `addSecretPath`, so an empty `secretPaths` means
-  // all of them are empty — and without this both predicates allocated an
-  // ancestor array and ran regexes on every path of every read.
-  if (secretPaths.size === 0) return false
-  // an ancestor walk, not a scan of secretPaths — see `secretAncestors`
-  for (const ancestor of pathAncestors(path)) {
-    if (secretPaths.has(ancestor)) return true
-  }
-  if (indexSpellingAliasesSecret(path, true)) return true
-  // Matching is by SPELLING, and other spellings are out of scope (tosijs#32,
-  // DECISIONS.md 2026-12-05). The rule above is a containment from 1.9.0 for
-  // ONE direction: a secret learned as `list[id=a1].pw`, on a list that
-  // registered that idPath, is withheld from `list[0].pw`. It does not cover a
-  // secret learned by index and asked for as `list[id=a1].pw` or `list.0.pw`,
-  // an id-spelled secret on a list with no registered idPath, `[=key]`, or a
-  // `[label=…]` selector, and a parent read misses a secret bound through
-  // `[=key]` or a `[prop=value]` selector (SECURITY.md, Scope).
-  return false
-}
-
-/** would this read expose a secret nested anywhere beneath it? */
-const containsSecret = (path: string): boolean => {
-  if (secretPaths.size === 0) return false // see isSecretPath
-  if (secretAncestors.has(path)) return true
-  // an index-spelled ANCESTOR — `rows[0]` — has no prefix relation to a secret
-  // learned as `rows[id=r1].pw`, so without this the read returned the whole
-  // row in cleartext. Saying "contains" (rather than "is") keeps the descent,
-  // so only the secret field is withheld.
-  return indexSpellingAliasesSecret(path, false)
-}
-
-const SECRET_SENTINEL = '⟨secret⟩'
-
-/**
- * Learn which state paths are bound to secret-bearing controls, BEFORE
- * anything reads or publishes them.
- *
- * Harvesting this during the describe walk alone left two windows open:
- * `read('login.password')` called without a prior `describe()` was never
- * redacted at all (a WebMCP host can call `tosi_read` first), and within a
- * single walk an element bound to the same path that happened to be visited
- * *before* the password field had already put the value in its record. So
- * the scan runs up front — at `enableAgentInterface()`, at the top of every
- * describe, and before every read/when.
- *
- * It is cheap by construction: the selector matches only the handful of
- * controls that can be secret, not every bound element on the page.
- */
-/**
- * ONE token list, two consumers. The selector and the predicate below were
- * written separately and drifted: the predicate accepted input/textarea/select
- * but the selector carried autocomplete arms for `input` only, so a bound
- * `<textarea autocomplete="cc-number">` (or the standard
- * `<select autocomplete="cc-exp-month">`) returned CLEARTEXT from read()
- * before any describe() and `⟨secret⟩` after — turn-to-turn inconsistent, in
- * exactly the tosi_read-called-first window the up-front scan exists to close.
- */
-const SECRET_TAGS = ['input', 'textarea', 'select']
-const SECRET_AUTOCOMPLETE_PREFIXES = [
-  'cc-',
-  'current-password',
-  'new-password',
-  'one-time-code',
-]
-const SECRET_INPUT_TYPES = ['password', 'hidden']
-
-const SECRET_CONTROL_SELECTOR = [
-  '[data-tosi-secret]',
-  ...SECRET_INPUT_TYPES.map((type) => `input[type="${type}"]`),
-  ...SECRET_TAGS.flatMap((tag) =>
-    SECRET_AUTOCOMPLETE_PREFIXES.map(
-      (prefix) => `${tag}[autocomplete^="${prefix}"]`
-    )
-  ),
-].join(',')
-
-/**
- * NO CACHE HERE. THIS SCAN RUNS EVERY TIME, ON PURPOSE.
- *
- * A binding-generation cache was added, measured at ~24% per read, and
- * REVERTED — it was a security regression, and the way it failed is the
- * argument for never trying again without a very different invalidation story.
- *
- * The generation was bumped from three call sites, two of which sat inside
- * `if (dataBindings == null)` — so only an element's FIRST binding bumped.
- * That produced five reachable leaks, each returning cleartext from `read()`
- * where rc.1 returned the sentinel:
- *
- *   1. `type` flipped to `password` after a read (a show/hide toggle)
- *   2. `data-tosi-secret` added later — the author's EXPLICIT opt-in
- *   3. `autocomplete="cc-…"` set when a payment method is chosen
- *   4. a second `bind()` on an already-mounted element — PERMANENT, since no
- *      DOM mutation follows to rescue it
- *   5. same-task append after a detached bind, and `cloneWithBindings()`
- *
- * Three of those are ATTRIBUTE changes on an element that never re-binds, so
- * no binding-shaped signal can see them at all; correctness would need a
- * MutationObserver on `type`/`autocomplete`/`data-tosi-secret` plus bumps at
- * every binding mutation — at which point the 24% is gone anyway.
- *
- * The counter and its three bumps outlived the revert, read by nothing, until
- * they were deleted too (board #4274). Nothing here consults a generation.
- *
- * The selector is deliberately narrow (only controls that CAN be secret), so
- * the uncached scan matches almost nothing.
- *
- * ⚠️ **It is not free, and an earlier version of this comment said it was.**
- * That text claimed "1.3µs a read … not a trade worth revisiting" — a
- * happy-dom figure, and happy-dom memoises `querySelectorAll`. Real engines do
- * not: measured in Chromium, this scan costs **~350µs at 2k elements and
- * 1–2ms at 7k**, with or without an intervening mutation. 200 `tosi_read`
- * calls in one WebMCP turn is 200 of those.
- *
- * The revert still stands — a redaction guarantee is worth real milliseconds,
- * and the invalidation this replaced could not be made correct (see above).
- * But the SHAPE is the open question, not the trade: 15 selector arms, 12 of
- * them `[autocomplete^=…]` prefix matches no engine can bucket. A cheaper scan
- * that is still correct — narrowing to bound elements, or checking secrecy at
- * the point a path is read rather than sweeping the document — would be a real
- * improvement. Tracked on the tosijs task board.
- *
- * Two lessons in one comment: do not benchmark a DOM operation in happy-dom,
- * and do not write a number into a comment phrased to close future argument.
- */
-/**
- * Learn the secret paths an ANCESTOR carries for a secret control below it.
- *
- * ONE implementation, because there are now four ancestors worth asking — the
- * shadow host, the immediate parent, a wrapping `<label>`, and the owning
- * `<form>` — and each was added by a separate pre-release blocker, three
- * rounds apart. They had accreted into three copies of the same four lines,
- * and the copies had already begun to disagree in their comments about what
- * `fromDOM` was for. That is the shape whose duplication caused
- * tosijs-floorplan#4, reappearing inside one function.
- *
- * `fromDOM != null` is the whole rule and belongs in one place: a typed secret
- * can only reach state through a binding that READS the DOM. A `toDOM`-only
- * text/class/enabled binding on an ancestor cannot be where it lands, and
- * treating it as if it could is what permanently marked an app shell's state
- * root `⟨secret⟩` in the round-4 regression.
- */
-const learnFromAncestor = (ancestor: Element | null | undefined): void => {
-  if (ancestor == null) return
-  const { dataBindings } = getElementBindings(ancestor)
-  for (const b of dataBindings ?? []) {
-    if (b.binding?.fromDOM != null) addSecretPath(b.path)
-  }
-}
-
-const refreshSecretPaths = (): void => {
-  if (typeof document === 'undefined') return
-  let candidates: Element[]
-  try {
-    // Array.from, not for-of: the lib target types NodeListOf without
-    // Symbol.iterator, and happy-dom's list is not iterable either
-    // deep: shadow roots are part of the page (see deepQueryAll)
-    candidates = deepQueryAll(document, SECRET_CONTROL_SELECTOR)
-  } catch (_e) {
-    return // a DOM shim without full selector support: nothing to learn
-  }
-  for (const el of candidates) {
-    if (!isSecretControl(el)) continue
-    // A REGION MARKER COVERS ITS SUBTREE, NOT JUST ITSELF.
-    //
-    // `[data-tosi-secret]` is the first arm of SECRET_CONTROL_SELECTOR and is
-    // plainly meant as a WRAPPER — `contentWithheld` asks
-    // `closest('[data-tosi-secret]')`, i.e. "am I inside a secret region".
-    // But this loop only ever read bindings off the MATCHED element, and a
-    // wrapper carries none: its children do. So marking a region withheld its
-    // rendered CONTENT while `read()` of the very path bound inside it still
-    // returned cleartext — the attribute did half of what its name promises,
-    // in both light and shadow DOM. Collect the subtree's bindings too.
-    //
-    // For a bare `input[type="password"]` there is no subtree, so this costs
-    // nothing and changes nothing.
-    // BREADTH ONLY WHERE THE AUTHOR ASKED FOR IT. `[data-tosi-secret]` is a
-    // region marker, so everything bound beneath it is the stated intent. A
-    // bare `input[type="password"]` is one control, and has no subtree.
-    const explicitRegion = el.hasAttribute?.('data-tosi-secret') === true
-    const bound: Element[] = explicitRegion
-      ? [el, ...deepQueryAll(el, '*')]
-      : [el]
-    for (const boundNode of bound) {
-      const { dataBindings } = getElementBindings(boundNode)
-      if (dataBindings == null) continue
-      for (const b of dataBindings) addSecretPath(b.path)
-    }
-
-    // AND ONE STEP UP, ACROSS THE SHADOW BOUNDARY ONLY. A component that
-    // RENDERS a secret control carries the binding on its host —
-    // `bind(pwField, path, bindings.value)`, the supported pattern — while
-    // the control sits in the shadow tree with no binding of its own.
-    // Walking down finds the control and learns nothing; the path lives one
-    // step up, across the boundary.
-    //
-    // ONE step, and only VALUE-CARRYING bindings. The first version of this
-    // walked every host to the top of the page and harvested every binding on
-    // each — which is precisely the hazard the paragraph above it warned
-    // against, committed three lines later. A bound app shell containing one
-    // password field anywhere below marked its whole root secret, so the
-    // entire surface answered `⟨secret⟩`; `input[type="hidden"]` is in the
-    // selector, so a component with an internal hidden input did it with no
-    // secret involved; and because secret paths are append-only for the
-    // session (deliberately — see the docs), it never came back. Fail-closed,
-    // so never a leak — a silent, permanent availability break of the surface
-    // this release exists to harden.
-    //
-    // `fromDOM != null` is the narrowing: a typed secret can only land in
-    // state through a binding that reads the DOM. A `toDOM`-only text /
-    // enabled / class / list binding on the host cannot be where it goes.
-    const root = el.getRootNode?.() as ShadowRoot | Document | undefined
-    const host = (root as ShadowRoot | undefined)?.host
-    learnFromAncestor(host)
-
-    /*
-     * AND THE LIGHT-DOM TWIN (tosijs#41).
-     *
-     * The arm above walks up only across a SHADOW boundary. Light DOM has no
-     * `.host`, so a wrapper carrying the binding over a contained password
-     * field — a plain `<form>`, or any container with a custom `fromDOM`
-     * binding — was never harvested and the path was never learned. Because
-     * the miss is in PATH LEARNING, it defeated `read()` and `changes()` too,
-     * with no `describe()` involved. Present in every released version;
-     * verified back to v1.10.1.
-     *
-     * EXACTLY ONE STEP — the immediate parent — because that is what the
-     * shadow arm does, and the shadow arm is the one that has survived review.
-     *
-     * My first cut walked up to the "nearest ancestor carrying any data
-     * binding", which sounds bounded and is not: it bounds by BINDEDNESS, not
-     * by DISTANCE, so an app shell with unbound elements between it and the
-     * password is still "nearest". A control fixture caught it —
-     * `div(bindValue) > div > div > input[type=password]` marked the shell's
-     * path `⟨secret⟩` permanently, which is precisely the availability break
-     * the paragraph above records, reached by a different route.
-     *
-     * `fromDOM != null` is the same narrowing as the shadow arm, and it is
-     * what keeps the round-4 over-redaction fixed: that container carries a
-     * `data-theme` binding, toDOM-only, so it is not marked.
-     *
-     * ⚠️ THIS COVERS THE ONE-LEVEL WRAPPER ONLY. `<form bindValue> <div> <input
-     * type=password>` — the binding two or more levels up — is still not
-     * learned, and tosijs#41 stays open for it. A partial fix that cannot
-     * poison state is worth more than a complete one that can; the remaining
-     * shape needs a discriminator better than "how many levels up", which is
-     * a design question, not a patch.
-     */
-    /*
-     * AND NOT ON `type="hidden"` ALONE. Propagating secrecy UP is a stronger
-     * claim than classifying the element itself, so it needs stronger
-     * evidence. `input[type="hidden"]` is in SECRET_CONTROL_SELECTOR because a
-     * CSRF token lives there — but hidden inputs just as often carry ids,
-     * flags and redirect URLs, and this file already records what happened
-     * when one of them propagated: "a component with an internal hidden input
-     * did it with no secret involved", permanently, because secret paths are
-     * append-only. A control fixture caught the same thing here (`div(bindValue)
-     * > input[type=hidden]` marked the div's path ⟨secret⟩ where it had been
-     * readable).
-     *
-     * So this arm propagates for a password, a `cc-*`-style autocomplete, or
-     * an EXPLICIT `data-tosi-secret` — where the author or the input kind says
-     * so unambiguously — and not for a bare hidden input. The element itself
-     * is classified exactly as before; only the upward claim is narrowed.
-     *
-     * Deliberately stricter than the shadow arm above, which does propagate on
-     * `hidden`. New code gets the conservative default; widening later is one
-     * line, and un-poisoning an append-only set is not.
-     */
-    const kind = ((el as any).type ?? '') as string
-    const autocomplete = el.getAttribute?.('autocomplete') ?? ''
-    const propagates =
-      el.hasAttribute?.('data-tosi-secret') === true ||
-      SECRET_AUTOCOMPLETE_PREFIXES.some((prefix) =>
-        autocomplete.startsWith(prefix)
-      ) ||
-      kind !== 'hidden'
-    /*
-     * THE AUTOCOMPLETE ARM IS NOT DECORATION. Without it this gate keys ONLY
-     * on `type`, so `input[type="hidden" autocomplete="cc-number"]` — a real
-     * shape — fell into the bare-hidden exclusion, while the comment above and
-     * the CHANGELOG both said a `cc-*` autocomplete propagates. The word doing
-     * the work in "never a BARE hidden input" was `bare`, and the code had no
-     * notion of it. `isSecretControl` has always consulted this list; the
-     * upward gate did not, so the two disagreed about the same element.
-     *
-     * (Round 6 filed this as a live leak. It did not reproduce for me — that
-     * shape reads `⟨secret⟩` through another route both before and after this
-     * change — so this is not a leak fix. It is a gate that now means what it
-     * says, which is worth doing on its own: the next person will read the
-     * comment, not trace the other route.)
-     */
-    /*
-     * A WRAPPING <label> IS PART OF THE CONTROL, NOT A CONTAINER.
-     *
-     * `<label>Password <input type="password"></label>` inside a bound `<div>`
-     * is the commonest way to write a labelled field, and it defeated the
-     * one-step parent arm outright: the parent is the LABEL, which carries no
-     * binding, so nothing was learned and the password read back in cleartext.
-     * Verified at HEAD before this line existed.
-     *
-     * This file already treats a wrapping label as belonging to the control —
-     * `associatedLabel` reads `el.closest('label')` for the accessible name —
-     * so stepping through one is consistent, not a special case. Bounded to a
-     * single label: this does not become a walk.
-     */
-    const upward: Element[] = []
-    const directParent = propagates ? el.parentElement : null
-    if (directParent != null) {
-      upward.push(directParent)
-      /*
-       * ADDITIVE, NOT A SUBSTITUTION — and the first cut of this got it wrong
-       * in a way no test could see.
-       *
-       * `<label>Password <input type="password"></label>` inside a bound
-       * container defeated the plain parent step, because the parent is the
-       * LABEL. Stepping THROUGH the label fixed that shape and broke the
-       * other one: a binding ON the label itself
-       * (`label({ bindValue: creds.pw }, …)`) stopped being harvested, so it
-       * went from `⟨secret⟩` to cleartext. Measured both directions against
-       * the previous commit — a straight trade, one shape closed and one
-       * opened, in the round convened to stop over-claiming coverage.
-       *
-       * Nothing in the suite bound a prop to a `<label>`, so 113 tests were
-       * green over it. Both directions are pinned now, together, so the trade
-       * cannot be made again silently.
-       */
-      if (directParent.tagName === 'LABEL') {
-        const beyondLabel = directParent.parentElement
-        if (beyondLabel != null) upward.push(beyondLabel)
-      }
-    }
-    for (const ancestor of upward) learnFromAncestor(ancestor)
-    const parent = directParent
-
-    /*
-     * AND THE ENCLOSING <form>, AT ANY DEPTH — the real bound, replacing the
-     * distance guess.
-     *
-     * The multi-level case (`<form bindValue>` → `<div>` → password) needed a
-     * discriminator better than "how many levels up", and HTML already has
-     * one: a form OWNS every form control below it, however deeply nested.
-     * That is a structural relationship the author declared, not a heuristic —
-     * which is exactly what "nearest ancestor with a binding" was not, and why
-     * that version marked a bound app shell three levels up.
-     *
-     * A `<div>` app shell is not a form, so the hazard does not apply here: an
-     * unrelated container cannot become the owner by accident. And a
-     * `fromDOM` binding on a form that contains a password field is a form
-     * that collects the password — if the author does not mean that, the
-     * binding is on the wrong element.
-     *
-     * Same `propagates` gate: strong evidence only, so a bare hidden input
-     * still does not drag its form's path into the secret set.
-     */
-    /*
-     * `el.form`, NOT `closest('form')`. The DOM's own ownership property is
-     * both the correct semantics — it honours the `form=` attribute, so a
-     * control physically outside its form still resolves — and the only
-     * lookup that returns the SAME NODE the bindings were registered against.
-     * Measured under happy-dom: `closest('form')`, a manual parent walk and
-     * even `parentElement.parentElement` all return distinct wrapper objects
-     * for the same element, so `getElementBindings()` on any of them comes
-     * back empty and the arm silently does nothing. It cost an hour to see,
-     * because the arm LOOKED right and the form was found — just not the form
-     * that owned the binding.
-     */
-    const owningForm = propagates
-      ? ((el as any).form as Element | null | undefined) ?? null
-      : null
-    if (owningForm !== parent) learnFromAncestor(owningForm)
-  }
-}
-
-/**
- * Replace secret-bound leaves inside a serialized value.
- *
- * Takes a LIST of paths, not one, because a single node can be named several
- * ways (`rows[0]` / `rows.0` / `rows[id=r1]`) and secrecy must hold under all
- * of them. Descending once per spelling instead — the first version of the
- * multi-spelling fix — re-cloned and re-walked the whole subtree 3× per row
- * and made `read()` over a secret-bearing list quadratic (measured 4.3× per
- * doubling, 647ms at 800 rows). Carrying the spellings together collapses
- * that back to one walk while covering strictly more ground than the `find`
- * it replaced.
- */
-const redactWithin = (paths: string[], value: any): any => {
-  if (value == null || typeof value !== 'object') return value
-  const clone: any = Array.isArray(value) ? [...value] : { ...value }
-  const isArray = Array.isArray(value)
-  const idPaths = isArray
-    ? paths.reduce<Set<string> | undefined>((acc, p) => {
-        const found = getArrayIdPaths(p)
-        if (found == null) return acc
-        const set = acc ?? new Set<string>()
-        for (const idPath of found) set.add(idPath)
-        return set
-      }, undefined)
-    : undefined
-  for (const key of Object.keys(clone)) {
-    /*
-     * EVERY SPELLING THAT CAN NAME THIS CHILD — because secrecy must not
-     * depend on which one the binding happened to use (review B2).
-     *
-     * A first attempt descended by id-path only, which fixed lists that
-     * register one and left two holes wide open:
-     *   - a list with NO idPath is a documented, supported configuration, and
-     *     `ListBinding` names its rows `rows[0]`; the walk built `rows.0`, so
-     *     nothing matched and `read('rows')` returned every secret in
-     *     cleartext — the exact bug the fix was written to close;
-     *   - two bindings registering DIFFERENT idPaths for one array meant
-     *     `[...idPaths][0]` picked one and secrets under the other leaked.
-     *
-     * So: collect the candidates, redact if ANY is secret, and recurse under
-     * whichever one actually contains a secret.
-     */
-    const candidates: string[] = []
-    for (const path of paths) {
-      if (!isArray) {
-        candidates.push(`${path}.${key}`)
-        continue
-      }
-      candidates.push(`${path}[${key}]`, `${path}.${key}`)
-      if (idPaths != null) {
-        for (const idPath of idPaths) {
-          // `clone[key] == null` guard: until 1.10.13 getByPath THREW on
-          // null, so a single null row (a cleared entry, a hole in a server
-          // payload) took read/describe/changes down for the page — and
-          // changes() threw inside its coalescing loop, killing every
-          // subsequent poll. It answers null now; the guard stays, so a null
-          // row never offers an id candidate.
-          const idValue =
-            clone[key] == null ? undefined : getByPath(clone[key], idPath)
-          if (idValue !== undefined && idValue !== null) {
-            candidates.push(`${path}[${idPath}=${String(idValue)}]`)
-          }
-        }
-      }
-    }
-    if (candidates.some((candidate) => isSecretPath(candidate))) {
-      clone[key] = SECRET_SENTINEL
-      continue
-    }
-    // DESCEND UNDER *EVERY* SPELLING THAT CONTAINS A SECRET, not the first.
-    // The leaf test above is `some` — OR across spellings — and this once used
-    // `find`, so with two idPaths registered on one array the recursion ran
-    // under one spelling and the secret registered under the other came back
-    // in cleartext, through `read()` AND through `describe()` in the
-    // read-only default posture. Both leaves redacted individually, which is
-    // exactly what made it invisible: every test used a single spelling per
-    // array, so the suite was structurally incapable of catching it.
-    //
-    // ONE recursion carrying all matching spellings — a loop of recursions
-    // (the first version) covered the same ground quadratically.
-    const deeper = candidates.filter((candidate) => containsSecret(candidate))
-    if (deeper.length > 0) clone[key] = redactWithin(deeper, clone[key])
-  }
-  return clone
-}
-
-/**
- * Does this control hold something that must never travel? A DENYLIST is
- * defence in depth, not the control — the control is manifest scoping, and
- * `data-tosi-secret` is the author's explicit opt-in. Applies to
- * input/textarea/select, not just `<input type=password>`: hidden CSRF
- * tokens and `autocomplete="cc-*"` payment fields are the common cases.
- */
-const isSecretControl = (el: Element, type?: string): boolean => {
-  if (el.hasAttribute?.('data-tosi-secret')) return true
-  const tag = el.tagName.toLowerCase()
-  if (!SECRET_TAGS.includes(tag)) return false
-  const kind = type ?? (el as any).type ?? ''
-  if (SECRET_INPUT_TYPES.includes(kind)) return true
-  const autocomplete = el.getAttribute('autocomplete') ?? ''
-  // the SAME token list the selector is built from — this pair drifting is
-  // what let a bound <textarea autocomplete="cc-number"> leak
-  return SECRET_AUTOCOMPLETE_PREFIXES.some((prefix) =>
-    autocomplete.startsWith(prefix)
-  )
-}
-
-/**
- * Would harvesting this element's LIVE DOM TEXT expose a secret?
- *
- * `describe()` has three live-DOM harvests. The unbound-form-control one gates
- * on `record.secret`; the static-text and contenteditable ones gated on
- * NOTHING, so `describe()` published in cleartext exactly what `read()`
- * refuses — the invariant this release exists to restore, leaking at a third
- * address after `boundValue` and `redactWithin` were fixed.
- *
- * Three signals, because no one of them covers the observed shapes:
- *   - the element IS a secret control (`record.secret`) — a secret <select>
- *     redacted its `value` and printed the card numbers in `text` beside it;
- *   - the element is BOUND to a secret path, without being a secret control
- *     itself — a plain <div> with a custom toDOM rendering a token has no
- *     `secret` flag at all;
- *   - the element CONTAINS a secret control or an author-marked region — a
- *     wired ancestor otherwise launders its descendant's text, including the
- *     author's own `data-tosi-secret` opt-in.
- */
-/**
- * The data-binding paths an element carries, or `[]`.
- *
- * Extracted so the STRUCTURAL tier can ask the same question `recordFor` asks
- * — it re-visits elements `recordFor` deliberately rejected, and had no way to
- * see what they were bound to.
- */
 /*
  * RECORD KEYS (tosijs#47). One per element, kept beside the signature of what
  * the element is bound to: same element and same bindings → same key; a new
@@ -1938,164 +1102,18 @@ const withKey = (el: Element, record: AgentWiringRecord): AgentWiringRecord => {
   return record
 }
 
+/** the data-binding paths an element carries, or `[]` */
 const bindingPathsOf = (el: Element): string[] => {
   try {
     const { dataBindings } = getElementBindings(el)
     if (dataBindings == null) return []
     return dataBindings.map((b: any) => b.path).filter((p: any) => p != null)
   } catch {
-    return [] // callers pair this with a fail-closed secrecy check
+    return [] // a key signature, nothing more: no bindings, no paths
   }
 }
 
-/**
- * `harvestWouldLeak`, but it also MARKS the record when it suppresses.
- *
- * The CHANGELOG promised suppressed harvests keep `secret: true` "so
- * suppression does not read as absence", and that held for the two shapes
- * whose secrecy comes from the element itself — `describeElement` sets the
- * flag from the element's own kind. It did NOT hold for the third: an element
- * merely BOUND to a secret path is not a secret control, so its text was
- * (correctly) withheld and the record said nothing about why. An agent cannot
- * tell "this div has no text" from "this div's text was withheld".
- */
-const suppressHarvest = (
-  el: Element,
-  record: AgentWiringRecord,
-  boundPaths: string[]
-): boolean => {
-  const block = harvestWouldLeak(el, record, boundPaths)
-  if (block == null) return false
-  // ONLY genuine record-level secrecy sets the flag. Containment suppresses
-  // the harvest without claiming anything was withheld from THIS record —
-  // see HarvestBlock. Flagging containment made one bare CSRF input redact
-  // every wired ancestor's caption in the drawing, and produced records
-  // carrying `secret: true` beside the very text they claimed was withheld.
-  if (block === 'own') record.secret = true
-  /*
-   * ...AND A SEPARATE FACT: THIS RECORD'S FREE TEXT WAS WITHHELD.
-   *
-   * `secret` answers "is this record secret". A consumer also needs "is this
-   * record's text ABSENT, or merely NOT SHOWN" — and for containment those
-   * differ: the harvest is suppressed (correctly, or the parent launders the
-   * child's value) while nothing about the record is secret.
-   *
-   * Without this, `auditAccessibility` cannot tell the two apart and accuses
-   * the element: `button({onClick}, span('Sign in'), input({type:'hidden'}))`
-   * reported `anonymous-affordance` — severity `error`, so it inflates
-   * `report.failed` — about a button whose visible text reads "Sign in".
-   *
-   * Deliberately NOT folded into `secret`: that flag is a redaction ORDER the
-   * renderer obeys, and round 10 removed containment from it for good reason.
-   * Two facts, two fields. This one carries no content and no secret — it is
-   * the *absence* of content, described.
-   */
-  record.textWithheld = true
-  /*
-   * LIVE STATE GOES WITH THE HARVEST, and it is stripped HERE rather than
-   * gated at the site that wrote it — the ninth per-site restatement is what
-   * three consecutive reviews have found a hole in.
-   *
-   * `describeElement` computes `checked` before bindings are known, so it can
-   * only ask ELEMENT-local secrecy. Every sibling channel asks the PATH:
-   * `boundValue` checks `isSecretPath`, `harvestWouldLeak` checks
-   * `containsSecret`, `read()` returns the sentinel. So two checkboxes bound
-   * to one secret path published opposite answers — the marked one withheld,
-   * the unmarked MIRROR emitting `checked: true` next to its own
-   * `secret: true`, disclosing exactly the value `read()` refuses.
-   *
-   * This function is the one place that already knows path-derived secrecy at
-   * record level, so a live-state field added later inherits the guard by
-   * construction instead of needing a tenth gate.
-   */
-  delete record.checked
-  return true
-}
-
-/**
- * Binding paths on this element AND everything under it.
- *
- * `outOfScopeBinding` was element-local, and `harvestWouldLeak`'s DOM arm
- * matches secret *controls* and `data-tosi-secret` marks — never a plain
- * `<span>` merely BOUND to a refused path. So a wrapper made `wired` by one
- * in-scope binding published a child's out-of-scope value in its own text,
- * while the child's own record was correctly suppressed: the same response
- * contradicted itself.
- */
-const subtreeBindingPaths = (el: Element): string[] => {
-  const paths = bindingPathsOf(el)
-  const bound = el.getElementsByClassName?.(BOUND_CLASS)
-  if (bound != null) {
-    for (const child of Array.from(bound)) paths.push(...bindingPathsOf(child))
-  }
-  return paths
-}
-
-/*
- * WHY the harvest must be suppressed — not merely whether.
- *
- * These are two different facts wearing one name, and they only became
- * distinguishable when floorplan 0.5.0 made `secret` load-bearing: before this
- * release the flag was inert metadata, and now it is a REDACTION ORDER (the
- * renderer draws `<tag> [withheld]` and legends `redacted: true`).
- *
- *   'own'      — this record's own facts are secret: a secret control, a
- *                `data-tosi-secret` region, or a binding to a secret path.
- *                The record IS redacted, and `secret: true` says so truthfully.
- *   'contains' — this element merely CONTAINS a secret control somewhere below
- *                (a password field, or the commonest shape on the web: one
- *                bare `<input type="hidden" name="csrf">`). Harvesting this
- *                element's free text would sweep the child's value up into the
- *                parent, so the harvest must stop — but NOTHING about this
- *                record was withheld, and flagging it `secret` blanks the
- *                caption of every wired ancestor in the drawing.
- *
- * Returns null when the harvest is safe.
- */
-type HarvestBlock = 'own' | 'contains' | null
-
-const harvestWouldLeak = (
-  el: Element,
-  record: AgentWiringRecord,
-  boundPaths: string[]
-): HarvestBlock => {
-  if (record.secret === true) return 'own'
-  for (const path of boundPaths) {
-    if (isSecretPath(path) || containsSecret(path)) return 'own'
-  }
-  try {
-    // ONE query. A second `querySelector('[data-tosi-secret]')` used to
-    // follow this line and could never fire: that selector is the FIRST arm
-    // of SECRET_CONTROL_SELECTOR, so reaching it means it already didn't
-    // match. Deleted — zero behaviour change, one less subtree scan per
-    // described element.
-    if (deepHas(el, SECRET_CONTROL_SELECTOR)) return 'contains'
-  } catch {
-    return 'own' // cannot tell === must not publish, and say so
-  }
-  return null
-}
-
-/**
- * May this node's RENDERED CONTENT be published?
- *
- * ONE predicate, threaded in, rather than a guard restated at each harvest.
- * Six review findings across three rounds were all the same invariant wrong at
- * a site nobody had enumerated — `boundValue`, the list-redaction walk, its
- * descent, three `describe()` harvests, the structural tier, and then
- * `associatedLabel`, which had no guard at all. Restating it a seventh time
- * would be the same bet that lost six times.
- *
- * `describeElement` is module-level and pure, so it cannot see `inScope`
- * (per-surface). Callers that have a posture pass this in; callers that don't
- * omit it and get today's unguarded behaviour, which is correct for them.
- */
-export type ContentGuard = (node: Element) => boolean
-
-const describeElement = (
-  el: Element,
-  withheld?: ContentGuard
-): AgentWiringRecord => {
+const describeElement = (el: Element): AgentWiringRecord => {
   const record: AgentWiringRecord = {
     tag: el.tagName.toLowerCase(),
   }
@@ -2105,94 +1123,41 @@ const describeElement = (
   const role = el.getAttribute('role')
   if (role) record.role = role
   /*
-   * SECRECY IS DECIDED ONCE, BEFORE ANY CONTENT-BEARING ATTRIBUTE IS READ.
-   *
-   * `withheld` was threaded into this function and then asked only by
-   * `referencedText()` and `associatedLabel()`, so the attribute harvest below
-   * ran unguarded: a token in an `href` was published in cleartext beside a
-   * `text` that had been correctly withheld ON THE SAME RECORD — a response
-   * that contradicts itself. Reachable through `tosi_describe`, which
-   * `webmcp.ts` registers unconditionally while gating `tosi_read`, so the
-   * value the read gate withholds was handed to a model-context host anyway.
-   * That is the SEVENTH address of the invariant ContentGuard exists to close.
-   *
-   * Deliberately NOT `withheld` (a.k.a. `contentWithheld`): that guard answers
-   * secrecy AND SCOPE, and an out-of-scope link's destination is ordinary map
-   * data. Routing `href` through it would strip the destination from every
-   * link outside the exposed roots — the over-redaction failure of 1.10.0,
-   * where one password field marked a whole state root secret. This asks the
-   * SECRECY arm only.
+   * DECIDED ONCE, FROM THE ELEMENT, BEFORE ANY CONTENT-BEARING ATTRIBUTE IS
+   * READ. A secret control, or anything inside a `data-tosi-secret` region,
+   * keeps its tag, role, name, bound path and geometry, and carries
+   * `secret: true` so suppression never reads as absence. Every content
+   * attribute below asks this one answer: a reset-link token in an `href`
+   * once travelled beside a correctly withheld `text` on the same record
+   * (1.10.2).
    */
-  /*
-   * ELEMENT-OR-ANCESTOR, DELIBERATELY NOT `referencedNodeIsSecret`.
-   *
-   * That helper's middle arm is `deepHas(el, SECRET_CONTROL_SELECTOR)` —
-   * "contains a secret control anywhere BELOW" — which is right for deciding
-   * whether harvesting a referenced node's TEXT would expose a secret, and
-   * catastrophically wrong here, because `record.secret` is read downstream as
-   * an IDENTITY signal: `recordFor` does `if (record.secret === true)
-   * addSecretPath(b.path)`, and `secretPaths` is module-level and append-only
-   * for the session.
-   *
-   * So an ordinary bound container that merely CONTAINED a password field —
-   * a login form — permanently marked its own bound path `⟨secret⟩` for every
-   * later `read()`, surviving removal of the password field, `disable()`, and
-   * a fresh `enableAgentInterface()`. Measured: `read('pe.theme')` was `dark`
-   * before one `describe()` and `⟨secret⟩` after, forever.
-   *
-   * That is the 1.10.0 over-redaction — one password field marking a whole
-   * state root secret — reintroduced by the commit whose comment said it was
-   * avoiding it. It avoided it on the SCOPE arm and walked into it on the
-   * containment arm. Containment must never imply "the paths bound HERE are
-   * secret".
-   *
-   * Ancestor marking DOES belong: `<div data-tosi-secret>` is the author
-   * declaring the region secret, which is a statement about what is bound
-   * inside it. Containment is not a statement about anything.
-   */
-  const secretHere =
-    isSecretControl(el) || closestAcrossRoots(el, '[data-tosi-secret]') != null
-  // and say so, always. In the region case (`data-tosi-secret` on an
-  // ANCESTOR) nothing was previously marked, so suppression read as absence
-  // and a consumer could not tell anything had been withheld.
+  const secretHere = isSecretControl(el) || inMarkedRegion(el)
   if (secretHere) record.secret = true
   // the accessible-name algorithm, abridged: what a screen reader would say.
   // placeholder is deliberately NOT folded in — it's a hint, not a name, and
   // conflating them makes an empty input read like it has content
   //
   // A NAME SURVIVES SECRECY, CONTENT DOES NOT. `aria-label` is authored to be
-  // announced, and dropping it would make every secret control anonymous —
-  // which the audit would then flag, trading a leak for a false a11y defect.
-  // `title`/`alt` are free-text fallbacks far likelier to carry incidental
-  // content, so they are withheld here; the referenced/associated sources
-  // already ask `withheld` themselves.
+  // announced, and dropping it would make every secret control anonymous to
+  // assistive tech and to the audit. `title`/`alt` are free-text fallbacks far
+  // likelier to carry incidental content, so a secret record withholds them.
   const label =
     el.getAttribute('aria-label') ||
-    referencedText(el, 'aria-labelledby', withheld) ||
-    associatedLabel(el, withheld) ||
+    referencedText(el, 'aria-labelledby') ||
+    associatedLabel(el) ||
     (secretHere ? null : el.getAttribute('title') || el.getAttribute('alt'))
   if (label) record.label = label
   const placeholder =
     el.getAttribute('placeholder') || el.getAttribute('aria-placeholder')
   if (placeholder && !secretHere) record.placeholder = placeholder
   // a link IS an affordance — its destination is a fact of the map, EXCEPT
-  // where the destination is the secret (a reset/magic-link token)
+  // where the destination is what was withheld (a reset/magic-link token)
   const href = el.getAttribute?.('href')
   if (href && !secretHere) record.href = href
-  /*
-   * A REDACTED LINK IS STILL A LINK.
-   *
-   * `isInteractive` derives "can I act here" from `record.href`, so a secret
-   * link that keeps its place in the map (see the wiring site below) is still
-   * invisible to `auditAccessibility` — it reports neither
-   * `anonymous-affordance` nor `target-size` on it, going quiet on exactly the
-   * login/reset regions authors mark most carefully.
-   *
-   * `interactive` is the producer's own affordance assertion — the channel
-   * floorplan documents for "I know this acts, you cannot introspect why" —
-   * so it carries the fact WITHOUT carrying the destination. The audit sees an
-   * affordance; the token stays withheld.
-   */
+  // A REDACTED LINK IS STILL A LINK. `interactive` is the producer's own
+  // affordance assertion (floorplan's channel for "this acts, you cannot see
+  // why"), so `auditAccessibility` still sees the affordance while the
+  // destination stays withheld.
   if (href && secretHere) record.interactive = true
   // contenteditable IS an input field — an affordance in itself, whatever
   // custom bindings ride it (and they usually do)
@@ -2209,41 +1174,19 @@ const describeElement = (
   if ((globalThis as any).document?.activeElement === el) {
     record.focused = true
   }
-  // secrecy is not an <input> concern: a textarea or an author-marked
-  // control can hold one too
-  if (record.tag !== 'input' && isSecretControl(el)) record.secret = true
-  // form controls: the control's kind and LIVE state are facts of the map
+  // form controls: the control's kind and LIVE state are facts of the map.
+  // Whether a secret-marked toggle is on is exactly what its marking withholds.
   if (record.tag === 'input') {
     const type = (el as any).type || 'text'
     if (type !== 'text') record.type = type
-    // SECRETS ARE NEVER VALUES. A password field's content is exactly what
-    // must not travel to an agent, a log, a WebMCP host or a screenshot of
-    // the map. The affordance is still described — kind, name, bound path,
-    // geometry — just never its content.
-    if (isSecretControl(el, type)) record.secret = true
-    // LIVE STATE IS CONTENT. Whether a secret-marked toggle is on is exactly
-    // the fact its marking withholds.
     if ((type === 'checkbox' || type === 'radio') && !secretHere) {
       record.checked = (el as any).checked === true
     }
   }
-  /*
-   * A DESCRIPTION IS CONTENT, NOT A NAME — this file says so itself, at the
-   * `aria-description` note near the top: "a description is NOT a name". The
-   * B1 fix enumerated `title`/`alt`, `placeholder`, `href` and `checked` and
-   * missed this, the FIFTH free-text attribute in the same harvest, eight
-   * lines below the fix.
-   *
-   * Both arms are gated, not just the raw one. `referencedText()` asks
-   * `referencedNodeIsSecret` about the TARGET only, never about `el` — so a
-   * `data-tosi-secret` control whose `aria-describedby` points at an unmarked
-   * node published cleartext too. Gating the whole expression closes the
-   * channel rather than one spelling of it, which is the lesson B1 was
-   * supposed to have taught: a guard is only as good as its enumeration.
-   */
+  // a description is content, not a name: a secret record withholds it
   const description = secretHere
     ? null
-    : referencedText(el, 'aria-describedby', withheld) ||
+    : referencedText(el, 'aria-describedby') ||
       el.getAttribute('aria-description')
   if (description) record.description = description
   if (
@@ -2303,7 +1246,6 @@ const ariaHidden = (el: Element): boolean => {
   return false
 }
 
-// "value ⟷ path" — current value plus provenance in one parseable string
 /**
  * Neutralize provenance tokens inside DATA. The arrows are structure, not
  * content: an attacker-controlled string containing ` ⟷ ` forged one, and
@@ -2318,37 +1260,15 @@ const stripArrows = (text: string): string =>
     ? text.split(BOUND_TWO_WAY).join('<->').split(BOUND_TO_DOM).join('<-')
     : text
 
+// "value ⟷ path" — current value plus provenance in one parseable string. A
+// secret record prints the arrow and the path, never the value: the path is
+// useful to an agent, the content is what the screen does not show.
 const boundValue = (path: string, twoWay: boolean, secret = false): string => {
-  const arrowOnly = twoWay ? BOUND_TWO_WAY : BOUND_TO_DOM
-  // a secret's PATH is useful (an agent can still see what it's bound to);
-  // its content never is
-  //
-  // SECRECY IS A PROPERTY OF THE PATH — the invariant this file states at the
-  // top of the secret-scan section, and which this function used to violate.
-  // It redacted on `secret`, the flag for THIS DOM record, and never consulted
-  // the path. So `describe()` published in cleartext what `read()` refuses:
-  //
-  //   - an element bound to the EXACT secret path with a non-value binding
-  //     (`bindings.enabled` on a token — "enable when a session exists") has
-  //     record.secret === false, because nothing of the value reaches the DOM;
-  //   - an element bound to an ANCESTOR serialised the whole subtree, secret
-  //     included.
-  //
-  // Both leak in the READ-ONLY DEFAULT posture, through `tosi_describe` — the
-  // one WebMCP tool published in every posture, while `tosi_read` sits behind
-  // a gate precisely because reads are considered too much to publish unasked.
-  // So the surface handed out the exact value the gate exists to withhold.
-  // Now mirrors `readScanned()` exactly. THE MECHANISM THAT KEEPS THEM IN
-  // STEP IS SEC-2b in agent.test.ts, which mutation-fails if either arm of
-  // this dispatch is removed — not this comment.
-  if (secret || isSecretPath(path)) return `${arrowOnly} ${path}`
-  const serialized = serialize(xin[path])
-  const raw = containsSecret(path)
-    ? redactWithin([path], serialized)
-    : serialized
+  const arrow = twoWay ? BOUND_TWO_WAY : BOUND_TO_DOM
+  if (secret) return `${arrow} ${path}`
+  const raw = serialize(xin[path])
   const shown =
     raw === undefined ? '' : typeof raw === 'string' ? raw : JSON.stringify(raw)
-  const arrow = twoWay ? BOUND_TWO_WAY : BOUND_TO_DOM
   return shown ? `${stripArrows(shown)} ${arrow} ${path}` : `${arrow} ${path}`
 }
 
@@ -2405,11 +1325,8 @@ export function enableAgentInterface(
   // browser's tool registry — but it kept "the part that only LOOKS", on the
   // reasoning that a map of the app is the point and looking is harmless.
   //
-  // Looking was not harmless. Four review rounds then found four ways that
-  // read-only-over-everything default published secrets, each patched where
-  // it was found. The default WAS the defect: an allowlist makes all four
-  // unreachable, and leaves redaction as defence in depth rather than as the
-  // boundary. Say nothing, see nothing.
+  // Looking was not harmless, and the default WAS the defect: an interface
+  // nobody declared is one nobody should depend on. Say nothing, see nothing.
   const exposeAll = expose === 'all'
   const manifest =
     typeof expose === 'object' && expose !== null ? expose : undefined
@@ -2440,18 +1357,10 @@ export function enableAgentInterface(
   const manifestMode = manifest != null
   /**
    * IS AN ALLOWLIST IN FORCE? (1.9.0 — this replaced `manifestMode` at every
-   * disclosure gate.)
+   * scope gate.)
    *
-   * The default used to be "read-only over EVERYTHING", and that one decision
-   * produced four separate secret leaks across four review rounds: each was
-   * only reachable because a caller who passed no arguments got the whole
-   * registry and every bound element on the page. Patching the leaks treated
-   * symptoms of a permissive default.
-   *
-   * Now the ladder is: say nothing and see nothing; declare roots and see
-   * those; ask for `'all'` and own it. Redaction stops being the boundary —
-   * it was never good at that — and goes back to being defence in depth for
-   * what you DID declare.
+   * The ladder: say nothing and see nothing; declare roots and see those; ask
+   * for `'all'` and own it.
    *
    * Gating on `manifestMode` would have been the bug again: "no manifest"
    * stopped meaning "no scoping" here, so any gate still asking that question
@@ -2538,29 +1447,6 @@ export function enableAgentInterface(
     !scoped ||
     (roots ?? []).some((root) => extendsPath(root, path)) ||
     (exposedActions ?? []).some((action) => extendsPath(action, path))
-
-  /**
-   * THE ONE CONTENT GUARD. Would publishing this node's rendered content
-   * disclose something this surface refuses?
-   *
-   * Answers secrecy and scope together, over the node AND its subtree, so
-   * every harvest asks one question instead of each asking a slightly
-   * different one. Fails closed: if we cannot tell, we do not publish.
-   */
-  const contentWithheld: ContentGuard = (node: Element): boolean => {
-    try {
-      if (isSecretControl(node)) return true
-      if (closestAcrossRoots(node, '[data-tosi-secret]') != null) return true
-      if (deepHas(node, SECRET_CONTROL_SELECTOR)) return true
-      for (const path of subtreeBindingPaths(node)) {
-        if (!inScope(path)) return true
-        if (isSecretPath(path) || containsSecret(path)) return true
-      }
-      return false
-    } catch {
-      return true // cannot tell === must not publish
-    }
-  }
 
   // writes are gated on declared ROOTS only: a declared action is callable,
   // not writable — otherwise `actions: ['app.checkout']` would let an agent
@@ -2652,25 +1538,12 @@ export function enableAgentInterface(
   )
   const subscriptions = new Set<Listener>()
 
-  // the read itself, once the secret-path set is known to be current
-  const readScanned = (path: string): any => {
-    assertScope(path)
-    if (isSecretPath(path)) return SECRET_SENTINEL
-    const value = serialize(xin[path])
-    // an ANCESTOR read must not hand back what a direct read refuses
-    return containsSecret(path) ? redactWithin([path], value) : value
-  }
-
   const read = (pathRef: AgentPathRef): any => {
     assertLive('read')
     const path = toPath(pathRef, 'read')
-    refreshSecretPaths()
-    return readScanned(path)
+    assertScope(path)
+    return serialize(xin[path])
   }
-
-  // one scan at enable time, so the very first read is already redacted
-  // even if the caller never asks for a description
-  refreshSecretPaths()
 
   const surface: AgentInterface = {
     describe(
@@ -2682,10 +1555,6 @@ export function enableAgentInterface(
       } = {}
     ): AgentDescription {
       assertLive('describe')
-      // learn the secret-bound paths BEFORE any record harvests a value:
-      // within a single walk, an element bound to the same path could be
-      // visited before the password field that makes it secret
-      refreshSecretPaths()
       const viewportView = options.view === 'viewport'
       // `scoped`, not `manifestMode`: with no manifest `roots` is undefined,
       // so the closed posture lists nothing rather than enumerating every
@@ -2707,26 +1576,12 @@ export function enableAgentInterface(
       // merged into describe().contract below (curation keys win)
       const inlineContracts: Record<string, any> = {}
       /*
-       * THE CLOSED POSTURE MAPS NOTHING. (1.9.0 pre-minor review, B-1.)
-       *
-       * There are five ways an element becomes `wired`, and only two asked
-       * about posture: data bindings (via `inScope`) and event handlers. A
-       * bare `<a href>`, a contenteditable, a self-declaring custom element
-       * and the entire structural tier were gated on nothing — so a surface
-       * that printed "nothing is exposed", reported `roots: []` and refused
-       * every read still returned four wiring records, among them a heading
-       * carrying the very secret `read()` had just refused, plus a token in
-       * an href and a user's half-typed draft.
-       *
-       * The bug beneath the bug: I checked `wiring` was empty using a fixture
-       * of a bound input, an unbound input and a button — the three shapes
-       * that WERE gated. Every leak lived in a shape my fixture did not
-       * contain, and the guard test had the same blind spot, so it could not
-       * fail. That is the fifth time this release that an invariant restated
-       * per-site was wrong at a site nobody enumerated.
-       *
-       * Hence ONE gate on the walk, not five more conditions to keep in sync:
-       * a harvest added later inherits it by construction.
+       * THE CLOSED POSTURE MAPS NOTHING (1.9.0 pre-minor review, B-1). One
+       * gate on the whole walk rather than one per way an element can become
+       * `wired`: a bare link, a contenteditable, a self-declaring component
+       * and the structural tier once reached the map of a surface that
+       * declared nothing, because only two of five ways asked about posture.
+       * A harvest added later inherits this gate by construction.
        */
       if (typeof document !== 'undefined' && !closed) {
         const walkRoot: Element =
@@ -2737,7 +1592,7 @@ export function enableAgentInterface(
           seen.add(el)
           if (ariaHidden(el)) return undefined // hidden from AT = hidden here
           const { dataBindings, eventBindings } = getElementBindings(el)
-          const record = describeElement(el, contentWithheld)
+          const record = describeElement(el)
           // inline contract: declared at the element, aggregated (below) into
           // describe().contract under the element's bound path — declaration
           // is distributed, curation is central
@@ -2745,27 +1600,10 @@ export function enableAgentInterface(
           let inlinePath: string | undefined
           let inlineTwoWay = false
           let wired = false
-          /*
-           * EVERY bound path, in scope or not — the GUARDS need the ones the
-           * publishing loop skips.
-           *
-           * The list the guards read used to be built inside the loop below,
-           * AFTER its `if (!inScope) continue`, so an element bound only to
-           * undeclared paths reached `suppressHarvest` with an empty list. The guard then
-           * saw no secret and no scope violation, and the DOM arm found
-           * nothing because the element is not a secret *control* — so a
-           * contenteditable bound to an undeclared token published it as text.
-           * Scope-filtering what we PUBLISH is right; scope-filtering what the
-           * guards can SEE is what let it out.
-           */
-          const allBoundPaths =
-            dataBindings != null
-              ? dataBindings
-                  .map((b: any) => b.path)
-                  .filter((p: any) => p != null)
-              : []
           if (dataBindings != null) {
             for (const b of dataBindings) {
+              // an undeclared path is not part of the interface: it never
+              // appears in the map
               if (!inScope(b.path)) continue
               wired = true
               if (inline != null && !inlineTwoWay) {
@@ -2784,10 +1622,6 @@ export function enableAgentInterface(
                 continue
               }
               const name = bindingName(b.binding)
-              // remember the PATH, so read/changes/when redact it too — the
-              // map publishes this path, so withholding only the DOM value
-              // would just be telling the agent what to ask for
-              if (record.secret === true) addSecretPath(b.path)
               if (name != null && record[name] === undefined) {
                 record[name] = boundValue(
                   b.path,
@@ -2806,28 +1640,19 @@ export function enableAgentInterface(
             }
           }
           if (eventBindings != null) {
-            // every state path this element is bound to, so a live-DOM
-            // harvest can ask whether any of them is secret
             const on: Record<string, string | string[]> = {}
             // SCOPE COMES FROM PROVENANCE, NEVER FROM THE RENDERED STRING.
             // This used to test `name !== 'ƒ'`, so a plain named function
             // (`button({ onClick: addItem })` — our own documented idiom)
-            // rendered as "ƒ addItem", counted as in-scope, and dragged the
-            // element's text and live value into a manifest-scoped map. A
-            // plain function has no path and can never be in-manifest.
+            // rendered as "ƒ addItem" and counted as in-scope. A plain
+            // function has no path and can never be in-manifest.
             let anyHandlerInScope = false
             for (const [type, set] of Object.entries(eventBindings)) {
-              // MANIFEST SCOPE APPLIES HERE TOO. Data bindings were filtered
-              // but handlers were not, so an allowlisted surface published
-              // the private action namespace ('app.secret.wipe') — and,
-              // because an unscoped handler still flipped `wired`, the
-              // record then harvested text, live control values, labels and
-              // geometry from regions the manifest deliberately excluded.
+              // an undeclared action path is not part of the interface
+              // either: the element is still visibly interactive, so the
+              // handler is reported as anonymous rather than by its path
               const names = Array.from(set as Set<any>, (h) => {
                 if (typeof h === 'string') {
-                  // a by-path handler outside the manifest is not ours to
-                  // name — report it as anonymous rather than leaking the
-                  // path (the element is still visibly interactive)
                   if (inScope(h)) {
                     anyHandlerInScope = true
                     return h
@@ -2856,149 +1681,54 @@ export function enableAgentInterface(
               if (!scoped || anyHandlerInScope) wired = true
             }
           }
-          // static text, when textContent isn't already surfaced as bound —
-          // NOT when harvesting it would publish a secret (round-4 B-1), and
-          // NOT when the element is bound to something out of scope: its text
-          // is then the rendered form of a value `read()` refuses.
-          // `allBoundPaths`: every bound path, not only the in-scope ones the
-          // publishing loop keeps. A scope-filtered list left the guard blind
-          // to exactly the bindings that matter here.
-          /*
-           * ASK ONCE, UNCONDITIONALLY — "may this record carry content?" is a
-           * different question from "does it already have text?", and
-           * short-circuiting the first behind the second is how `checked`
-           * kept leaking across three rounds.
-           *
-           * `suppressHarvest` is the choke point that strips live state for
-           * PATH-derived secrecy (it deletes `record.checked`). It sat behind
-           * `record.text === undefined &&`, so an element that already had a
-           * text binding never reached it: two checkboxes on one secret path,
-           * the unmarked one additionally carrying `bindText`, published
-           * `checked: true` beside a `read()` that returns `⟨secret⟩` — and
-           * carried no `secret: true` to say anything had been withheld.
-           *
-           * The claim this file makes three screens up — "a live-state field
-           * added later inherits the guard by construction" — is only true if
-           * the guard is reached unconditionally. Now it is.
-           */
-          const mayNotCarryContent = suppressHarvest(el, record, allBoundPaths)
-          if (
-            record.text === undefined &&
-            !mayNotCarryContent &&
-            !contentWithheld(el)
-          ) {
-            const text = stripArrows((el.textContent || '').trim()).slice(0, 40)
+          // static text, when textContent isn't already surfaced as bound:
+          // what the screen shows, minus marked regions. A secret record
+          // shows none, and says so.
+          if (record.secret === true) {
+            record.textWithheld = true
+          } else if (record.text === undefined) {
+            const visible = visibleText(el, 40)
+            const text = stripArrows(visible.text).slice(0, 40)
             if (text) record.text = text
+            if (visible.withheld) record.textWithheld = true
           }
           // an UNBOUND form control still holds a live value — harvest it
           // (no provenance arrow: a plain string means "current, not bound").
-          // ONLY under `expose: 'all'`: an allowlist that hides
-          // `read('app.pin')` must not hand the same digits over as DOM
-          // content, and an unbound control's value is by definition outside
-          // every declared root. This gate asked `!manifestMode` until 1.9.0,
-          // which was the same question until the default became closed —
-          // after which it would have harvested live control values for a
-          // caller who exposed nothing at all.
-          /*
-           * ASK THE DECISION, NOT THE FLAG. (Round-11 B-1.)
-           *
-           * This gate asked `record.secret !== true` while its two sibling
-           * harvests — `record.text` above and the contenteditable `value`
-           * below — ask `mayNotCarryContent`. Those were the same question
-           * only for as long as `suppressHarvest` set the flag for EVERY
-           * reason it suppressed. Round 10 correctly stopped it setting the
-           * flag on mere containment (a contained secret is not a redacted
-           * record) — and this site, reading the flag as a proxy for the
-           * decision, silently opened: a `<select>` holding a
-           * `data-tosi-secret` `<option>` published its live value in
-           * cleartext under `expose: 'all'`.
-           *
-           * `<input>`/`<textarea>` admit no element children, so `<select>`
-           * with a marked `<option>`/`<optgroup>` is the only reachable shape
-           * — which is exactly why it survived a suite with fifteen secrecy
-           * tests. BOTH conditions are kept: they answer different questions
-           * and both are wanted.
-           */
+          // Not a secret control's, and not a <select>'s whose options
+          // include a marked one: its value would be that option's.
           if (
-            !scoped &&
             record.value === undefined &&
             record.checked === undefined &&
             record.secret !== true &&
-            !mayNotCarryContent &&
             (record.tag === 'input' ||
               record.tag === 'textarea' ||
-              record.tag === 'select')
+              record.tag === 'select') &&
+            el.querySelector?.('[data-tosi-secret]') == null
           ) {
             const liveValue = stripArrows(
               String((el as any).value ?? '')
             ).slice(0, 40)
             if (liveValue) record.value = liveValue
           }
-          /*
-           * AN ALLOWLIST GOVERNS THESE TOO. (Re-review B-1.)
-           *
-           * These two, plus the self-declared component below, put an element
-           * on the map with no posture check at all. The first fix put ONE
-           * gate on the walk keyed to `closed` — which closed the closed
-           * posture and left the MANIFEST posture, the one the docs call the
-           * production floor, publishing exactly what `read()` refuses: a
-           * token in an href, a user's live contenteditable text, a private
-           * component's action namespace. Through `tosi_describe`, which is
-           * published in every posture.
-           *
-           * The tell was already in the file: the unbound-form-control
-           * harvest twenty lines up is gated `!scoped`, with the comment "an
-           * allowlist that hides read('app.pin') must not hand the same digits
-           * over as DOM content". Same invariant; these disagreed with it.
-           *
-           * So `scoped`, not `closed`. Under any allowlist an element earns a
-           * place on the map by being DECLARED — via an in-scope binding or an
-           * in-scope handler — never merely by existing in the DOM.
-           */
-          /*
-           * ASK THE ELEMENT, NOT THE RECORD YOU JUST REDACTED.
-           *
-           * This read `record.href != null`, and the secrecy fix above stops
-           * setting `record.href` inside a `data-tosi-secret` region — so a
-           * bare secret link stopped being `wired`, the record was discarded
-           * at `seen.delete(el)` below, and the link vanished from the map
-           * ENTIRELY instead of appearing redacted. Withholding a fact turned
-           * into withholding the element's existence: an agent could not see
-           * that a navigation affordance was there at all, `auditAccessibility`
-           * went silent on exactly the regions authors mark most carefully
-           * (login/reset flows), and floorplan 0.5.0's `[withheld]` rendering
-           * became unreachable for this shape because no record was produced.
-           *
-           * The element still has the attribute; only the PUBLISHED record
-           * omits it. Deciding an element's fate from a redacted record reads
-           * suppression as absence, so the question goes to the DOM.
-           */
-          if (
-            !scoped &&
-            record.tag === 'a' &&
-            el.getAttribute('href') != null
-          ) {
+          // LINKS, EDITABLE REGIONS AND SELF-DECLARED COMPONENTS ARE ON THE
+          // MAP BECAUSE THEY ARE ON THE SCREEN. A manifest lists state and
+          // actions; the map shows the screen (owner, 2026-12-05). Ask the
+          // element, not the record: a secret link has no `record.href`, and
+          // it is still a link.
+          if (record.tag === 'a' && el.getAttribute('href') != null) {
             wired = true
           }
           // contenteditable: live text is its value; the region is an
           // affordance in itself, mapped even before bindings attach
           if (record.contentEditable === true) {
-            // a contenteditable region carrying `data-tosi-secret` is the
-            // author's own opt-in, and it was being ignored here.
-            // `allBoundPaths`: the guard must see the bindings the publishing
-            // loop skipped as out of scope.
-            if (
-              record.value === undefined &&
-              !mayNotCarryContent &&
-              !contentWithheld(el)
-            ) {
-              const liveText = stripArrows((el.textContent || '').trim()).slice(
+            if (record.value === undefined && record.secret !== true) {
+              const liveText = stripArrows(visibleText(el, 40).text).slice(
                 0,
                 40
               )
               if (liveText) record.value = liveText
             }
-            if (!scoped) wired = true
+            wired = true
           }
           if (inline != null) {
             record.contract = inline
@@ -3025,11 +1755,8 @@ export function enableAgentInterface(
             }
             // a self-DECLARED component is an affordance by declaration:
             // carrying a contract announces it to the surface, shadow
-            // internals or not — but under an allowlist, declaring a contract
-            // is the COMPONENT author's decision, not the app author's, and it
-            // must not put a private widget (its description, action
-            // namespace and attribute defaults) on a scoped map
-            if (record.component != null && !scoped) {
+            // internals or not
+            if (record.component != null) {
               wired = true
             }
             // ATTRIBUTES, HOWEVER THEY WERE DECLARED (tosijs#29). Reading them
@@ -3087,28 +1814,6 @@ export function enableAgentInterface(
           }
           return record
         }
-        /*
-         * THE CLOSED POSTURE MAPS NOTHING. (1.9.0 pre-minor review, B-1.)
-         *
-         * Five ways an element can become `wired`, and only two of them asked
-         * about posture: data bindings (via `inScope`) and event handlers.
-         * A bare `<a href>`, a contenteditable, a self-declaring custom
-         * element and the whole structural tier were gated on nothing — so a
-         * surface that printed "nothing is exposed", reported `roots: []` and
-         * refused every read still returned four wiring records, including a
-         * heading bound to the very path `read()` had just refused.
-         *
-         * The bug beneath the bug: I verified `wiring` was empty using a
-         * fixture of a bound input, an unbound input and a button — the three
-         * shapes that WERE gated. Every leak lived in a shape the fixture did
-         * not contain, and the guard test at agent.test.ts had exactly the
-         * same blind spot, so it could not fail.
-         *
-         * So this is one gate at the top of the walk rather than five more
-         * conditions to keep in sync. A future harvest added below inherits
-         * it by construction; that is the whole point, because the last four
-         * times this invariant was restated per-site it was wrong per-site.
-         */
         for (const el of Array.from(
           walkRoot.getElementsByClassName(BOUND_CLASS)
         )) {
@@ -3162,65 +1867,25 @@ export function enableAgentInterface(
           for (const el of structural) {
             if (seen.has(el)) continue
             seen.add(el)
-            /*
-             * THE STRUCTURAL TIER IS A HARVEST TOO. (Review B-2.)
-             *
-             * `recordFor` guards its harvests with `ariaHidden`, `inScope`
-             * and `harvestWouldLeak` — and then RELEASES elements it rejected
-             * (`seen.delete`, "the structural tier may want it"), so this
-             * loop re-visited them and read their textContent with none of
-             * those guards. It therefore defeated all three independently, in
-             * EVERY posture: an `<h2>` bound to an undeclared path published
-             * the value a manifest refused; an `<h2>` containing a
-             * `data-tosi-secret` span laundered the author's own opt-in; and
-             * `aria-hidden` was ignored outright.
-             *
-             * Structure may be worth mapping, but a heading's TEXT is content,
-             * and content goes through the same gates as any other harvest.
-             */
+            // recordFor RELEASES elements it rejects ("the structural tier
+            // may want it"), so this loop asks the same questions of a
+            // heading's text that any other harvest asks: aria-hidden, a
+            // secret record, marked regions (review B-2)
             if (ariaHidden(el)) continue
-            const record = describeElement(el, contentWithheld)
+            const record = describeElement(el)
             record.structural = true
-            const structuralPaths = bindingPathsOf(el)
-            const heading = /^H[1-6]$/.test(el.tagName)
-            /*
-             * WHAT SCOPE CAN AND CANNOT SEE HERE — decided, not overlooked.
-             *
-             * Scope governs STATE: it withholds text that tosijs can trace to
-             * a path, i.e. a heading carrying a binding (or containing one).
-             * An UNBOUND heading's text was written into the markup, or
-             * interpolated at creation time — `h2(\`Token: ${app.t.value}\`)`
-             * — and has no path, so there is nothing for scope to ask. It is
-             * published as the page's authored structure, like `aria-label`.
-             *
-             * Failing closed instead would withhold every heading under the
-             * production posture, which is the map. The author's controls are
-             * `data-tosi-secret` / `aria-hidden` on the heading (TODO: a
-             * non-markup `withhold` channel in the manifest). `structure:
-             * false` is NOT one: it is the describing caller's option.
-             */
-            const textBlocked =
-              heading &&
-              record.text === undefined &&
-              // SCOPE: a heading bound to an undeclared path must not print
-              // the value `read()` refuses on that same path
-              (suppressHarvest(el, record, structuralPaths) ||
-                contentWithheld(el))
-            // withheld must not read as absent: without the mark, a heading
-            // whose text scope refused was indistinguishable from an empty one
-            if (textBlocked) record.textWithheld = true
-            if (heading && record.text === undefined && !textBlocked) {
-              // stripArrows like the other three text harvests. This was the
-              // one exception, under a docstring saying
-              // there is none — inert, because a structural record is ground
-              // and never interactive, but an agent reading the description
-              // JSON directly saw a heading that appeared to carry a live
-              // two-way binding.
-              const text = stripArrows((el.textContent || '').trim()).slice(
-                0,
-                60
-              )
-              if (text) record.text = text
+            if (/^H[1-6]$/.test(el.tagName)) {
+              if (record.secret === true) {
+                record.textWithheld = true
+              } else {
+                const visible = visibleText(el, 60)
+                // stripArrows like every other text harvest: an agent reading
+                // the JSON must not see a heading that seems to carry a live
+                // two-way binding
+                const text = stripArrows(visible.text).slice(0, 60)
+                if (text) record.text = text
+                if (visible.withheld) record.textWithheld = true
+              }
             }
             const measured = measureBounds(el, viewportView)
             if (
@@ -3492,17 +2157,16 @@ export function enableAgentInterface(
       // the quiet window starts NOW: what happened before the call was not
       // watched, so it cannot count as quiet
       let lastChange = start
-      // only state this surface can see: under a manifest, waiting on an
-      // undeclared path would disclose that it changed
+      // every state change counts, declared or not: quiet means the app is
+      // quiet, not only the part of it this surface describes
       const listener = observe(
-        (path: string) => inScope(path),
+        () => true,
         () => {
           lastChange = Date.now()
         }
       )
       subscriptions.add(listener)
       const notCovered: string[] = [...SETTLED_NOT_COVERED]
-      if (scoped) notCovered.push(SETTLED_OUT_OF_SCOPE)
       const finish = (
         settled: boolean,
         pending?: AgentSettled['pending']
@@ -3586,7 +2250,6 @@ export function enableAgentInterface(
       } catch (e) {
         return Promise.reject(e)
       }
-      refreshSecretPaths()
       const current = serialize(xin[path])
       let alreadySatisfied: boolean
       try {
@@ -3597,15 +2260,8 @@ export function enableAgentInterface(
       }
       if (alreadySatisfied) {
         record({ seq: ++seq, path, note: 'when: already satisfied' })
-        // resolve through read() so a secret-bound path redacts here exactly
-        // as it does on a direct read. The PREDICATE still sees the truth —
-        // it has to, or a condition on a secret could never be expressed —
-        // and that is not a hole: a predicate is a live function, so anyone
-        // who can pass one already runs code in this page. What matters is
-        // that the value handed BACK travels the same redacted channel as
-        // read(), which is the one a WebMCP host or a serialized transport
-        // can actually reach.
-        return Promise.resolve(read(path))
+        // the value the predicate accepted, as read() would return it
+        return Promise.resolve(current)
       }
       record({
         seq: ++seq,
@@ -3632,7 +2288,7 @@ export function enableAgentInterface(
           }
           if (satisfied) {
             record({ seq: ++seq, path, note: 'when: resolved' })
-            settle(() => resolve(read(path)))
+            settle(() => resolve(value))
           }
         })
         subscriptions.add(listener)
@@ -3648,10 +2304,6 @@ export function enableAgentInterface(
       truncated?: boolean
     } {
       assertLive('changes')
-      // ONE scan for the whole drain: the per-path read used to rescan the
-      // DOM for secret-bound controls on every entry, so a 200-path drain
-      // did 200 querySelectorAlls to learn the same thing 200 times
-      refreshSecretPaths()
       const seenPaths = new Set<string>()
       const coalesced: AgentChange[] = []
       for (let i = ledger.length - 1; i >= 0; i--) {
@@ -3662,7 +2314,8 @@ export function enableAgentInterface(
         seenPaths.add(entry.path)
         // push + one reverse: unshift in a loop is O(n²) — a 10,000-path
         // drain measured 5.46ms against 0.25ms, for identical output
-        coalesced.push({ path: entry.path, value: readScanned(entry.path) })
+        // the ledger holds in-scope paths only, so no scope check is due here
+        coalesced.push({ path: entry.path, value: serialize(xin[entry.path]) })
       }
       coalesced.reverse()
       // a drain that reaches past trimmed entries cannot claim completeness:

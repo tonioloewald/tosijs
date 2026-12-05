@@ -216,22 +216,21 @@ export const auditAccessibility = (
      * REDACTION ORDER, not the question "was this record's text withheld",
      * and the two differ in both directions:
      *
-     *   - a record suppressed by CONTAINMENT has its text stripped and NO
-     *     `secret` flag (deliberately — nothing about it is secret), so the
-     *     gate missed it and `anonymous-affordance` fired, as an `error`,
-     *     on a button whose visible text reads "Sign in";
+     *   - a record whose text skipped a marked region has no `secret` flag
+     *     (deliberately — nothing about it is secret), so the gate missed it
+     *     and `anonymous-affordance` fired, as an `error`, on a named button;
      *   - `bounds` are NEVER redacted, so abstaining from `target-size` on
      *     every secret record hid genuinely undersized secret controls.
      *
-     * `textWithheld` is the decision, set by `suppressHarvest` for every
-     * reason it suppresses. And the gate is now applied PER RULE, because
-     * each depends on a different withheld field:
+     * `textWithheld` is the decision: describe() sets it on a secret record
+     * and wherever text skipped a marked region. And the gate is applied PER
+     * RULE, because each depends on a different withheld field:
      */
     const nameWithheld = w.textWithheld === true || w.secret === true
     if (nameWithheld && interactive) {
       const note =
         'anonymous-affordance: skipped for records whose text was withheld ' +
-        '(secret controls, and elements containing one) — "unnamed" cannot ' +
+        '(secret controls, and text with a marked region in it) — "unnamed" cannot ' +
         'be distinguished from "name not shown". An aria-label survives ' +
         'redaction and restores this rule. `target-size` still runs except ' +
         'where the withheld text is what would have exempted it (a wider- ' +

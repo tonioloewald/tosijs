@@ -51,35 +51,33 @@ not try to make it an access-control system. The manifest's own scope fails
 closed: a path is in scope only as a root or action was spelled, so another
 spelling of an exposed place is refused.
 
-Three conveniences sit on top, and none is a boundary. Each matches the path
-as it was bound or declared:
+`read()`, `changes()` and `when()` return exposed state as it is.
+`describe()` shows what the screen shows: a password field, a hidden input, a
+component whose own shadow root draws a password field, and anything you mark
+`data-tosi-secret` keep their value off the map, decided from the element (the
+screen shows dots). Under a manifest, a binding to an undeclared path never
+appears in the map, while what an element renders (text, a link's
+destination, a contenteditable region's text) is shown, as on screen.
 
-- withholding a path bound to a password field, an `autocomplete`
-  credential or a `data-tosi-secret` region from `read()`, `describe()` and
-  `changes()`. A parent read withholds it too when the parent's spelling is a
-  prefix of the bound path, including a row's index spelling and, where a
-  list binding registered the idPath, its id spelling;
-- a declared action;
+Two conveniences match the path as it was declared, and neither is a
+boundary:
+
+- a declared action (a write on, under or above it is refused);
 - an inline contract.
 
 Not covered, and out of scope (tosijs#32 and #52):
 
-- another spelling of the same place;
-- a parent read of a value whose binding used `[=key]`, a `[prop=value]`
-  selector, or an id selector on a list with no registered idPath;
-- a `[field=value]` selector that tests guesses against a withheld field;
-- the same object reached through another path, including one tosijs
-  reports itself: `changes()` can report one write under both an index and
-  an id spelling, and only the spelling that was bound is withheld.
+- another spelling of a declared action's or a contracted field's place;
+- a write to a parent path, which skips an inline contract on a field beneath
+  it (#4288).
 
 Reports about this surface most likely to be real:
 
-- anything reaching `describe()`, `read()` or `changes()` that a declared
-  manifest does not cover, under any spelling;
-- a typed password or a `data-tosi-secret` region's text appearing in
-  `describe()`, or a path read exactly as it was bound to one coming back in
-  cleartext. **`src/agent.ts` carries a list of shapes known NOT to be
-  covered**, kept deliberately honest; a shape not on that list is a bug;
+- a path the manifest does not cover reaching `read()`, `changes()` or
+  `when()`, under any spelling, or an undeclared path's name appearing in
+  `describe()`;
+- a typed password, a hidden input's value or a `data-tosi-secret` region's
+  content appearing in `describe()`;
 - a write or `call()` reaching a path or action the manifest did not declare.
 
 **Two more places take untrusted input and are in scope:**
@@ -96,6 +94,17 @@ Reports about this surface most likely to be real:
   path or key from data must never reach the prototype chain, whatever its
   spelling. (One known residual, for READS: a path through an inherited
   `constructor`. See below.)
+
+### Changed in 1.11.0
+
+No security fixes. Following the scope above, the agent surface stopped
+treating itself as a boundary: `read()`, `changes()` and `when()` no longer
+withhold a path bound to a password field (they returned `⟨secret⟩`), and
+`describe()` decides what to withhold from the element alone, with no paths
+learned from the page. Under a manifest the map now shows what elements
+render. `setContractValidator(v, { final: true })` no longer locks the
+validator: code in your page could replace it regardless. Details in
+`CHANGELOG.md`.
 
 ### Decided in 1.10.15
 
@@ -142,8 +151,9 @@ Known and still open, so not news if you find them:
   it: `agent.write('app.form', {...})` where an element binds `app.form.level`
   with a contract.
 
-Since 1.10.15 the first of these is out of scope rather than open; the
-"most likely to be real" list under Scope says what is a bug.
+Since 1.10.15 the first of these is out of scope rather than open, and
+since 1.11.0 no path is withheld by spelling at all; the "most likely to be
+real" list under Scope says what is a bug.
 
 ### Disclosed in 1.10.13
 
