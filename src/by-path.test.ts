@@ -478,3 +478,122 @@ describe('a malformed array index names no row (#4312)', () => {
     expect((xin as any)['badIndex.rows[1]']).toBe('one')
   })
 })
+
+describe('one walk: a read and a write of a path reach the same place (1.10.15)', () => {
+  test('`[=key]` reads the key on an object whose length is 0', async () => {
+    // the read walk had a shortcut for `length === 0` that read `[=key]` as
+    // `[Number(key)]`, so this read nothing while a write landed on box.foo
+    const root: any = { box: { length: 0, foo: { v: 1 } } }
+    expect(getByPath(root, 'box[=foo]')).toEqual({ v: 1 })
+    expect(getByPath(root, 'box[=foo].v')).toBe(1)
+    tosi({ zeroLength: { box: { length: 0, foo: { v: 1 } } } })
+    expect((xin as any)['zeroLength.box[=foo].v']).toBe(1)
+  })
+
+  test('a `[field=value]` selector over something that is not a list names nothing', () => {
+    // it threw a TypeError from inside the id map
+    const root: any = { s: 'abc', o: { a: 1 }, n: 7, e: '' }
+    for (const path of [
+      's[id=a]',
+      'o[id=a]',
+      'n[id=a]',
+      'e[id=a]',
+      'o[id=a].b',
+    ]) {
+      expect(getByPath(root, path)).toBeUndefined()
+    }
+  })
+
+  test('after every write the engine accepts, a read of that path returns the value written', () => {
+    const fixture = () => {
+      const fn: any = function () {
+        return 0
+      }
+      fn.m = { v: 1 }
+      return {
+        box: { length: 0, foo: { v: 1 }, '0': { v: 2 } },
+        fn,
+        empty: [] as any[],
+        rows: [
+          { id: 'a', label: 'x', length: 0 },
+          { id: 'b', label: 'y' },
+        ],
+        dict: { 42: { v: 3 }, '01': { v: 4 } },
+        plain: { a: { b: { c: 1 } } },
+        gone: null as any,
+      }
+    }
+    const SEGMENTS = [
+      'box',
+      'fn',
+      'empty',
+      'rows',
+      'dict',
+      'plain',
+      'gone',
+      'foo',
+      'm',
+      'v',
+      'a',
+      'b',
+      'c',
+      'id',
+      'label',
+      'length',
+      '0',
+      '1',
+      '42',
+      '01',
+      'x',
+      'new',
+    ]
+    let seed = 0x1015b2
+    const rand = (n: number): number => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff
+      return seed % n
+    }
+    const segment = (): string => {
+      const s = SEGMENTS[rand(SEGMENTS.length)]
+      switch (rand(5)) {
+        case 0:
+          return `[=${s}]`
+        case 1:
+          return `[${s}]`
+        case 2:
+          return `[id=${SEGMENTS[rand(SEGMENTS.length)]}]`
+        default:
+          return `.${s}`
+      }
+    }
+    const mismatches: string[] = []
+    let landed = 0
+    for (let i = 0; i < 20000; i++) {
+      let path = SEGMENTS[rand(7)]
+      for (let n = 1 + rand(4); n > 0; n--) path += segment()
+      const root: any = fixture()
+      // a row written by its selector keeps the id it was named by, or the
+      // selector rightly finds no row when it reads it back
+      const named = path.match(/\[id=([^\]]*)\]$/)
+      const value: any = named
+        ? { id: named[1], written: path }
+        : { written: path }
+      try {
+        setByPath(root, path, value)
+      } catch {
+        continue // the write refused it: nothing to compare
+      }
+      let read: any
+      try {
+        read = getByPath(root, path)
+      } catch {
+        mismatches.push(`${path}: written, then the read refused it`)
+        continue
+      }
+      if (read !== value) mismatches.push(`${path}: read elsewhere`)
+      else landed++
+    }
+    expect(mismatches.slice(0, 10)).toEqual([])
+    // the generator must actually exercise writes, or this proves nothing
+    expect(landed).toBeGreaterThan(2000)
+  })
+})

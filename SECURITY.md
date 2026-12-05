@@ -39,13 +39,40 @@ code that called it.
 exists to hand a description of your app to something that is not the author —
 a model-context host, a browser agent, an automation. It is CLOSED by default
 and refuses every verb until you declare a manifest; `expose: 'all'` is a
-development posture and says so at runtime. Reports about that surface are the
-ones most likely to be real, in particular:
+development posture and says so at runtime.
+
+**The manifest is the control. Keep sensitive data out of the state you
+expose**: an agent may read whatever lives under a root you list. The path
+language is deliberately flexible (`rows[0]`, `rows.0`, `rows[id=r1]`,
+`rows[label=x]` and `app[=key]` can all name one place), and the surface does
+not try to make it an access-control system (`DECISIONS.md`, 2026-12-05).
+
+The manifest's scope fails closed: a path is in scope only as a root or
+action was spelled, so another spelling of an exposed place is refused.
+
+Three conveniences sit on top, and none is a boundary. Each matches the path
+as it was bound or declared:
+
+- withholding a path bound to a password field, an `autocomplete`
+  credential or a `data-tosi-secret` region from `read()`, `describe()` and
+  `changes()`;
+- a declared action;
+- an inline contract.
+
+Not covered, and out of scope (tosijs#32 and #52):
+
+- another spelling of the same place;
+- a parent read that returns the value inside an object or a list;
+- a `[field=value]` selector that tests guesses against it;
+- the same object reached through another path.
+
+Reports about this surface most likely to be real:
 
 - anything reaching `describe()`, `read()` or `changes()` that a declared
-  manifest does not cover;
-- anything defeating `data-tosi-secret` or the password/`autocomplete`
-  heuristics — **`src/agent.ts` carries a list of shapes known NOT to be
+  manifest does not cover, under any spelling;
+- a typed password or a `data-tosi-secret` region's text appearing in
+  `describe()`, or a path read exactly as it was bound to one coming back in
+  cleartext. **`src/agent.ts` carries a list of shapes known NOT to be
   covered**, kept deliberately honest; a shape not on that list is a bug;
 - a write or `call()` reaching a path or action the manifest did not declare.
 
@@ -64,6 +91,13 @@ ones most likely to be real, in particular:
   spelling. (One known residual, for READS: a path through an inherited
   `constructor`. See below.)
 
+### Decided in 1.10.15
+
+No security fixes. The agent surface's scope is written down above: its
+conveniences match the path as it was bound or declared, and tosijs#32 and
+#52 (other spellings get past them) are closed as out of scope. A rewrite
+that resolved every spelling to a place was reverted before the tag.
+
 ### Disclosed in 1.10.14
 
 Fixed in 1.10.14, with the detail in `CHANGELOG.md`:
@@ -76,7 +110,8 @@ Fixed in 1.10.14, with the detail in `CHANGELOG.md`:
 Known and still open, so not news if you find them:
 
 - **The agent surface's gates compare the path as the caller spelled it**,
-  1.8.0 to 1.10.14 (tosijs#32 and #52). The rule: a place named by a
+  1.8.0 onwards (tosijs#32 and #52; out of scope since 1.10.15, see Scope
+  above). The rule: a place named by a
   different spelling from the one its binding or declaration used gets past
   the gates in `read()`, `describe()`, `changes()` and `write()`. That holds
   for an index, a dotted index, an id selector, `[=key]` and any

@@ -6,6 +6,48 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 For releases before 1.6.0, see the git history (`git log`) and tags.
 
+## [1.10.15] - 2026-12-05
+
+Two path-engine fixes, the engine's read and write walks merged into one, and
+the agent surface's security scope written down. **The rewrite of the agent
+surface's gates (#4312) is not in this release:** it was reverted before the
+tag, and the Security section says why.
+
+### Security
+
+- **The agent surface is not an access-control layer over the path
+  language** (tosijs#32 and #52, closed as out of scope). No code changes.
+  The manifest is the control: keep sensitive data out of the state you
+  expose. Its scope fails closed on any spelling a root was not declared in.
+  Secret withholding, declared actions and inline contracts match the path as
+  it was bound or declared, and another spelling of the same place is not
+  covered (`SECURITY.md`, "Scope"; `DECISIONS.md`). A rewrite that resolved
+  every spelling to a place against live state drew three review BLOCKs and
+  was reverted (the reviews are in the repository's `reviews/` folder).
+
+### Fixed
+
+- **`[=key]` read nothing on anything with a `length` of 0.** The read walk
+  took such a value for an empty array and read `[Number(key)]`, so
+  `getByPath({ box: { length: 0, foo: 1 } }, 'box[=foo]')` was `undefined`,
+  and so was the proxy's read of it. That covers an object with a `length`
+  field, a zero-argument function and an empty array. A write to the same path
+  landed on `box.foo`. Measured in 1.10.14.
+- **A `[field=value]` selector over a string, a number or an object threw a
+  TypeError from inside the engine** (`getByPath(state, 'user.name[id=a]')`).
+  It names nothing now and reads `undefined`. The proxy's own read of such a
+  path still disagrees with the engine (#4261).
+
+### Changed
+
+- **`getByPath` and `setByPath` are one walk** (`walk()` in `by-path.ts`).
+  They were two, and had drifted: the first fix above was a shortcut only the
+  read walk had. Reading and writing now differ only in their guards (a write
+  refuses `constructor` and `prototype` on the way down, descends only into
+  its own members and creates what is missing) and in the last step. Measured
+  at parity: within 5 ns per call on a 1,000-row state. A generated test
+  writes 20,000 paths and requires each one to read back.
+
 ## [1.10.14] - 2026-12-04
 
 One security fix in how a path is read (a malformed array index), two

@@ -2,7 +2,7 @@
 
 > Create and update the DOM, and manage state, simply and expressively, using a path-observer model. No JSX, no virtual DOM, zero dependencies. Sizes per entry point are in the README.
 
-Version 1.10.14.
+Version 1.10.15.
 
 - Docs: https://tosijs.net/
 - Source: https://github.com/tonioloewald/tosijs

@@ -69,6 +69,42 @@ by the app. Contract validation is not the layer that defends either. Opt-in
 validation for version skew is a task, not a security fix. Archive § "ESCALATED
 on review".
 
+## The agent surface is not an access-control layer over the path language
+
+Owner, 2026-12-05; tosijs#32 and #52 closed as out of scope (board #4312).
+Security on the agent surface means not putting sensitive data where an
+agent may read it. The manifest decides what is exposed, and credentials do
+not belong in exposed state. In the owner's words: "security means not
+putting sensitive data into the mix, not trying to figure out how to confine
+access to the mix by making a deliberately flexible and complex access
+interface secure."
+
+The path language is deliberately flexible: `rows[0]`, `rows.0`,
+`rows[id=r1]`, `rows[label=x]` and `app[=key]` can all name one place.
+Making every spelling meet the gates was tried twice and abandoned. A
+canonicaliser was reverted before 1.10.14. A rewrite that resolved each
+path to a place against live state then drew three review BLOCKs in 1.10.15,
+each a new way around it (`reviews/1.10.14-pre-release.md`,
+`reviews/1.10.15-*.md`).
+
+So three conveniences match the path as it was bound or declared, and are
+not a boundary:
+
+- withholding a path bound to a password field or a `data-tosi-secret`
+  region;
+- a declared action;
+- an inline contract.
+
+Another spelling, a parent read that returns the value inside an object or
+list, a selector that tests guesses, and an alias are out of scope.
+
+Two things stay strict, because they are different things:
+
+- the manifest's own scope, which fails closed on a spelling it does not
+  recognise;
+- the path engine's prototype guards, which protect the library itself from
+  every caller (share, sync, the proxy).
+
 ## Unbound structural text is published under a manifest (b17d53d)
 
 Scope withholds what tosijs can trace to a path. An unbound heading's text has

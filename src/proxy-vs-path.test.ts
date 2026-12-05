@@ -511,8 +511,9 @@ describe('known disagreements, pinned', () => {
     expect((xin as any)['pinnedScalar.name.length']).toBe(3)
   })
 
-  test.failing('[=key] on an object that has a length of 0', () => {
-    // the engine's own bug: it takes the object for an empty array
+  test('[=key] on an object that has a length of 0 (fixed in 1.10.15)', () => {
+    // the read walk took anything with `length: 0` for an empty array; it and
+    // the write walk are one walk now (by-path.ts)
     expect(getByPath({ box: { length: 0, foo: 1 } }, 'box[=foo]')).toBe(1)
   })
 })

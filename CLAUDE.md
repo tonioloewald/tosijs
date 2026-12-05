@@ -444,50 +444,38 @@ came out of it:
 
 Still open on this axis: a read through an inherited `constructor` (#4271).
 
-**Refuse what is malformed; resolve what is valid** (#4312, #4338,
-2026-11-28). The agent surface's gates compared the caller's spelling, and
-the first plan was to refuse every non-canonical path. The owner's objection
-settled it: `rows[0]` and `rows[prop=value]` are both intended, documented
-spellings, so refusing one to cover for a string comparison removes a feature
-to hide a bug.
+**The agent surface is not an access-control layer over the path language**
+(owner, 2026-12-05; `DECISIONS.md`; tosijs#32 and #52 closed as out of
+scope). Security there means not putting sensitive data where an agent may
+read it: the manifest is the control. Its scope fails closed on any spelling
+a root was not declared in. Secret withholding, declared actions and inline
+contracts match the path as it was bound or declared, and that is
+deliberate. **Do not propose making every spelling meet them.** It was tried
+twice, and what the two attempts taught is general:
 
 - **A spelling that names nothing is refused where it is resolved** (shipped
-  in 1.10.14). The path engine read an index with `parseInt`, so `rows[0x2]`
-  wrote row 0 and deleting `rows[abc]` deleted row 0. An index is digits now
+  in 1.10.14, and it stays: this is the engine's correctness, not a gate).
+  The path engine read an index with `parseInt`, so `rows[0x2]` wrote row 0
+  and deleting `rows[abc]` deleted row 0. An index is digits now
   (`arrayIndex` in `by-path.ts`); anything else reads `undefined` and throws
   on a write.
-- **"Resolve every valid spelling to one string before the gates" was tried
-  and REVERTED before the 1.10.14 tag** (de53398d; the review is
-  `reviews/1.10.14-pre-release.md`). `canonicalPath()` walked live state and
-  wrote the path back one way, and the gates compared the results. Its review
-  found two regressions against 1.10.13, and both are general:
-  - **A canonical spelling depends on live state, so it cannot be filed.**
-    A row's canonical form changed with row order, id values and which lists
-    had registered an idPath. Secrets and manifest actions filed under the
-    form worked out once went stale, so after a sort `read('rows[0].pw')`
-    returned the password 1.10.13 withheld (B2).
-  - **A resolver that re-emits engine syntax must invert the parser exactly,
-    or it launders.** A key holding `]` was written back as `[=key]`, which
-    re-parses as two segments: a path the engine refuses became a valid one a
-    level deeper, past a declared action and both kinds of contract (B1).
-  So the gates still compare spellings (tosijs#32, #52 stay open). The plan on
-  #4312 is the rule above applied once more: guard the operation, not the
-  spellings. Resolve the query, and each protected entry as it was bound, to
-  the place it reaches NOW (parent object and key, by the engine's own walk),
-  and compare places, never strings.
-- **Generate the inputs as well as the spellings, and add time.** The
-  reverted `src/agent-spellings.test.ts` (in git at de53398d) generated every
-  valid spelling of each place and was green over both regressions, for two
-  different reasons. B2 got through because nothing changed state between
-  learning a secret and asking about it; B1 because no generated key held a
-  `]`, so nothing exercised what the engine refuses. The fix's tests need
-  both: sort, unshift, register an idPath late and edit an id in between, and
-  generate paths over an alphabet with `]`, `[`, `=` and `.` in it.
-  `src/agent.test.ts` pins B1's and B2's inputs to the 1.10.13 behaviour now.
-- **Measure before you ship a resolver on a hot path.** The canonicaliser's
-  first version resolved paths that were already canonical: a read went from
-  0.26 ms to 0.79 ms, a 1,000-row read from 3.6 ms to 13 ms. Those are the
-  figures to hold the next fix to.
+- **A canonical spelling depends on live state, so it cannot be filed**
+  (de53398d, reverted before 1.10.14; `reviews/1.10.14-pre-release.md`). A
+  row's canonical form changes with row order, id values and which lists
+  registered an idPath, so what the gates filed went stale after a sort.
+- **A resolver that re-emits engine syntax must invert the parser exactly,
+  or it launders.** A key holding `]` was written back as `[=key]`, which
+  re-parses as two segments.
+- **Resolving places against live state per operation drew three BLOCKs**
+  (1.10.15's first cut, reverted at e9970774; `reviews/1.10.15-*.md`). Each
+  review found a decision made in two places: the refusal in two of five
+  verbs, a read walk and a write walk, a selector predicate beside
+  redaction, a per-operation cache with app code running inside it. Three
+  rounds of hardening for a boundary the surface does not claim.
+- **What survived is in the engine: `getByPath` and `setByPath` are one walk**
+  (`walk()` in `by-path.ts`, 1.10.15). They had drifted: the read walk took
+  anything with `length: 0` for an empty array. `by-path.test.ts` writes
+  20,000 generated paths and requires each to read back.
 
 Known and not done: a write to a parent path still skips an inline contract
 (#4288).

@@ -39,15 +39,17 @@ export declare function assertSafeKey(key: string): void;
  */
 export declare function assertSafeLeafKey(key: string): void;
 /**
- * The row an id segment (`idPath=value`) names, for a READ. The one reading of
- * such a segment, shared by `getByPath` and the proxy's get trap so the two
- * cannot disagree about which row an id means. The value is everything after
+ * The row an id segment (`idPath=value`) names, for a READ, for the proxy's
+ * get trap. It and `getByPath` both find the row through `idSegmentIndex`, so
+ * the two cannot disagree about which row an id means. The value is everything after
  * the FIRST `=`, so an id that contains one (base64 padding) stays whole. The
  * proxy split on every `=` and searched the array itself, and `[id=YWJj=]`
  * named the row whose id is `YWJj`.
  */
 export declare function byIdSegment(array: any[] | TosiObject, segment: string): any;
+/** read a path */
 declare function getByPath(obj: TosiObject | TosiArray, path: string): any;
+/** write a path; true if anything changed. Throws on a path it cannot write */
 declare function setByPath(orig: TosiObject | TosiArray, path: string, val: any): boolean;
 declare function deleteByPath(orig: TosiObject, path: string): void;
 export { getByPath, setByPath, deleteByPath, pathParts };

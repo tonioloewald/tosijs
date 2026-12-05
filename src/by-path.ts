@@ -1,6 +1,6 @@
 // unique tokens passed to set by path to delete or create properties
 
-import { TosiObject, TosiArray, TosiScalar } from './xin-types'
+import { TosiObject, TosiArray } from './xin-types'
 import { makeError } from './make-error'
 
 const now36 = (): string =>
@@ -192,31 +192,43 @@ function byKey(obj: TosiObject, key: string, valueToInsert?: any): any {
   return Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : undefined
 }
 
+/**
+ * The key an id segment reads: a `[=key]`'s key, or the index of the row a
+ * `[field=value]` selector names (undefined if none). Shared by `byIdPath`
+ * and the walk, so a read and a write agree on which row a selector means.
+ */
+function idSegmentIndex(
+  array: any[] | TosiObject,
+  idPath: string,
+  idValue: string
+): any {
+  if (idPath === '') {
+    // `__proto__` is refused for a READ too (1.10.13), like every other use
+    // of it: see getByPath. `constructor` and `prototype` stay readable here,
+    // because refusing them made a [=constructor] data key writable but
+    // unreadable (so share and sync silently stopped sending it).
+    assertSafeLeafKey(idValue)
+    return idValue
+  }
+  for (const key of idPath.split('.')) assertSafeKey(key)
+  return keyToIndex(array as any[], idPath, idValue)
+}
+
 function byIdPath(
   array: any[] | TosiObject,
   idPath: string,
   idValue: string,
   valueToInsert?: any
 ): any {
-  if (idPath === '') {
-    // `[=key]` is a KEY, spelled as an id-path, so it takes the same guard as
-    // a dotted key. It took none: `x[=constructor].y = 1` wrote onto Object,
-    // `x[=constructor].assign` replaced Object.assign, and `x[=__proto__] =
-    // {...}` swapped a prototype, through agent.write, share and sync alike
-    // (found in the 1.10.10 review; in every release since the 1.8.0 guard).
-    // Descending goes through byKey, which is where the dotted form is guarded.
-    if (valueToInsert === _newObject_)
-      return byKey(array as TosiObject, idValue, {})
-    // `__proto__` is refused for a READ too (1.10.13), like every other use
-    // of it: see getByPath. `constructor` and `prototype` stay readable here,
-    // because refusing them made a [=constructor] data key writable but
-    // unreadable (so share and sync silently stopped sending it).
-    assertSafeLeafKey(idValue)
-  } else {
-    for (const key of idPath.split('.')) assertSafeKey(key)
-  }
-  let idx =
-    idPath !== '' ? keyToIndex(array as any[], idPath, idValue) : idValue
+  // `[=key]` is a KEY, spelled as an id-path, so it takes the same guard as
+  // a dotted key. It took none: `x[=constructor].y = 1` wrote onto Object,
+  // `x[=constructor].assign` replaced Object.assign, and `x[=__proto__] =
+  // {...}` swapped a prototype, through agent.write, share and sync alike
+  // (found in the 1.10.10 review; in every release since the 1.8.0 guard).
+  // Descending goes through byKey, which is where the dotted form is guarded.
+  if (idPath === '' && valueToInsert === _newObject_)
+    return byKey(array as TosiObject, idValue, {})
+  let idx = idSegmentIndex(array, idPath, idValue)
   if (valueToInsert === _delete_) {
     // splice(undefined, 1) coerces to splice(0, 1) — deleting a nonexistent
     // id must be a no-op, not the silent removal of the first item
@@ -244,9 +256,9 @@ function byIdPath(
 }
 
 /**
- * The row an id segment (`idPath=value`) names, for a READ. The one reading of
- * such a segment, shared by `getByPath` and the proxy's get trap so the two
- * cannot disagree about which row an id means. The value is everything after
+ * The row an id segment (`idPath=value`) names, for a READ, for the proxy's
+ * get trap. It and `getByPath` both find the row through `idSegmentIndex`, so
+ * the two cannot disagree about which row an id means. The value is everything after
  * the FIRST `=`, so an id that contains one (base64 padding) stays whole. The
  * proxy split on every `=` and searched the array itself, and `[id=YWJj=]`
  * named the row whose id is `YWJj`.
@@ -288,149 +300,152 @@ const arrayIndex = (part: string): number => {
   return index >= 0 && String(index) === part ? index : -1
 }
 
-function getByPath(obj: TosiObject | TosiArray, path: string): any {
+/**
+ * THE ONE WALK (1.10.15). `getByPath` and `setByPath` are this function,
+ * reading and writing. They were two walks, and they drifted: a shortcut only
+ * the read walk had (anything with `length: 0` read `[=key]` as
+ * `[Number(key)]`) made `box[=foo]` read nothing on an object with a
+ * `length` of 0, where a write lands on `box.foo`. Now each step's container
+ * and key are found by the same code, and reading and writing differ only
+ * where they must:
+ *
+ * - on the way down, a read refuses `__proto__` and follows inherited
+ *   members (a getter on a class is legal state); a write refuses
+ *   `__proto__`, `constructor` and `prototype`, descends only into its own
+ *   members, and creates a container that is missing (`byKey`);
+ * - at the last step, a read returns the value; a write assigns, deletes or
+ *   (for a selector that matches no row) inserts, and says whether anything
+ *   changed.
+ *
+ * `found != null` ends a walk: a path THROUGH null stops there and answers
+ * null, which is what the proxy has always answered (descending through a
+ * null used to throw a TypeError from inside the engine).
+ */
+function walk(
+  root: TosiObject | TosiArray,
+  path: string,
+  write: boolean,
+  val?: any
+): any {
+  if (write && path === '')
+    throw new Error('setByPath cannot be used to set the root object')
   const parts = pathParts(path)
-  let found: TosiObject | TosiArray | TosiScalar = obj
-  let i, iMax, j, jMax
-  // `found != null`: a path THROUGH null stops there and answers null, which
-  // is what the proxy has always answered. These guards tested undefined only,
-  // so descending through a null (a `user: null` placeholder, a null array
-  // element, and so any id lookup over an array that holds one) threw a
-  // TypeError from inside the engine.
-  for (i = 0, iMax = parts.length; found != null && i < iMax; i++) {
+  const lastPart = parts.length - 1
+  let found: any = root
+  for (let i = 0; found != null && i <= lastPart; i++) {
     const part = parts[i]
     if (Array.isArray(part)) {
-      for (j = 0, jMax = part.length; found != null && j < jMax; j++) {
+      if (write) {
+        if (part.length === 0)
+          throw new Error(`setByPath failed, bad path ${path}`)
+        expectObject(found)
+      }
+      for (let j = 0; found != null && j < part.length; j++) {
         const key = part[j]
-        // `__proto__` IS NEVER A SEGMENT, FOR A READ EITHER. Reads were
-        // unguarded on the reasoning that a read cannot pollute. It can hand
-        // out: this function is what a compound path, a boxed scalar's
-        // `.value` and an accessor's `.value` all resolve through, so
-        // `boxed['a.map.__proto__.value']` returned Object.prototype itself,
-        // and the app that changed what it had read changed every object.
-        // The proxy's own guard is on the key it is handed, which is three
-        // releases of spellings (1.10.10, 1.10.11, 1.10.13); this is the
-        // operation. `constructor` and `prototype` are not refused here:
-        // they are data keys in real apps, and an inherited one is #4271.
-        // (assertSafeLeafKey's rule, written inline: this is the hottest
-        // loop in the library. byIdPath's `[=key]` read calls the function.)
-        if (key === '__proto__') throw new UnsafePathError(key)
-        found = (found as TosiObject)[key]
+        const last = i === lastPart && j === part.length - 1
+        if (!write || last) {
+          // `__proto__` IS NEVER A SEGMENT, FOR A READ EITHER. A read can
+          // hand out: compound paths, a boxed scalar's `.value` and an
+          // accessor's `.value` all resolve here, so `a.map.__proto__.value`
+          // returned Object.prototype itself (1.10.10, 1.10.11, 1.10.13).
+          // `constructor` and `prototype` are data keys in real apps, and an
+          // inherited one is #4271. (assertSafeLeafKey's rule, written inline:
+          // this is the hottest loop in the library.)
+          if (key === '__proto__') throw new UnsafePathError(key)
+        }
+        if (!write) {
+          found = found[key]
+        } else if (last) {
+          if (val !== _delete_) {
+            if (found[key] === val) return false
+            found[key] = val
+          } else {
+            if (!Object.prototype.hasOwnProperty.call(found, key)) return false
+            delete found[key]
+          }
+          return true
+        } else {
+          // descend, creating what is missing: an object when the next
+          // segment is a key, an array when it is a bracket
+          found = byKey(found, key, j < part.length - 1 ? {} : [])
+          if (found == null) {
+            throw new Error(
+              `setByPath failed at "${key}" in "${path}": not a container`
+            )
+          }
+        }
       }
     } else {
-      if ((found as TosiArray).length === 0) {
-        found = (found as TosiArray)[Number(part.slice(1))]
-        if (part[0] !== '=') {
-          return undefined
+      const last = i === lastPart
+      const at = part.indexOf('=')
+      if (at > -1) {
+        const idPath = part.slice(0, at)
+        const idValue = part.slice(at + 1)
+        if (write) {
+          if (at === 0) expectObject(found)
+          else expectArray(found)
+          if (last) {
+            byIdPath(found, idPath, idValue, val)
+            return true
+          }
+          // descending: `[=key]` is a key (created if missing); a selector
+          // names an existing row or nothing
+          found = byIdPath(found, idPath, idValue, _newObject_)
+        } else {
+          // a selector over something that is not a list names nothing (it
+          // threw a TypeError from inside the id map, so observe() and when()
+          // on a placeholder failed raw); a `[=key]` reads any container
+          const idx =
+            idPath !== '' && !Array.isArray(found)
+              ? undefined
+              : idSegmentIndex(found, idPath, idValue)
+          found = found[idx]
         }
-      } else if (part.includes('=')) {
-        found = byIdSegment(found as any[], part)
       } else {
         // a malformed index names no row (see arrayIndex). Not `found[-1]`:
         // that would read a property called "-1" if something had one
-        j = arrayIndex(part)
-        found = j === -1 ? undefined : (found as TosiArray)[j]
+        const idx = arrayIndex(part)
+        if (write) {
+          expectArray(found)
+          if (idx === -1) {
+            // not a read: a write or a delete that names no row must not
+            // land on one, and must not report success
+            throw new Error(
+              `setByPath failed: [${part}] is not an array index. An index is ` +
+                `digits with no sign, space or leading zero; a row can also be ` +
+                `named [idPath=value].`
+            )
+          }
+          if (last) {
+            if (val !== _delete_) {
+              if (found[idx] === val) return false
+              found[idx] = val
+            } else {
+              found.splice(idx, 1)
+            }
+            return true
+          }
+        }
+        found = idx === -1 ? undefined : found[idx]
       }
     }
   }
+  if (write) throw new Error(`setByPath(${root}, ${path}, ${val}) failed`)
   return found
 }
 
+/** read a path */
+function getByPath(obj: TosiObject | TosiArray, path: string): any {
+  return walk(obj, path, false)
+}
+
+/** write a path; true if anything changed. Throws on a path it cannot write */
 function setByPath(
   orig: TosiObject | TosiArray,
   path: string,
   val: any
 ): boolean {
-  let obj: TosiObject | TosiArray | TosiScalar = orig
-  if (path === '')
-    throw new Error('setByPath cannot be used to set the root object')
-  const parts = pathParts(path)
-
-  while (obj != null && parts.length > 0) {
-    const part = parts.shift()
-    if (typeof part === 'string') {
-      const equalsOffset = part.indexOf('=')
-      if (equalsOffset > -1) {
-        if (equalsOffset === 0) {
-          expectObject(obj)
-        } else {
-          expectArray(obj)
-        }
-        const idPath = part.slice(0, equalsOffset)
-        const idValue = part.slice(equalsOffset + 1)
-        obj = byIdPath(
-          obj as any[],
-          idPath,
-          idValue,
-          parts.length > 0 ? _newObject_ : val
-        )
-        if (parts.length === 0) {
-          return true
-        }
-      } else {
-        expectArray(obj)
-        const idx = arrayIndex(part)
-        if (idx === -1) {
-          // not a read: a write or a delete that names no row must not land
-          // on one, and must not report success
-          throw new Error(
-            `setByPath failed: [${part}] is not an array index. An index is ` +
-              `digits with no sign, space or leading zero; a row can also be ` +
-              `named [idPath=value].`
-          )
-        }
-        if (parts.length > 0) {
-          obj = (obj as TosiArray)[idx]
-        } else {
-          if (val !== _delete_) {
-            if ((obj as TosiArray)[idx] === val) {
-              return false
-            }
-            ;(obj as TosiArray)[idx] = val
-          } else {
-            ;(obj as TosiArray).splice(idx, 1)
-          }
-          return true
-        }
-      }
-    } else if (Array.isArray(part) && part.length > 0) {
-      expectObject(obj)
-      while (part.length > 0) {
-        const key = part.shift() as string
-        if (part.length > 0 || parts.length > 0) {
-          // if we're at the end of part.length then we need to insert an array
-          obj = byKey(obj as TosiObject, key, part.length > 0 ? {} : [])
-          // the OUTER loop guards `obj != null`; this one never did, so a
-          // byKey that legitimately declines to create a container (an
-          // inherited member) reported it as a raw TypeError from library
-          // internals instead of naming the path
-          if (obj == null) {
-            throw new Error(
-              `setByPath failed at "${key}" in "${path}": not a container`
-            )
-          }
-        } else {
-          assertSafeLeafKey(key)
-          if (val !== _delete_) {
-            if ((obj as TosiObject)[key] === val) {
-              return false
-            }
-            ;(obj as TosiObject)[key] = val
-          } else {
-            if (!Object.prototype.hasOwnProperty.call(obj, key)) {
-              return false
-            }
-            delete (obj as TosiObject)[key]
-          }
-          return true
-        }
-      }
-    } else {
-      throw new Error(`setByPath failed, bad path ${path}`)
-    }
-  }
-
-  throw new Error(`setByPath(${orig}, ${path}, ${val}) failed`)
+  return walk(orig, path, true, val)
 }
 
 function deleteByPath(orig: TosiObject, path: string): void {
