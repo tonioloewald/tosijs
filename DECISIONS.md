@@ -69,41 +69,35 @@ by the app. Contract validation is not the layer that defends either. Opt-in
 validation for version skew is a task, not a security fix. Archive § "ESCALATED
 on review".
 
-## The agent surface is not an access-control layer over the path language
+## The agent surface is a user interface, not a security layer
 
 Owner, 2026-12-05; tosijs#32 and #52 closed as out of scope (board #4312).
-Security on the agent surface means not putting sensitive data where an
-agent may read it. The manifest decides what is exposed, and credentials do
-not belong in exposed state. In the owner's words: "security means not
-putting sensitive data into the mix, not trying to figure out how to confine
-access to the mix by making a deliberately flexible and complex access
-interface secure."
+"The agent surface is a user interface not a security layer. The curation is
+designed to prevent dependency on implementation not isolated data." The
+manifest (roots, actions, the closed default) is a curated interface, like a
+public API: it decides what an agent may see and depend on. Security means
+not putting sensitive data where an agent may read it: "not trying to figure
+out how to confine access to the mix by making a deliberately flexible and
+complex access interface secure."
 
-The path language is deliberately flexible: `rows[0]`, `rows.0`,
-`rows[id=r1]`, `rows[label=x]` and `app[=key]` can all name one place.
-Making every spelling meet the gates was tried twice and abandoned. A
-canonicaliser was reverted before 1.10.14. A rewrite that resolved each
-path to a place against live state then drew three review BLOCKs in 1.10.15,
-each a new way around it (`reviews/1.10.14-pre-release.md`,
-`reviews/1.10.15-*.md`).
+So the path language stays flexible (one place has several spellings), and
+nothing tries to make every spelling meet the surface's conveniences. Two
+attempts did, and were abandoned: a canonicaliser reverted before 1.10.14,
+then a rewrite that resolved each path to a place against live state and drew
+three review BLOCKs in 1.10.15 (`reviews/1.10.14-pre-release.md`,
+`reviews/1.10.15-*.md`). What matches the path as bound or declared, and what
+is out of scope, is listed once, in `SECURITY.md` § Scope.
 
-So three conveniences match the path as it was bound or declared, and are
-not a boundary:
+What stays strict, because it is a different thing: the manifest's own scope,
+which fails closed on a spelling it was not declared in; `describe()` showing
+what the screen shows (a password field's dots); and the path engine's
+prototype guards, which protect the library from every caller (share, sync,
+the proxy).
 
-- withholding a path bound to a password field or a `data-tosi-secret`
-  region;
-- a declared action;
-- an inline contract.
-
-Another spelling, a parent read that returns the value inside an object or
-list, a selector that tests guesses, and an alias are out of scope.
-
-Two things stay strict, because they are different things:
-
-- the manifest's own scope, which fails closed on a spelling it does not
-  recognise;
-- the path engine's prototype guards, which protect the library itself from
-  every caller (share, sync, the proxy).
+Hardening added by earlier reviews that treated the surface as a security
+boundary is to be stripped (owner, 2026-12-05). The inventory and the
+decisions it needs are a board task; until it lands, `SECURITY.md` describes
+what 1.10.15 does.
 
 ## Unbound structural text is published under a manifest (b17d53d)
 

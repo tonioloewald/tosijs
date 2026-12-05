@@ -35,36 +35,42 @@ Most of tosijs has no security boundary in it: it is a state library and a DOM
 binding layer, running entirely in the page, with the same privileges as the
 code that called it.
 
-**The agent surface (`enableAgentInterface`) is the exception**, because it
-exists to hand a description of your app to something that is not the author —
-a model-context host, a browser agent, an automation. It is CLOSED by default
-and refuses every verb until you declare a manifest; `expose: 'all'` is a
-development posture and says so at runtime.
+**The agent surface (`enableAgentInterface`) is a user interface, not a
+security layer** (`DECISIONS.md`, 2026-12-05). It describes your app to
+something that is not the author (a model-context host, a browser agent, an
+automation) the way a screen describes it to a person. Its manifest curates
+what an agent may see and depend on, so that an agent does not couple to your
+implementation; it does not isolate data. It is CLOSED by default and refuses
+every verb until you declare a manifest; `expose: 'all'` is a development
+posture and says so at runtime. **Keep sensitive data out of the state you
+expose**: an agent may read whatever lives under a root you list.
 
-**The manifest is the control. Keep sensitive data out of the state you
-expose**: an agent may read whatever lives under a root you list. The path
-language is deliberately flexible (`rows[0]`, `rows.0`, `rows[id=r1]`,
+The path language is deliberately flexible (`rows[0]`, `rows.0`, `rows[id=r1]`,
 `rows[label=x]` and `app[=key]` can all name one place), and the surface does
-not try to make it an access-control system (`DECISIONS.md`, 2026-12-05).
-
-The manifest's scope fails closed: a path is in scope only as a root or
-action was spelled, so another spelling of an exposed place is refused.
+not try to make it an access-control system. The manifest's own scope fails
+closed: a path is in scope only as a root or action was spelled, so another
+spelling of an exposed place is refused.
 
 Three conveniences sit on top, and none is a boundary. Each matches the path
 as it was bound or declared:
 
 - withholding a path bound to a password field, an `autocomplete`
   credential or a `data-tosi-secret` region from `read()`, `describe()` and
-  `changes()`;
+  `changes()`. A parent read withholds it too when the parent's spelling is a
+  prefix of the bound path, including a row's index spelling and, where a
+  list binding registered the idPath, its id spelling;
 - a declared action;
 - an inline contract.
 
 Not covered, and out of scope (tosijs#32 and #52):
 
 - another spelling of the same place;
-- a parent read that returns the value inside an object or a list;
-- a `[field=value]` selector that tests guesses against it;
-- the same object reached through another path.
+- a parent read of a value whose binding used `[=key]`, a `[prop=value]`
+  selector, or an id selector on a list with no registered idPath;
+- a `[field=value]` selector that tests guesses against a withheld field;
+- the same object reached through another path, including one tosijs
+  reports itself: `changes()` can report one write under both an index and
+  an id spelling, and only the spelling that was bound is withheld.
 
 Reports about this surface most likely to be real:
 
@@ -93,7 +99,8 @@ Reports about this surface most likely to be real:
 
 ### Decided in 1.10.15
 
-No security fixes. The agent surface's scope is written down above: its
+No security fixes. The agent surface's scope is written down above: it is a
+user interface whose manifest curates what an agent may depend on. Its
 conveniences match the path as it was bound or declared, and tosijs#32 and
 #52 (other spellings get past them) are closed as out of scope. A rewrite
 that resolved every spelling to a place was reverted before the tag.
@@ -135,7 +142,8 @@ Known and still open, so not news if you find them:
   it: `agent.write('app.form', {...})` where an element binds `app.form.level`
   with a contract.
 
-A route outside these classes is a bug worth reporting.
+Since 1.10.15 the first of these is out of scope rather than open; the
+"most likely to be real" list under Scope says what is a bug.
 
 ### Disclosed in 1.10.13
 

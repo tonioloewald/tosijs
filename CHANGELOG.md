@@ -9,35 +9,46 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
 ## [1.10.15] - 2026-12-05
 
 Two path-engine fixes, the engine's read and write walks merged into one, and
-the agent surface's security scope written down. **The rewrite of the agent
-surface's gates (#4312) is not in this release:** it was reverted before the
-tag, and the Security section says why.
+the agent surface's scope written down: it is a user interface, not a
+security layer. **The rewrite of the agent surface's gates (#4312) is not in
+this release:** it was reverted before the tag, and the Security section says
+why.
 
 ### Security
 
-- **The agent surface is not an access-control layer over the path
-  language** (tosijs#32 and #52, closed as out of scope). No code changes,
-  so no advisory. Affected: every release with an agent surface (1.8.0
-  onwards), which this scope statement now covers. The manifest is the control: keep
-  sensitive data out of the state you expose. Its scope fails closed on any spelling a root was not declared in.
-  Secret withholding, declared actions and inline contracts match the path as
-  it was bound or declared, and another spelling of the same place is not
-  covered (`SECURITY.md`, "Scope"; `DECISIONS.md`). A rewrite that resolved
-  every spelling to a place against live state drew three review BLOCKs and
-  was reverted (the reviews are in the repository's `reviews/` folder).
+- **The agent surface is a user interface, not a security layer** (tosijs#32
+  and #52, closed as out of scope). No code changes, so no advisory.
+  Affected: every release with an agent surface (1.8.0 onwards), which this
+  scope statement now covers. Its manifest curates what an agent may see and
+  depend on; it does not isolate data, so keep sensitive data out of the
+  state you expose. The manifest's scope fails closed on any spelling a root
+  was not declared in. Secret withholding, declared actions and inline
+  contracts match the path as it was bound or declared, and another spelling
+  of the same place is not covered. `SECURITY.md` § Scope has the one list;
+  `DECISIONS.md` has the reasons. A rewrite that resolved every spelling to a
+  place against live state drew three review BLOCKs and was reverted (the
+  reviews are in the repository's `reviews/` folder).
 
 ### Fixed
 
 - **`[=key]` read nothing on anything with a `length` of 0.** The read walk
   took such a value for an empty array and read `[Number(key)]`, so
   `getByPath({ box: { length: 0, foo: 1 } }, 'box[=foo]')` was `undefined`,
-  and so was the proxy's read of it. That covers an object with a `length`
-  field, a zero-argument function and an empty array. A write to the same path
-  landed on `box.foo`. Measured in 1.10.14.
+  and so was the proxy's read of `box[=foo].v`. That covers an object with a
+  `length` field, a zero-argument function and an empty array. A write to the
+  same path landed on `box.foo`. Measured in 1.10.14. (The proxy's read of a
+  path that ENDS in `[=key]` takes its own route, and is #4261.)
 - **A `[field=value]` selector over a string, a number or an object threw a
   TypeError from inside the engine** (`getByPath(state, 'user.name[id=a]')`).
-  It names nothing now and reads `undefined`. The proxy's own read of such a
-  path still disagrees with the engine (#4261).
+  It names nothing now and reads `undefined`, as does a selector that matches
+  no row, even when the container has a property called `"undefined"`. The
+  proxy's own read of a selector over a string still disagrees with the
+  engine (#4261).
+- **Two more reads on length-0 containers changed with the shortcut:** an
+  index into a length-0 object reads the property (`z[0]` where `z` is
+  `{ length: 0, 0: 'zero' }` reads `'zero'`, not `undefined`), and
+  `[=__proto__]` over one throws `UnsafePathError`, as it does over any other
+  container, instead of reading `undefined`.
 
 ### Changed
 
@@ -45,9 +56,11 @@ tag, and the Security section says why.
   They were two, and had drifted: the first fix above was a shortcut only the
   read walk had. Reading and writing now differ only in their guards (a write
   refuses `constructor` and `prototype` on the way down, descends only into
-  its own members and creates what is missing) and in the last step. Measured
-  at parity: within 5 ns per call on a 1,000-row state. A generated test
-  writes 20,000 paths and requires each one to read back.
+  its own members and creates what is missing) and in the last step. A
+  `[=key]` segment still takes its own step through `byIdPath`. Speed measured
+  at parity on 2026-12-05: within 5 ns per call on a 1,000-row state. A
+  generated test writes 20,000 distinct paths and requires each of the 4,871
+  the write accepts to read back.
 
 ## [1.10.14] - 2026-12-04
 

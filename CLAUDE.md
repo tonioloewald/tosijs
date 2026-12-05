@@ -444,12 +444,14 @@ came out of it:
 
 Still open on this axis: a read through an inherited `constructor` (#4271).
 
-**The agent surface is not an access-control layer over the path language**
-(owner, 2026-12-05; `DECISIONS.md`; tosijs#32 and #52 closed as out of
-scope). Security there means not putting sensitive data where an agent may
-read it: the manifest is the control. Its scope fails closed on any spelling
-a root was not declared in. Secret withholding, declared actions and inline
-contracts match the path as it was bound or declared, and that is
+**The agent surface is a user interface, not a security layer** (owner,
+2026-12-05; `DECISIONS.md`; tosijs#32 and #52 closed as out of scope). The
+manifest curates what an agent may see and depend on, so it does not couple
+to the implementation; it does not isolate data. Security means not putting
+sensitive data where an agent may read it. The manifest's scope fails closed
+on any spelling a root was not declared in. Secret withholding, declared
+actions and inline contracts match the path as it was bound or declared
+(`SECURITY.md` § Scope has the one list), and that is
 deliberate. **Do not propose making every spelling meet them.** It was tried
 twice, and what the two attempts taught is general:
 
@@ -473,9 +475,17 @@ twice, and what the two attempts taught is general:
   redaction, a per-operation cache with app code running inside it. Three
   rounds of hardening for a boundary the surface does not claim.
 - **What survived is in the engine: `getByPath` and `setByPath` are one walk**
-  (`walk()` in `by-path.ts`, 1.10.15). They had drifted: the read walk took
-  anything with `length: 0` for an empty array. `by-path.test.ts` writes
-  20,000 generated paths and requires each to read back.
+  (`walk()` in `by-path.ts`, 1.10.15), except that `[=key]` still takes its
+  own step in `byIdPath` (board card). They had drifted: the read walk took
+  anything with `length: 0` for an empty array. `by-path.test.ts` generates
+  20,000 distinct paths and requires each of the 4,871 the write accepts to
+  read back. Its first generator, an LCG taken `% n`, produced 347 distinct
+  paths while claiming 20,000 (1.10.15 review, F2): **count distinct inputs
+  when you claim a number**.
+- **Hardening that earlier reviews added to the agent surface is being
+  stripped** (owner, 2026-12-05). Before adding a guard there, ask whether it
+  serves the interface (curation, what the screen shows) or treats the agent
+  as an adversary.
 
 Known and not done: a write to a parent path still skips an inline contract
 (#4288).

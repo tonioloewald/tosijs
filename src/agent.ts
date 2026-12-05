@@ -148,11 +148,12 @@ page is visible again.
 > that was not already reachable — but the marker tells you where to look.
 >
 > So: **mark as little as possible, and do not reach for it as protection.**
-> The actual control is `expose` — what the surface is willing to describe at
-> all — and the CLOSED default beneath it. This mechanism is defence in depth
-> for the case where a description **leaves the origin** (a model-context host
-> receiving `tosi_describe`); against anything running *in* the page it buys
-> you nothing. A rename, and a way to declare withholding in code rather than
+> The agent surface is a user interface, not a security layer. `expose`
+> curates what an agent may see and depend on, and the CLOSED default sits
+> beneath it; keep sensitive data out of the state you expose. This mechanism
+> is a courtesy for the case where a description **leaves the origin** (a
+> model-context host receiving `tosi_describe`); against anything running *in*
+> the page it buys you nothing. A rename, and a way to declare withholding in code rather than
 > in markup, are planned for 1.12.0.
 
 A path bound to a password field, a `cc-*` autocomplete, a hidden CSRF token,
@@ -164,9 +165,9 @@ sentinel `⟨secret⟩` rather than its value:
     agent.read('app.login.password')  // '⟨secret⟩'
     agent.read('app.login')           // { user: 'ada', password: '⟨secret⟩' }
 
-This matters for what you DID expose — an undeclared path is absent, not
-redacted, so redaction is what protects a secret sitting *inside* a declared
-root (and it is the only thing protecting you under `expose: 'all'`).
+This applies to what you DID expose (an undeclared path is absent, not
+redacted). It matches the path as it was bound, which makes it a courtesy,
+not a boundary: credentials do not belong in state you expose.
 
 **And `describe()` withholds the element's own content, not just its bound
 value.** A secret-marked element — or any element inside a
@@ -226,17 +227,17 @@ alternative is a window in which it isn't.
 running in your page — that code can read the state directly and never asks
 the agent surface. It exists because `describe()` output is *designed to
 leave the machine*: it is assembled to be handed to a model, and typically an
-off-device one. The guarantee is "tosijs will not volunteer your secrets into
-that channel", not "your secrets are safe from an attacker with code
-execution". Scope is the real control — declare a manifest, and keep
-secrets out of the roots you expose.
+off-device one. So tosijs does not copy a password field's value, or a marked
+region's content, into that channel, the way a screen shows dots. That is UI
+fidelity, not a guarantee: declare a manifest, and keep sensitive data out of
+the roots you expose.
 
 **Shadow roots are covered (since 1.10.0).** Every secret scan used to be
 light-DOM only — `querySelectorAll` and `closest` both stop at a shadow
 boundary — while the *write* path deliberately crosses it. So a password
 inside a styled `Component` wrote to state normally and was never redacted:
 `read`, `changes` and `describe` all returned it in cleartext, against the
-guarantee above, for anything using the supported shadow-DOM pattern. Three
+rule above, for anything using the supported shadow-DOM pattern. Three
 things now cross the boundary: the document sweep descends into open shadow
 trees, a `[data-tosi-secret]` region marks the paths bound *inside* it (it
 previously withheld rendered content while leaving `read()` of the same path
@@ -245,25 +246,13 @@ a secret control marks the path bound on its own **host**, which is where such
 a binding actually lives. Closed shadow roots stay invisible, correctly:
 nothing outside can bind into one either.
 
-> **Matching is by spelling (tosijs#32 and #52; board #4312).** Every gate
-> here compares the path as the caller spelled it. A place named by a
-> different spelling from the one its binding or declaration used gets past
-> the gates in `read()`, `describe()`, `changes()` and `write()`: an index, a
-> dotted index, an id selector, `[=key]` or any `[prop=value]` selector, in
-> either direction, with or without an `idPath`. So
-> `read('app[=login].password')` returns what `read('app.login.password')`
-> withholds, and `write('app[=checkout]', x)` turns a declared action into
-> data. What is covered: a secret learned as `rows[id=r1].pw` is withheld
-> from `read('rows')`, `read('rows[0]')` and `read('rows[0].pw')`. SECURITY.md
-> keeps the one list of known routes. Treat the redaction as defence in depth
-> beneath manifest scoping, not as the boundary itself.
->
-> One canonical form at this surface's boundary was tried for 1.10.14 and
-> reverted before the tag: a path's canonical spelling depends on live state
-> (row order, ids, which lists have an `idPath`), so what the gates held on
-> file went stale, and the resolver turned a path the engine refuses into a
-> valid one. The fix planned compares the places paths resolve to, at the
-> moment of the check.
+> **Matching is by spelling, by design (tosijs#32 and #52, out of scope).**
+> The path language is deliberately flexible, so one place has several
+> spellings, and the surface does not try to make every spelling meet a
+> withholding, a declared action or a contract. Each matches the path as it
+> was bound or declared. The manifest's own scope fails closed: a spelling
+> its roots were not declared in is refused. The exact shapes, and why, are
+> in [SECURITY.md, Scope](https://github.com/tonioloewald/tosijs/blob/main/SECURITY.md#scope-and-what-the-agent-surface-changes-about-it).
 
 > **Scope withholds what tosijs can trace to a path — not text you wrote into
 > the page.** Under a manifest, `describe()`'s structural tier maps headings and
@@ -1341,8 +1330,8 @@ const addSecretPath = (path: string): void => {
  * Rewriting the index to the id spelling against live state was tried for
  * 1.10.14 and reverted: the rewrite is only true at the moment it is made, so
  * a rewrite filed here goes stale when the rows move (board #4312, review B2).
- * The fix planned there compares resolved places at query time. This is the
- * containment that can ship safely today: if a path indexes into an array that
+ * Resolving places at query time was then dropped as out of scope (DECISIONS.md,
+ * 2026-12-05). This containment predates that: if a path indexes into an array that
  * has BOTH a registered idPath and some registered secret beneath it, then it
  * is an alias of a path we cannot cheaply resolve — so treat it as secret.
  *
@@ -1425,19 +1414,14 @@ const isSecretPath = (path: string): boolean => {
     if (secretPaths.has(ancestor)) return true
   }
   if (indexSpellingAliasesSecret(path, true)) return true
-  // ⚠️ NARROWED, NOT CLOSED: tosijs#32 (history: reviews/TODO-archive-2026-09-26.md
-  // "Agent surface — secret-path matching is spelling-sensitive"). Matching is by SPELLING and
-  // the rule above is a conservative containment, not a resolution. It covers
+  // Matching is by SPELLING, and other spellings are out of scope (tosijs#32,
+  // DECISIONS.md 2026-12-05). The rule above is a containment from 1.9.0 for
   // ONE direction: a secret learned as `list[id=a1].pw`, on a list that
   // registered that idPath, is withheld from `list[0].pw`. It does not cover a
   // secret learned by index and asked for as `list[id=a1].pw` or `list.0.pw`,
   // an id-spelled secret on a list with no registered idPath, `[=key]`, or a
-  // `[label=…]` selector (1.10.14 re-review, n1). Descending from an ancestor
-  // tries every spelling, so `read('list')` is safe. Fixing it means comparing
-  // the places the query and each secret resolve to NOW, not their spellings
-  // (board #4312: a canonicaliser that filed spellings was reverted from
-  // 1.10.14). It must fail closed: an error resolving has to mean "possibly
-  // secret", never "not secret".
+  // `[label=…]` selector, and a parent read misses a secret bound through
+  // `[=key]` or a `[prop=value]` selector (SECURITY.md, Scope).
   return false
 }
 

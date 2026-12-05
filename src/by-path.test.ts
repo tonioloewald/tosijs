@@ -502,6 +502,14 @@ describe('one walk: a read and a write of a path reach the same place (1.10.15)'
     ]) {
       expect(getByPath(root, path)).toBeUndefined()
     }
+    // and a miss is not a read of a property called "undefined"
+    const rows: any = [{ id: 'a' }]
+    rows.undefined = 'X'
+    const odd: any = { g: { undefined: 'X', a: 1 }, rows }
+    expect(getByPath(odd, 'g[id=a]')).toBeUndefined()
+    expect(getByPath(odd, 'rows[id=zz]')).toBeUndefined()
+    tosi({ namesNothing: odd })
+    expect((xin as any)['namesNothing.rows[id=zz]']).toBeUndefined()
   })
 
   test('after every write the engine accepts, a read of that path returns the value written', () => {
@@ -547,10 +555,14 @@ describe('one walk: a read and a write of a path reach the same place (1.10.15)'
       'x',
       'new',
     ]
+    // mulberry32: an LCG taken `% n` over a product past 2^53 collapsed to
+    // 347 distinct paths here (1.10.15 review, F2)
     let seed = 0x1015b2
     const rand = (n: number): number => {
-      seed = (seed * 1103515245 + 12345) & 0x7fffffff
-      return seed % n
+      seed = (seed + 0x6d2b79f5) | 0
+      let t = Math.imul(seed ^ (seed >>> 15), seed | 1)
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+      return ((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n) | 0
     }
     const segment = (): string => {
       const s = SEGMENTS[rand(SEGMENTS.length)]
@@ -565,11 +577,15 @@ describe('one walk: a read and a write of a path reach the same place (1.10.15)'
           return `.${s}`
       }
     }
-    const mismatches: string[] = []
-    let landed = 0
-    for (let i = 0; i < 20000; i++) {
+    const paths = new Set<string>()
+    while (paths.size < 20000) {
       let path = SEGMENTS[rand(7)]
       for (let n = 1 + rand(4); n > 0; n--) path += segment()
+      paths.add(path)
+    }
+    const mismatches: string[] = []
+    let landed = 0
+    for (const path of paths) {
       const root: any = fixture()
       // a row written by its selector keeps the id it was named by, or the
       // selector rightly finds no row when it reads it back
@@ -582,6 +598,9 @@ describe('one walk: a read and a write of a path reach the same place (1.10.15)'
       } catch {
         continue // the write refused it: nothing to compare
       }
+      // a write to a row's id moves the row out from under a selector earlier
+      // in the same path, so reading it back by that path names nothing
+      if (/\[id=/.test(path) && /(\.id|\[=id\])$/.test(path)) continue
       let read: any
       try {
         read = getByPath(root, path)
@@ -593,7 +612,8 @@ describe('one walk: a read and a write of a path reach the same place (1.10.15)'
       else landed++
     }
     expect(mismatches.slice(0, 10)).toEqual([])
-    // the generator must actually exercise writes, or this proves nothing
-    expect(landed).toBeGreaterThan(2000)
+    // the generator must exercise writes, or this proves nothing
+    // 20,000 distinct paths; 4,871 of them land and read back (fixed seed)
+    expect(landed).toBeGreaterThan(4800)
   })
 })

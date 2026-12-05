@@ -252,7 +252,8 @@ function byIdPath(
       throw new Error(`byIdPath insert failed at [${idPath}=${idValue}]`)
     }
   }
-  return array[idx as number]
+  // a selector that matches no row names nothing: not `array['undefined']`
+  return idx === undefined ? undefined : array[idx as number]
 }
 
 /**
@@ -399,7 +400,9 @@ function walk(
             idPath !== '' && !Array.isArray(found)
               ? undefined
               : idSegmentIndex(found, idPath, idValue)
-          found = found[idx]
+          // a selector that names nothing reads undefined, not a property
+          // that happens to be called "undefined"
+          found = idx === undefined ? undefined : found[idx]
         }
       } else {
         // a malformed index names no row (see arrayIndex). Not `found[-1]`:
