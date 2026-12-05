@@ -245,30 +245,25 @@ a secret control marks the path bound on its own **host**, which is where such
 a binding actually lives. Closed shadow roots stay invisible, correctly:
 nothing outside can bind into one either.
 
-> **Matching is by place, not by spelling (1.10.15; tosijs#32 and #52).** A
-> place has many valid spellings (`app.login` or `app[=login]`; `rows[0]`,
-> `rows.0`, `rows[id=r1]` or `rows[label=work]`). Every verb takes its path
-> through one admission, and every gate here (secret redaction, manifest
-> scope, declared actions, inline and curated contracts) resolves the path it
-> is given, and each path it holds, to the place it reaches right now, and
-> compares those; the verb then acts on that same place. So any spelling of a secret reads
-> `⟨secret⟩`, in `read()`, `describe()`, `changes()` and `when()`, and any
-> spelling of a declared action is refused as a write and accepted as a
-> call. The places are worked out again for every operation, so a sort, an
-> inserted row, a list registering an idPath later or an edited id cannot
-> move a query off a secret. A secret field is withheld in every row of its
-> list, wherever that row object turns up, including rows a virtual list has
-> not rendered.
+> **Matching is by spelling (tosijs#32 and #52; board #4312).** Every gate
+> here compares the path as the caller spelled it. A place named by a
+> different spelling from the one its binding or declaration used gets past
+> the gates in `read()`, `describe()`, `changes()` and `write()`: an index, a
+> dotted index, an id selector, `[=key]` or any `[prop=value]` selector, in
+> either direction, with or without an `idPath`. So
+> `read('app[=login].password')` returns what `read('app.login.password')`
+> withholds, and `write('app[=checkout]', x)` turns a declared action into
+> data. What is covered: a secret learned as `rows[id=r1].pw` is withheld
+> from `read('rows')`, `read('rows[0]')` and `read('rows[0].pw')`. SECURITY.md
+> keeps the one list of known routes. Treat the redaction as defence in depth
+> beneath manifest scoping, not as the boundary itself.
 >
-> Two rules follow from comparing places. A `[field=value]` selector on a
-> secret field is refused by every verb whatever the value, because whether
-> it finds a row would tell you if a guess was right. And a read returns what the engine
-> reads at that path, which the gates just judged; for `[=text]` on an array
-> the proxy answers differently (board #4261).
->
-> Treat the redaction as defence in depth beneath manifest scoping, not as
-> the boundary itself: it covers what tosijs learned is secret, and SECURITY.md
-> lists what is known not to be covered.
+> One canonical form at this surface's boundary was tried for 1.10.14 and
+> reverted before the tag: a path's canonical spelling depends on live state
+> (row order, ids, which lists have an `idPath`), so what the gates held on
+> file went stale, and the resolver turned a path the engine refuses into a
+> valid one. The fix planned compares the places paths resolve to, at the
+> moment of the check.
 
 > **Scope withholds what tosijs can trace to a path — not text you wrote into
 > the page.** Under a manifest, `describe()`'s structural tier maps headings and
@@ -311,7 +306,6 @@ import { settings } from './settings'
 import {
   observe,
   unobserve,
-  touch,
   extendsPath,
   overlapsPath,
   Listener,
@@ -319,24 +313,8 @@ import {
   pendingUpdates,
 } from './path-listener'
 import { pendingRenders } from './component'
-import { xin, ARRAY_MUTATIONS } from './xin'
-import {
-  Resolved,
-  SecretIndex,
-  resolveLive,
-  reach,
-  atOrBelow,
-  sameOrUnsure,
-  overlaps,
-  emptySecretIndex,
-  indexSecret,
-  secretState,
-  holdsInside,
-  redactedValue,
-  selectsBySecret,
-  proposeWrite,
-  writeSteps,
-} from './agent-places'
+import { getByPath, setByPath } from './by-path'
+import { xin } from './xin'
 import {
   BOUND_CLASS,
   getElementBindings,
@@ -345,14 +323,13 @@ import {
   anyInlineContracts,
   tosiValue,
   tosiPath,
+  getArrayIdPaths,
 } from './metadata'
 import { contractViolation, ownContract } from './contract-check'
 import { bindings } from './bindings'
 import { propBindingKey } from './elements'
 import { webmcpAdapter, WebMCPAdapterOptions } from './webmcp'
 import type { BoxedScalar, TosiProps } from './xin-types'
-import type { PathStep } from './by-path'
-import { withIdMapMemo, pathParts } from './by-path'
 
 /**
  * The contract seam — tosijs stays zero-dependency, so the core doesn't know
@@ -820,12 +797,7 @@ export interface AgentLogEntry {
  * in their own CI.
  */
 export type AgentRefusalKind =
-  /**
-   * the path or action is not exposed by this surface's manifest; or it is
-   * spelled in a way the surface refuses (a `[field=value]` selector on a
-   * secret field); or a write's relation to a declared contract cannot be
-   * told, or changed while the contract was consulted
-   */
+  /** the path or action is not exposed by this surface's manifest */
   | 'scope'
   /** the surface does not permit this verb (no write: true, or exposes nothing) */
   | 'mutability'
@@ -1264,237 +1236,223 @@ const associatedLabel = (
 }
 
 /**
- * Paths bound to a secret-bearing control, IN THE SPELLING THE BINDING USED.
- * SECRECY IS A PROPERTY OF THE PLACE, not of a DOM record: `describe()`
- * redacting a password field while `read('app.login.password')` returns the
- * cleartext is not redaction, it is a speed bump — and the map publishes the
- * very path to ask for. Learned the hard way in the 1.8.0 security pass.
+ * Paths bound to a secret-bearing control. SECRECY IS A PROPERTY OF THE
+ * PATH, not of a DOM record: `describe()` redacting a password field while
+ * `read('app.login.password')` returns the cleartext is not redaction, it
+ * is a speed bump — and the map publishes the very path to ask for. Learned
+ * the hard way in the 1.8.0 security pass.
  *
- * Consulted by read / describe / changes / when. It only ever grows: a path
- * that was once bound to a password field stays secret for the session,
- * because the alternative is a window where it isn't. (Over-redaction is the
- * safe direction; under-redaction is a leak.)
- *
- * WHAT IS KEPT IS THE SPELLING, AND WHAT IS COMPARED IS THE PLACE (board
- * #4312). Every operation resolves these against state as it is at that
- * moment (`agent-places.ts`), so `rows[0].pw`, `rows.0.pw` and
- * `rows[id=r1].pw` are the same secret while r1 is first, and the index
- * spelling follows whatever row is first after a sort. Until 1.10.14 this set
- * was matched by string prefix, which made every other spelling a way past
- * the redaction (tosijs#32); the canonicaliser that replaced it filed
- * rewritten spellings, which went stale when the rows moved.
+ * Consulted by read / changes / when. It only ever grows: a path that was
+ * once bound to a password field stays secret for the session, because the
+ * alternative is a window where it isn't. (Over-redaction is the safe
+ * direction; under-redaction is a leak.)
  */
 const secretPaths = new Set<string>()
 
 /**
- * What one operation knows: the secrets resolved once for it, and every path
- * it resolved. An operation (a read, a describe, a changes drain, a write) is
- * synchronous and changes no state until its last line, so within one the
- * answers hold, and a 2,000-binding describe() resolves each secret once
- * instead of once per binding. Between operations nothing is kept: kept, a
- * resolution is a filed spelling again.
+ * Every ancestor-or-self spelling of every path in `secretPaths`, so that
+ * `containsSecret` is a lookup instead of a scan.
+ *
+ * `extendsPath(prefix, path)` is a segment-boundary prefix test, which makes
+ * this an EXACT restatement, not an approximation:
+ *   - `containsSecret(p)` — "∃ secret with p an ancestor-or-self of it" — is
+ *     `secretAncestors.has(p)`;
+ *   - `isSecretPath(p)` — "∃ secret that is an ancestor-or-self of p" — is
+ *     an ancestor walk of `p` against `secretPaths`.
+ * Both were linear scans of `secretPaths`, and every node of a read walks
+ * them, so a page whose SECRET COUNT grows with its row count read
+ * quadratically: 800 password-bound rows took 686ms, 4.1× per doubling.
+ * (The ordinary shape — a few secrets, many rows — was and remains linear
+ * and sub-millisecond; this bounds the pathological one.)
+ *
+ * Add ONLY via `addSecretPath`, never `secretPaths.add`: a missed update here
+ * makes `containsSecret` under-report, and under-redaction is a leak. That is
+ * why this is a derived index behind one choke point rather than a second set
+ * maintained alongside the first.
  */
-interface Operation {
-  secrets: SecretIndex
-  resolved: Map<string, Resolved | null>
-}
-let operation: Operation | undefined
+const secretAncestors = new Set<string>()
 
-const buildSecretIndex = (): SecretIndex => {
-  const index = emptySecretIndex()
-  for (const path of secretPaths) indexSecret(index, path)
-  return index
-}
-
-/** run `fn` as one operation (nested calls join the outer one) */
-const asOneOperation = <T>(fn: () => T): T => {
-  if (operation !== undefined) return fn()
-  return withIdMapMemo(() => {
-    operation = { secrets: buildSecretIndex(), resolved: new Map() }
-    try {
-      return fn()
-    } finally {
-      operation = undefined
-    }
-  })
-}
-
-const currentSecrets = (): SecretIndex =>
-  operation?.secrets ?? buildSecretIndex()
-
-/** resolve a path against live state; null when the engine refuses it */
-const tryResolve = (path: string): Resolved | null => {
-  const cache = operation?.resolved
-  const known = cache?.get(path)
-  if (known !== undefined) return known
-  let found: Resolved | null
-  try {
-    found = resolveLive(path)
-  } catch {
-    found = null
+/** every prefix of `path` that ends on a segment boundary, plus `path` */
+const pathAncestors = (path: string): string[] => {
+  const out: string[] = []
+  for (let i = 1; i < path.length; i++) {
+    const c = path.charAt(i)
+    if (c === '.' || c === '[') out.push(path.slice(0, i))
   }
-  cache?.set(path, found)
-  return found
+  out.push(path)
+  return out
 }
 
-/** resolve, letting the engine's own refusal (an unsafe segment) through */
-const resolveOrThrow = (path: string): Resolved => {
-  const found = tryResolve(path)
-  return found ?? resolveLive(path)
-}
+/**
+ * ancestor spelling -> the id-segment REMAINDERS of the secrets beneath it.
+ *
+ * `indexSpellingAliasesSecret` filters secrets by `extendsPath(arrayPath, …)`
+ * and then compares only each one's remainder after its first id-segment —
+ * a function of the secret alone, so it can be computed once at add time.
+ * Storing remainders in a Set is what actually breaks the quadratic: 800 rows
+ * bound to `rows[id=rN].pw` share the single remainder `.pw`.
+ */
+const secretRestsByAncestor = new Map<string, Set<string>>()
+
+/** secrets whose remainder could not be computed; scanned the slow way */
+const unindexedSecrets = new Set<string>()
 
 const addSecretPath = (path: string): void => {
   if (secretPaths.has(path)) return
   secretPaths.add(path)
-  // learned mid-operation (describe() learns as it walks): the rest of the
-  // operation must see it
-  if (operation !== undefined) indexSecret(operation.secrets, path)
+  const ancestors = pathAncestors(path)
+  for (const ancestor of ancestors) secretAncestors.add(ancestor)
+  let rest: string | null
+  try {
+    const split = splitAtElement(path, ID_SEGMENT)
+    rest = split == null ? null : split[1]
+  } catch {
+    // cannot index it -> keep scanning it, rather than silently dropping it
+    unindexedSecrets.add(path)
+    return
+  }
+  // no id-segment: this secret can never alias an index spelling
+  if (rest == null) return
+  for (const ancestor of ancestors) {
+    let rests = secretRestsByAncestor.get(ancestor)
+    if (rests == null) {
+      rests = new Set<string>()
+      secretRestsByAncestor.set(ancestor, rests)
+    }
+    rests.add(rest)
+  }
 }
+
+/*
+ * FAIL CLOSED ON A SPELLING WE CANNOT RESOLVE.
+ *
+ * Matching is a string-prefix test, so `rows[id=r1].pw` has no prefix relation
+ * to `rows[0].pw` even though they name the same value. That is not only an
+ * agent constructing an odd query — tosijs's OWN id-path synthesis records
+ * both spellings on an ordinary write, and `changes()` handed them over side
+ * by side:
+ *
+ *   [{path:'rows[0].pw', value:'rotated'}, {path:'rows[id=r1].pw', value:'⟨secret⟩'}]
+ *
+ * The agent constructed nothing. A manifest does not contain it either — the
+ * aliased path is INSIDE the declared root, and declaring the manifest is what
+ * turns `read`/`changes` on in the first place.
+ *
+ * Rewriting the index to the id spelling against live state was tried for
+ * 1.10.14 and reverted: the rewrite is only true at the moment it is made, so
+ * a rewrite filed here goes stale when the rows move (board #4312, review B2).
+ * The fix planned there compares resolved places at query time. This is the
+ * containment that can ship safely today: if a path indexes into an array that
+ * has BOTH a registered idPath and some registered secret beneath it, then it
+ * is an alias of a path we cannot cheaply resolve — so treat it as secret.
+ *
+ * Deliberately OVER-redacts (a non-secret sibling read by index is withheld
+ * too). That is the correct direction for a redaction predicate, and it is
+ * bounded to arrays that are both id-path-registered and actually carry a
+ * secret. Anything that throws in here must also mean "secret".
+ */
+// NOTE the required trailing separator: this must match `rows[0].pw` (a path
+// that could ALIAS a secret leaf) and NOT bare `rows[0]` (a row, which is an
+// ANCESTOR of the secret and belongs to redactWithin's descent). Without it
+// the rule blanket-redacted whole rows and `read('rows')` returned
+// ['⟨secret⟩'] instead of the row with one field withheld — destroying the
+// map's usefulness to buy nothing, since the descent already covers it.
+const INDEX_SEGMENT = /^(.*?)(?:\[(\d+)\]|\.(\d+))(?:([.[].*)|$)/
+const ID_SEGMENT = /^(.*?)\[[^\]=]+=[^\]]*\](?:([.[].*)|$)/
 
 /**
- * Is this path's place, or a place above it, a secret? FAILS CLOSED: a path
- * the engine refuses to resolve answers yes.
+ * Split a path at its first array-element segment: `[a, rest]`.
+ * `rows[0].pw` and `rows[id=r1].pw` both split to `['rows', '.pw']`, which is
+ * what lets one be recognised as an alias of the other.
  */
-const isSecretPath = (path: string): boolean => {
-  // THE OVERWHELMINGLY COMMON PAGE HAS NO SECRETS AT ALL, and then there is
-  // nothing to resolve
-  if (secretPaths.size === 0) return false
-  const query = tryResolve(path)
-  return query === null || secretState(query, currentSecrets()) === true
-}
-
-/** would publishing this path disclose a secret, at it or anywhere inside? */
-const touchesSecret = (path: string): boolean => {
-  if (secretPaths.size === 0) return false
-  const query = tryResolve(path)
-  if (query === null) return true
-  const index = currentSecrets()
-  const state = secretState(query, index)
-  return state === true || holdsInside(query.value, state, index)
-}
-
-/**
- * Does `path` stand in `test`'s relation to any of `entries`? Every place
- * gate is this question; `failed` is its answer for a path the engine
- * refuses, chosen per gate so that it refuses.
- */
-const relatesTo = (
+const splitAtElement = (
   path: string,
-  entries: string[],
-  test: (q: PathStep[], p: PathStep[]) => boolean,
-  failed: boolean
-): boolean => {
-  // nothing to compare with: resolve nothing (in the closed posture the
-  // ledger asks this of every touch in the app, and resolving runs getters)
-  if (entries.length === 0) return false
-  const query = tryResolve(path)
-  if (query === null) return failed
-  return entries.some((entry) => {
-    const place = tryResolve(entry)
-    return place === null ? failed : test(query.steps, place.steps)
-  })
+  pattern: RegExp
+): [string, string] | undefined => {
+  const m = pattern.exec(path)
+  if (m == null || m[1] === '') return undefined
+  return [m[1], m[m.length - 1] ?? '']
 }
 
-/** a path's first key, as the engine parses it (`[=app].x` -> `app`) */
-const rootKey = (path: string): string => {
-  const head = pathParts(path)[0]
-  return Array.isArray(head)
-    ? head[0]
-    : head?.[0] === '='
-    ? head.slice(1)
-    : head ?? ''
+const indexSpellingAliasesSecret = (
+  path: string,
+  wantLeaf: boolean
+): boolean => {
+  try {
+    const split = splitAtElement(path, INDEX_SEGMENT)
+    if (split == null) return false
+    const [arrayPath, rest] = split
+    // only arrays whose rows are ALSO named by an idPath can be aliased
+    const idPaths = getArrayIdPaths(arrayPath)
+    if (idPaths == null || idPaths.size === 0) return false
+    // COMPARE THE REMAINDER, not just the array. `rows[0].pw` aliases
+    // `rows[id=r1].pw`; `rows[0].label` aliases nothing and must still be
+    // described — blanket-redacting the array withheld ordinary fields and
+    // made the map useless to buy nothing.
+    const rests = secretRestsByAncestor.get(arrayPath)
+    if (rests != null) {
+      for (const secretRest of rests) {
+        if (wantLeaf ? rest === secretRest : secretRest.startsWith(rest)) {
+          return true
+        }
+      }
+    }
+    // anything the index could not absorb still gets the original scan
+    for (const secret of unindexedSecrets) {
+      if (!extendsPath(arrayPath, secret)) continue
+      const secretSplit = splitAtElement(secret, ID_SEGMENT)
+      if (secretSplit == null) continue
+      const secretRest = secretSplit[1]
+      if (wantLeaf ? rest === secretRest : secretRest.startsWith(rest)) {
+        return true
+      }
+    }
+    return false
+  } catch {
+    return true // an error here means "possibly secret", never "not secret"
+  }
+}
+
+/** is this path, or an ancestor of it, bound to a secret-bearing control? */
+const isSecretPath = (path: string): boolean => {
+  // THE OVERWHELMINGLY COMMON PAGE HAS NO SECRETS AT ALL. Every index here
+  // is populated only from `addSecretPath`, so an empty `secretPaths` means
+  // all of them are empty — and without this both predicates allocated an
+  // ancestor array and ran regexes on every path of every read.
+  if (secretPaths.size === 0) return false
+  // an ancestor walk, not a scan of secretPaths — see `secretAncestors`
+  for (const ancestor of pathAncestors(path)) {
+    if (secretPaths.has(ancestor)) return true
+  }
+  if (indexSpellingAliasesSecret(path, true)) return true
+  // ⚠️ NARROWED, NOT CLOSED: tosijs#32 (history: reviews/TODO-archive-2026-09-26.md
+  // "Agent surface — secret-path matching is spelling-sensitive"). Matching is by SPELLING and
+  // the rule above is a conservative containment, not a resolution. It covers
+  // ONE direction: a secret learned as `list[id=a1].pw`, on a list that
+  // registered that idPath, is withheld from `list[0].pw`. It does not cover a
+  // secret learned by index and asked for as `list[id=a1].pw` or `list.0.pw`,
+  // an id-spelled secret on a list with no registered idPath, `[=key]`, or a
+  // `[label=…]` selector (1.10.14 re-review, n1). Descending from an ancestor
+  // tries every spelling, so `read('list')` is safe. Fixing it means comparing
+  // the places the query and each secret resolve to NOW, not their spellings
+  // (board #4312: a canonicaliser that filed spellings was reverted from
+  // 1.10.14). It must fail closed: an error resolving has to mean "possibly
+  // secret", never "not secret".
+  return false
+}
+
+/** would this read expose a secret nested anywhere beneath it? */
+const containsSecret = (path: string): boolean => {
+  if (secretPaths.size === 0) return false // see isSecretPath
+  if (secretAncestors.has(path)) return true
+  // an index-spelled ANCESTOR — `rows[0]` — has no prefix relation to a secret
+  // learned as `rows[id=r1].pw`, so without this the read returned the whole
+  // row in cleartext. Saying "contains" (rather than "is") keeps the descent,
+  // so only the secret field is withheld.
+  return indexSpellingAliasesSecret(path, false)
 }
 
 const SECRET_SENTINEL = '⟨secret⟩'
-
-/**
- * The value at a resolved path as it may leave the surface: the sentinel if
- * the place is secret, otherwise serialized with every secret inside it
- * replaced (an ANCESTOR read must not hand back what a direct read refuses).
- *
- * THE VALUE COMES FROM THE SAME WALK THE GATES JUDGED. It came from
- * `xin[path]`, and the proxy resolves a compound path its own way for some
- * spellings (`[=text]` on an array finds the item whose text that is; the
- * engine reads the property: board #4261). A gate that resolves one way over
- * a read that resolves another is the spelling problem again, one layer down.
- */
-const readValue = (query: Resolved): any =>
-  secretPaths.size === 0
-    ? serialize(query.value)
-    : redactedValue(query, currentSecrets(), serialize, SECRET_SENTINEL)
-
-/** the place a resolution names: its last step's container and key */
-const placeOf = (query: Resolved): { parent: any; key: string | undefined } => {
-  const last = query.steps[query.steps.length - 1]
-  return { parent: tosiValue(last?.parent), key: last?.key }
-}
-
-/**
- * Does `path` still name `place`? Asked, OUTSIDE any operation, after app
- * code has run between a check and the act it guards (a write's contract
- * check), so the act lands only where it was judged.
- */
-const stillAt = (
-  path: string,
-  place: { parent: any; key: string | undefined }
-): boolean => {
-  const now = tryResolve(path)
-  if (now === null) return false
-  const { parent, key } = placeOf(now)
-  return parent === place.parent && key === place.key
-}
-
-/**
- * Call an action the way the proxy does: on the object that holds it, and,
- * for an array's mutating method, with the arguments unwrapped and the array
- * touched afterwards, so observers, bound elements and the ledger see the
- * change. Called raw, `call('app.items.push', x)` changed state silently and
- * stored a proxy argument as it was (1.10.15 review, M1).
- */
-const invoke = (
-  fn: (...args: any[]) => any,
-  holder: any,
-  key: string | undefined,
-  args: any[],
-  actionPath: string
-): any => {
-  if (
-    Array.isArray(holder) &&
-    key !== undefined &&
-    ARRAY_MUTATIONS.includes(key) &&
-    holder[key as any] === fn
-  ) {
-    const result = fn.apply(
-      holder,
-      args.map((arg) => tosiValue(arg))
-    )
-    touch(
-      actionPath.endsWith(`.${key}`)
-        ? actionPath.slice(0, -key.length - 1)
-        : actionPath.endsWith(`[=${key}]`)
-        ? actionPath.slice(0, -key.length - 3)
-        : actionPath
-    )
-    return result
-  }
-  return fn.apply(holder, args)
-}
-
-/**
- * Refuse a `[field=value]` selector on a secret field of the rows: whatever
- * the value, it answers whether a guess is right (`cards[pin=0917]` returns a
- * row only when the PIN is 0917). 1.10.14 review, M2.
- */
-const assertNoSecretSelector = (query: Resolved, path: string): void => {
-  if (secretPaths.size === 0 || !path.includes('=')) return
-  if (!selectsBySecret(query, currentSecrets())) return
-  throw refuse(
-    'scope',
-    `agent interface: "${path}" picks rows by a secret field, which would ` +
-      'answer whether a guess is right, so this spelling is refused. Name ' +
-      'the row by index or by another field.'
-  )
-}
 
 /**
  * Learn which state paths are bound to secret-bearing controls, BEFORE
@@ -1837,6 +1795,92 @@ const refreshSecretPaths = (): void => {
 }
 
 /**
+ * Replace secret-bound leaves inside a serialized value.
+ *
+ * Takes a LIST of paths, not one, because a single node can be named several
+ * ways (`rows[0]` / `rows.0` / `rows[id=r1]`) and secrecy must hold under all
+ * of them. Descending once per spelling instead — the first version of the
+ * multi-spelling fix — re-cloned and re-walked the whole subtree 3× per row
+ * and made `read()` over a secret-bearing list quadratic (measured 4.3× per
+ * doubling, 647ms at 800 rows). Carrying the spellings together collapses
+ * that back to one walk while covering strictly more ground than the `find`
+ * it replaced.
+ */
+const redactWithin = (paths: string[], value: any): any => {
+  if (value == null || typeof value !== 'object') return value
+  const clone: any = Array.isArray(value) ? [...value] : { ...value }
+  const isArray = Array.isArray(value)
+  const idPaths = isArray
+    ? paths.reduce<Set<string> | undefined>((acc, p) => {
+        const found = getArrayIdPaths(p)
+        if (found == null) return acc
+        const set = acc ?? new Set<string>()
+        for (const idPath of found) set.add(idPath)
+        return set
+      }, undefined)
+    : undefined
+  for (const key of Object.keys(clone)) {
+    /*
+     * EVERY SPELLING THAT CAN NAME THIS CHILD — because secrecy must not
+     * depend on which one the binding happened to use (review B2).
+     *
+     * A first attempt descended by id-path only, which fixed lists that
+     * register one and left two holes wide open:
+     *   - a list with NO idPath is a documented, supported configuration, and
+     *     `ListBinding` names its rows `rows[0]`; the walk built `rows.0`, so
+     *     nothing matched and `read('rows')` returned every secret in
+     *     cleartext — the exact bug the fix was written to close;
+     *   - two bindings registering DIFFERENT idPaths for one array meant
+     *     `[...idPaths][0]` picked one and secrets under the other leaked.
+     *
+     * So: collect the candidates, redact if ANY is secret, and recurse under
+     * whichever one actually contains a secret.
+     */
+    const candidates: string[] = []
+    for (const path of paths) {
+      if (!isArray) {
+        candidates.push(`${path}.${key}`)
+        continue
+      }
+      candidates.push(`${path}[${key}]`, `${path}.${key}`)
+      if (idPaths != null) {
+        for (const idPath of idPaths) {
+          // `clone[key] == null` guard: until 1.10.13 getByPath THREW on
+          // null, so a single null row (a cleared entry, a hole in a server
+          // payload) took read/describe/changes down for the page — and
+          // changes() threw inside its coalescing loop, killing every
+          // subsequent poll. It answers null now; the guard stays, so a null
+          // row never offers an id candidate.
+          const idValue =
+            clone[key] == null ? undefined : getByPath(clone[key], idPath)
+          if (idValue !== undefined && idValue !== null) {
+            candidates.push(`${path}[${idPath}=${String(idValue)}]`)
+          }
+        }
+      }
+    }
+    if (candidates.some((candidate) => isSecretPath(candidate))) {
+      clone[key] = SECRET_SENTINEL
+      continue
+    }
+    // DESCEND UNDER *EVERY* SPELLING THAT CONTAINS A SECRET, not the first.
+    // The leaf test above is `some` — OR across spellings — and this once used
+    // `find`, so with two idPaths registered on one array the recursion ran
+    // under one spelling and the secret registered under the other came back
+    // in cleartext, through `read()` AND through `describe()` in the
+    // read-only default posture. Both leaves redacted individually, which is
+    // exactly what made it invisible: every test used a single spelling per
+    // array, so the suite was structurally incapable of catching it.
+    //
+    // ONE recursion carrying all matching spellings — a loop of recursions
+    // (the first version) covered the same ground quadratically.
+    const deeper = candidates.filter((candidate) => containsSecret(candidate))
+    if (deeper.length > 0) clone[key] = redactWithin(deeper, clone[key])
+  }
+  return clone
+}
+
+/**
  * Does this control hold something that must never travel? A DENYLIST is
  * defence in depth, not the control — the control is manifest scoping, and
  * `data-tosi-secret` is the author's explicit opt-in. Applies to
@@ -1971,7 +2015,7 @@ const suppressHarvest = (
    * `describeElement` computes `checked` before bindings are known, so it can
    * only ask ELEMENT-local secrecy. Every sibling channel asks the PATH:
    * `boundValue` checks `isSecretPath`, `harvestWouldLeak` checks
-   * `touchesSecret`, `read()` returns the sentinel. So two checkboxes bound
+   * `containsSecret`, `read()` returns the sentinel. So two checkboxes bound
    * to one secret path published opposite answers — the marked one withheld,
    * the unmarked MIRROR emitting `checked: true` next to its own
    * `secret: true`, disclosing exactly the value `read()` refuses.
@@ -2033,7 +2077,7 @@ const harvestWouldLeak = (
 ): HarvestBlock => {
   if (record.secret === true) return 'own'
   for (const path of boundPaths) {
-    if (touchesSecret(path)) return 'own'
+    if (isSecretPath(path) || containsSecret(path)) return 'own'
   }
   try {
     // ONE query. A second `querySelector('[data-tosi-secret]')` used to
@@ -2257,12 +2301,7 @@ const inlineSchemaFor = (path: string): Record<string, any> | undefined => {
     const schema = elementContract(el)
     if (schema == null) continue
     const { dataBindings } = getElementBindings(el)
-    if (
-      dataBindings?.some(
-        (b: any) =>
-          b.path === path || relatesTo(b.path, [path], sameOrUnsure, false)
-      )
-    ) {
+    if (dataBindings?.some((b: any) => b.path === path)) {
       return schema
     }
   }
@@ -2319,9 +2358,10 @@ const boundValue = (path: string, twoWay: boolean, secret = false): string => {
   // STEP IS SEC-2b in agent.test.ts, which mutation-fails if either arm of
   // this dispatch is removed — not this comment.
   if (secret || isSecretPath(path)) return `${arrowOnly} ${path}`
-  // READ BY THE ENGINE, the walk the gate just judged (see readValue)
-  const query = tryResolve(path)
-  const raw = query === null ? undefined : readValue(query)
+  const serialized = serialize(xin[path])
+  const raw = containsSecret(path)
+    ? redactWithin([path], serialized)
+    : serialized
   const shown =
     raw === undefined ? '' : typeof raw === 'string' ? raw : JSON.stringify(raw)
   const arrow = twoWay ? BOUND_TWO_WAY : BOUND_TO_DOM
@@ -2411,36 +2451,7 @@ export function enableAgentInterface(
    * now there is one expression.
    */
   const supersededByCuration = (path: string): boolean =>
-    contract != null && governingContract(path)?.root !== undefined
-
-  /**
-   * The deepest contract key at or above where this write lands, and how many
-   * of the write's segments reach it. Compared as PLACES, so a key spelled
-   * `app[=gate]` governs `write('app.gate.level', x)` (1.10.14 review, M3:
-   * compared as strings, no spelling of the write matched that key, and the
-   * write reached the contract with no proposal). `unsure` when some key's
-   * relation to the write cannot be told; the write is then refused.
-   */
-  function governingContract(
-    path: string
-  ): { root?: string; covered: number; unsure: boolean } | undefined {
-    if (contract == null || contractRoots.length === 0) return undefined
-    let root: string | undefined
-    let covered = 0
-    let unsure = false
-    const query = tryResolve(path)
-    for (const candidate of contractRoots) {
-      const key = tryResolve(candidate)
-      const r =
-        query === null || key === null ? null : reach(query.steps, key.steps)
-      if (r === null) unsure = true
-      else if (r !== undefined && r > covered) {
-        root = candidate
-        covered = r
-      }
-    }
-    return { root, covered, unsure }
-  }
+    contract != null && contractRoots.some((root) => extendsPath(root, path))
 
   const manifestMode = manifest != null
   /**
@@ -2539,27 +2550,10 @@ export function enableAgentInterface(
     capabilities: [...AGENT_CAPABILITIES],
   }
 
-  /**
-   * Is `path` at or below one of `entries`? The same text below an entry is
-   * the same walk, so that answers yes at once; anything else is resolved and
-   * compared as places. A path the engine refuses is under nothing.
-   */
-  //
-  // Only entries under the same root key are resolved: the ledger asks this
-  // of every touch in the app (1.10.15 review, M5).
-  const underAny = (path: string, entries: string[]): boolean => {
-    if (entries.some((entry) => extendsPath(entry, path))) return true
-    const root = rootKey(path)
-    return relatesTo(
-      path,
-      entries.filter((entry) => rootKey(entry) === root),
-      atOrBelow,
-      false
-    )
-  }
-  const scopeEntries = [...(roots ?? []), ...(exposedActions ?? [])]
   const inScope = (path: string): boolean =>
-    !scoped || underAny(path, scopeEntries)
+    !scoped ||
+    (roots ?? []).some((root) => extendsPath(root, path)) ||
+    (exposedActions ?? []).some((action) => extendsPath(action, path))
 
   /**
    * THE ONE CONTENT GUARD. Would publishing this node's rendered content
@@ -2576,7 +2570,7 @@ export function enableAgentInterface(
       if (deepHas(node, SECRET_CONTROL_SELECTOR)) return true
       for (const path of subtreeBindingPaths(node)) {
         if (!inScope(path)) return true
-        if (touchesSecret(path)) return true
+        if (isSecretPath(path) || containsSecret(path)) return true
       }
       return false
     } catch {
@@ -2594,33 +2588,11 @@ export function enableAgentInterface(
   // `write('app.checkout', 'x')` disabled the action and `write('app', {})`
   // wiped every one of them (SEC-9). So a write is refused when it lands ON
   // a declared action, UNDER one, or on an ancestor that CONTAINS one.
-  //
-  // As PLACES, since 1.10.15: `write('app[=checkout]', x)` lands on the same
-  // place as `app.checkout`, and `write('rows[id=r1].go', x)` on the action
-  // declared as `rows[0].go` while r1 is first (tosijs#52). Cannot tell
-  // counts as a hit.
-  //
-  // A write to an array's `length` is a write to the array: truncating it
-  // removes rows, and with them any action in a row (1.10.15 review, m4).
-  const hitsDeclaredAction = (path: string): boolean => {
-    const actions = exposedActions ?? []
-    return (
-      actions.length > 0 &&
-      (actions.some((action) => overlapsPath(action, path)) ||
-        relatesTo(path, actions, (q, p) => overlaps(writeSteps(q), p), true))
-    )
-  }
+  const hitsDeclaredAction = (path: string): boolean =>
+    (exposedActions ?? []).some((action) => overlapsPath(action, path))
   const writable = (path: string): boolean =>
-    !hitsDeclaredAction(path) && (!scoped || underAny(path, roots ?? []))
-  /** is `path` the same place as a declared action? (cannot tell: no) */
-  const isDeclaredAction = (path: string): boolean =>
-    (exposedActions ?? []).includes(path) ||
-    relatesTo(
-      path,
-      exposedActions ?? [],
-      (q, p) => reach(q, p) === q.length,
-      false
-    )
+    !hitsDeclaredAction(path) &&
+    (!scoped || (roots ?? []).some((root) => extendsPath(root, path)))
 
   const assertScope = (path: string): void => {
     if (!inScope(path)) {
@@ -2633,36 +2605,6 @@ export function enableAgentInterface(
           : `agent interface: "${path}" is not exposed (manifest mode)`
       )
     }
-  }
-
-  /**
-   * THE ONE WAY A CALLER'S PATH ENTERS THE SURFACE (1.10.15). Every verb
-   * that takes a path comes through here: it learns what is secret now,
-   * checks scope, resolves the path ONCE, and refuses a selector on a secret
-   * field, and the verb then acts on that resolution, not on a second one.
-   * The selector rule used to be called from two verbs' bodies, so `write()`
-   * and `when()` still answered whether a PIN guess was right (1.10.15
-   * review, B1). A check that lives here cannot be skipped by a verb, because
-   * this is the only way a verb gets a place to act on. `before` runs the
-   * verb's own consent checks first, so their refusals keep their kind.
-   */
-  const admit = (
-    verb: string,
-    pathRef: AgentPathRef,
-    before?: (path: string) => void
-  ): { path: string; query: Resolved } => {
-    assertLive(verb)
-    const path = toPath(pathRef, verb)
-    before?.(path)
-    refreshSecretPaths()
-    return { path, query: admitPath(path) }
-  }
-  /** the checks of `admit` for a path the surface already holds (a ledger entry) */
-  const admitPath = (path: string): Resolved => {
-    assertScope(path)
-    const query = resolveOrThrow(path)
-    assertNoSecretSelector(query, path)
-    return query
   }
 
   /** the verbs that CHANGE things need consent; looking does not */
@@ -2727,10 +2669,20 @@ export function enableAgentInterface(
   const subscriptions = new Set<Listener>()
 
   // the read itself, once the secret-path set is known to be current
-  const readScanned = (path: string): any => readValue(admitPath(path))
+  const readScanned = (path: string): any => {
+    assertScope(path)
+    if (isSecretPath(path)) return SECRET_SENTINEL
+    const value = serialize(xin[path])
+    // an ANCESTOR read must not hand back what a direct read refuses
+    return containsSecret(path) ? redactWithin([path], value) : value
+  }
 
-  const read = (pathRef: AgentPathRef): any =>
-    asOneOperation(() => readValue(admit('read', pathRef).query))
+  const read = (pathRef: AgentPathRef): any => {
+    assertLive('read')
+    const path = toPath(pathRef, 'read')
+    refreshSecretPaths()
+    return readScanned(path)
+  }
 
   // one scan at enable time, so the very first read is already redacted
   // even if the caller never asks for a description
@@ -3355,61 +3307,41 @@ export function enableAgentInterface(
     read,
 
     write(pathRef: AgentPathRef, value: any): void {
-      // JUDGED AS ONE OPERATION: admission, the action guard, contract
-      // routing and the inline contract, over one resolution. The curated
-      // contract's check() is APP CODE, so it runs after that operation has
-      // ended (inside it, anything it did through this surface would reuse
-      // the operation's secret index: 1.10.15 review, M2), and the write
-      // lands only if the place is still the one judged.
-      const judged = asOneOperation(() => {
-        const { path, query } = admit('write', pathRef, (path) =>
-          assertMutable('write', path)
+      assertLive('write')
+      const path = toPath(pathRef, 'write')
+      assertMutable('write', path)
+      assertScope(path)
+      if (!writable(path)) {
+        throw refuse(
+          'callable',
+          `agent interface: "${path}" is callable, not writable (declare it under roots to allow writes)`
         )
-        if (!writable(path)) {
-          throw refuse(
-            'callable',
-            `agent interface: "${path}" is callable, not writable (declare it under roots to allow writes)`
-          )
-        }
+      }
+      if (contract != null) {
         // route the WRITE, not the schema: judge a sub-path write as the
         // whole contracted root it would produce (clone + hypothetical
         // apply) — closes the sub-path bypass, and root-level cross-field
         // constraints and $predicates see the edit in context
         let proposal: { root: string; proposed: any } | undefined
-        const governing = governingContract(path)
-        if (governing?.unsure === true) {
-          throw refuse(
-            'scope',
-            `agent interface: cannot tell whether "${path}" falls under a ` +
-              'declared contract (a contract key or the path names a row ' +
-              'that is not there), so the write is refused'
-          )
-        }
-        const root = governing?.root
-        if (root !== undefined) {
-          // keyed by the contract's OWN spelling of the root, whatever
-          // spelling the write used, so the adapter finds its schema
-          proposal = {
-            root,
-            proposed:
-              governing!.covered === query.steps.length
-                ? value
-                : proposeWrite(
-                    serialize(tryResolve(root)?.value),
-                    path,
-                    governing!.covered,
-                    value
-                  ),
+        const root = contractRoots
+          .filter((contractRoot) => extendsPath(contractRoot, path))
+          .sort((a, b) => b.length - a.length)[0]
+        if (root != null) {
+          if (path === root) {
+            proposal = { root, proposed: value }
+          } else {
+            const wrapper = { root: serialize(xin[root]) }
+            const relative = path.slice(root.length)
+            setByPath(
+              wrapper,
+              relative.startsWith('[')
+                ? `root${relative}`
+                : `root.${relative.replace(/^\./, '')}`,
+              value
+            )
+            proposal = { root, proposed: wrapper.root }
           }
         }
-        // inline contracts gate wherever top-level curation does NOT cover
-        // the path; curation always wins (an expose.contract root
-        // supersedes any inline declarations beneath it)
-        const schema = root === undefined ? inlineSchemaFor(path) : undefined
-        return { path, place: placeOf(query), proposal, schema }
-      })
-      const { path, proposal, schema } = judged
-      if (contract != null) {
         const verdict = contract.check(path, value, proposal)
         if (verdict !== true) {
           // refusals are audit events: what an agent TRIED matters as much
@@ -3421,31 +3353,27 @@ export function enableAgentInterface(
           })
           throw verdict
         }
-        if (!stillAt(path, judged.place)) {
-          throw refuse(
-            'scope',
-            `agent interface: "${path}" names a different place now than ` +
-              'when the write was checked (the contract changed state), so ' +
-              'the write is refused'
-          )
+      }
+      // inline contracts gate wherever top-level curation does NOT cover the
+      // path — declared at the element, enforced at the surface. Curation
+      // always wins: an expose.contract root supersedes ("curate away") any
+      // inline declarations beneath it.
+      if (!supersededByCuration(path)) {
+        const schema = inlineSchemaFor(path)
+        if (schema != null) {
+          const err = contractViolation(value, schema)
+          if (err != null) {
+            record({
+              seq: ++seq,
+              path,
+              note: `write rejected: ${err}`,
+            })
+            throw new TypeError(
+              `agent interface: inline contract violation at "${path}": ${err}`
+            )
+          }
         }
       }
-      if (schema != null) {
-        const err = contractViolation(value, schema)
-        if (err != null) {
-          record({
-            seq: ++seq,
-            path,
-            note: `write rejected: ${err}`,
-          })
-          throw new TypeError(
-            `agent interface: inline contract violation at "${path}": ${err}`
-          )
-        }
-      }
-      // the write goes through the proxy (which notifies) to setByPath, the
-      // engine whose walk the gates judged: the two are held to the same
-      // place by the check-vs-write test in by-path.test.ts
       xin[path] = value
     },
 
@@ -3491,10 +3419,7 @@ export function enableAgentInterface(
       const path = pattern
         ? (pathRef as unknown as string)
         : resolved ?? toPath(pathRef as AgentPathRef, 'observe')
-      if (!pattern) {
-        refreshSecretPaths()
-        asOneOperation(() => admitPath(path))
-      }
+      if (!pattern) assertScope(path)
       const listener = observe(path, callback)
       subscriptions.add(listener)
       let off = false
@@ -3514,35 +3439,18 @@ export function enableAgentInterface(
     },
 
     call(actionRef: AgentPathRef, ...args: any[]): any {
-      // JUDGED AS ONE OPERATION, then the action (app code) runs after it has
-      // ended: anything the action does through this surface is a fresh
-      // operation, which sees the state the action made (1.10.15 review, M2)
-      const {
-        path: actionPath,
-        fn,
-        holder,
-        key,
-      } = asOneOperation(() => {
-        const { path, query } = admit('call', actionRef, (path) => {
-          assertMutable('call', path)
-          // typed like every other refusal (tosijs #53): these two were plain
-          // Errors, so a caller could not tell "not callable" from "the
-          // action threw"
-          if (manifestMode && !isDeclaredAction(path)) {
-            throw refuse(
-              'scope',
-              `agent interface: action "${path}" is not exposed (manifest mode)`
-            )
-          }
-        })
-        const last = query.steps[query.steps.length - 1]
-        return {
-          path,
-          fn: query.value,
-          holder: tosiValue(last?.parent),
-          key: last?.key,
-        }
-      })
+      assertLive('call')
+      const actionPath = toPath(actionRef, 'call')
+      assertMutable('call', actionPath)
+      // typed like every other refusal (tosijs #53): these two were plain
+      // Errors, so a caller could not tell "not callable" from "the action threw"
+      if (manifestMode && !(exposedActions ?? []).includes(actionPath)) {
+        throw refuse(
+          'scope',
+          `agent interface: action "${actionPath}" is not exposed (manifest mode)`
+        )
+      }
+      const fn = xin[actionPath]
       if (typeof fn !== 'function') {
         throw refuse(
           'callable',
@@ -3560,7 +3468,7 @@ export function enableAgentInterface(
         path: actionPath,
         note: `call: ${args.length} arg${args.length === 1 ? '' : 's'}`,
       })
-      const result = invoke(fn, holder, key, args, actionPath)
+      const result = fn(...args)
       // a returned promise is work this surface started, so settled() can
       // wait for it. An action that starts async work WITHOUT returning it
       // is invisible here — that is 'external-async' in SETTLED_NOT_COVERED.
@@ -3688,12 +3596,14 @@ export function enableAgentInterface(
       // both.
       let path: string
       try {
-        // every refusal, the secret-selector one included, is a rejection
-        path = asOneOperation(() => admit('when', pathRef).path)
+        assertLive('when')
+        path = toPath(pathRef, 'when')
+        assertScope(path)
       } catch (e) {
         return Promise.reject(e)
       }
-      const current = serialize(tryResolve(path)?.value)
+      refreshSecretPaths()
+      const current = serialize(xin[path])
       let alreadySatisfied: boolean
       try {
         alreadySatisfied = predicate(current)
@@ -3703,7 +3613,6 @@ export function enableAgentInterface(
       }
       if (alreadySatisfied) {
         record({ seq: ++seq, path, note: 'when: already satisfied' })
-        // through read(), inside the promise, so a refusal there rejects
         // resolve through read() so a secret-bound path redacts here exactly
         // as it does on a direct read. The PREDICATE still sees the truth —
         // it has to, or a condition on a secret could never be expressed —
@@ -3712,7 +3621,7 @@ export function enableAgentInterface(
         // that the value handed BACK travels the same redacted channel as
         // read(), which is the one a WebMCP host or a serialized transport
         // can actually reach.
-        return new Promise((resolve) => resolve(read(path)))
+        return Promise.resolve(read(path))
       }
       record({
         seq: ++seq,
@@ -3729,7 +3638,7 @@ export function enableAgentInterface(
           fn()
         }
         const listener = observe(path, () => {
-          const value = serialize(tryResolve(path)?.value)
+          const value = serialize(xin[path])
           let satisfied: boolean
           try {
             satisfied = predicate(value)
@@ -3739,15 +3648,7 @@ export function enableAgentInterface(
           }
           if (satisfied) {
             record({ seq: ++seq, path, note: 'when: resolved' })
-            // a refusal from read() must reject, not throw inside the observer
-            // after it has been removed, which left the promise unsettled
-            settle(() => {
-              try {
-                resolve(read(path))
-              } catch (e) {
-                reject(e as Error)
-              }
-            })
+            settle(() => resolve(read(path)))
           }
         })
         subscriptions.add(listener)
@@ -3777,19 +3678,7 @@ export function enableAgentInterface(
         seenPaths.add(entry.path)
         // push + one reverse: unshift in a loop is O(n²) — a 10,000-path
         // drain measured 5.46ms against 0.25ms, for identical output
-        // judged by place at drain time: an entry whose place has left scope
-        // is not reported at all (its path would be news too)
-        if (!inScope(entry.path)) continue
-        let value: any
-        try {
-          value = readScanned(entry.path)
-        } catch (e) {
-          // a ledger entry under a spelling the surface refuses (a selector
-          // on a secret field) is withheld, not a reason to stop the drain
-          if (!isAgentRefusal(e)) throw e
-          value = SECRET_SENTINEL
-        }
-        coalesced.push({ path: entry.path, value })
+        coalesced.push({ path: entry.path, value: readScanned(entry.path) })
       }
       coalesced.reverse()
       // a drain that reaches past trimmed entries cannot claim completeness:
@@ -3842,20 +3731,6 @@ export function enableAgentInterface(
       }
       if (active === surface) active = undefined
     },
-  }
-
-  /*
-   * EACH VERB IS ONE OPERATION: the secrets are resolved once for it, against
-   * state as it is now, and every path it resolves is resolved once. Wrapped
-   * here rather than inside each method so the methods read as they did; see
-   * `asOneOperation`. `read`, `when`, `write` and `call` scope their own,
-   * because `write` and `call` must END the operation before running app
-   * code (a contract check, an action).
-   */
-  for (const verb of ['describe', 'changes'] as const) {
-    const unscoped = surface[verb] as (...args: any[]) => any
-    ;(surface as any)[verb] = (...args: any[]) =>
-      asOneOperation(() => unscoped.apply(surface, args))
   }
 
   if (global !== false) {

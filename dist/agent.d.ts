@@ -424,12 +424,7 @@ export interface AgentLogEntry {
  * in their own CI.
  */
 export type AgentRefusalKind = 
-/**
- * the path or action is not exposed by this surface's manifest; or it is
- * spelled in a way the surface refuses (a `[field=value]` selector on a
- * secret field); or a write's relation to a declared contract cannot be
- * told, or changed while the contract was consulted
- */
+/** the path or action is not exposed by this surface's manifest */
 'scope'
 /** the surface does not permit this verb (no write: true, or exposes nothing) */
  | 'mutability'

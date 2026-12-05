@@ -1,7 +1,6 @@
 import { TosiObject, PathTestFunction, ObserverCallbackFunction } from './xin-types';
 import { settings } from './settings';
 import { Listener, touch, unobserve, updates, OBSERVER_SHOULD_BE_REMOVED } from './path-listener';
-export declare const ARRAY_MUTATIONS: string[];
 declare const isValidPath: (path: string) => boolean;
 /**
  * THE ACCESSOR SURFACE, AS DATA. This list is what the `get` trap actually

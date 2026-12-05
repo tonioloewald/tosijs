@@ -262,9 +262,6 @@ would carry its own copy of the registry):
   manifest, `expose: 'all'`), the audit ledger, and `agent.version`
 - `webmcp.ts` - the generated WebMCP tool set + host adapter (auto-registered
   by `enableAgentInterface` where a model-context host exists)
-- `agent-places.ts` - the gates' one notion of "the same place": resolves a
-  path by the engine's walk and compares places by container and key, plus
-  the per-operation secret index and place-based redaction (1.10.15)
 - `schematic.ts` - **VENDORED** from tosijs-floorplan at build time; do not
   edit (see the build-system note above)
 - `audit.ts` - `auditAccessibility()` over a map: anonymous affordances,
@@ -459,55 +456,38 @@ to hide a bug.
   wrote row 0 and deleting `rows[abc]` deleted row 0. An index is digits now
   (`arrayIndex` in `by-path.ts`); anything else reads `undefined` and throws
   on a write.
-- **One admission, one place, one walk** (1.10.15, #4312; closes tosijs#32
-  and #52). Every agent verb that takes a path goes through `admit()` in
-  `agent.ts`: it learns the current secrets, checks scope, resolves the path
-  ONCE and refuses a selector on a secret field, and the verb acts on that
-  resolution. A gate compares places: `getByPath` records, when handed an
-  array, the container each segment was read from and the key it used;
-  `agent-places.ts` (`resolvePath`) completes one step per segment and
-  compares by the last step's container (identity) and key. Learned secrets,
-  manifest roots and actions, inline contract bindings and curated contract
-  keys are KEPT IN THE SPELLING THEY ARRIVED IN and resolved again per
-  operation. Reads walk and writes walk alike (`getByPath` had a zero-length
-  shortcut that read `[=key]` differently from `setByPath`; the check-vs-write
-  differential in `by-path.test.ts` now pins every path the write accepts to
-  the place the gates judged). Redaction follows the data: it walks every
-  container it returns, and a secret field is carried by each row object as
-  well as by its list.
-- **A per-operation cache is sound only while no app code runs inside it.**
-  `asOneOperation` keeps one secret index and one resolve cache per verb.
-  `call()` and `write()` end the operation BEFORE running app code (the
-  action, a contract's `check()`), and `write()` lands only if its path still
-  names the place it checked (`stillAt`). The first 1.10.15 build ran the
-  action inside the operation, and an action that swapped in a new secret
-  read it back in cleartext (review M2).
-- **Why one canonical STRING could not work** (1.10.14's first cut, de53398d,
-  reverted before that tag; `reviews/1.10.14-pre-release.md`):
-  - **a canonical spelling depends on live state, so it cannot be filed.**
-    Secrets and manifest actions filed under the form worked out once went
-    stale, so after a sort `read('rows[0].pw')` returned the password 1.10.13
-    withheld (B2);
-  - **a resolver that re-emits engine syntax must invert the parser
-    exactly, or it launders.** A key holding `]` was written back as
-    `[=key]`, which re-parses as two segments: a path the engine refuses
-    became a valid one a level deeper (B1). Nothing in 1.10.15 writes a path
-    back out as text; a write's contract proposal is applied with the
-    engine's own parse of the rest of the caller's path (`proposeWrite`).
-- **Generate the inputs as well as the spellings, and add time.**
-  `src/agent-places.test.ts` generates every spelling of each protected
-  place, asks every verb, and asks again after a sort, an insert, a late
-  idPath and an id edit, plus 4,000 paths over the syntax alphabet. The
-  canonicaliser's table had neither the state changes nor a key holding `]`,
-  and was green over both of its regressions. Each part of 1.10.15's change
-  fails a test when removed (checked by mutation; restore from a copy, never
-  `git checkout`, which discards uncommitted work).
+- **"Resolve every valid spelling to one string before the gates" was tried
+  and REVERTED before the 1.10.14 tag** (de53398d; the review is
+  `reviews/1.10.14-pre-release.md`). `canonicalPath()` walked live state and
+  wrote the path back one way, and the gates compared the results. Its review
+  found two regressions against 1.10.13, and both are general:
+  - **A canonical spelling depends on live state, so it cannot be filed.**
+    A row's canonical form changed with row order, id values and which lists
+    had registered an idPath. Secrets and manifest actions filed under the
+    form worked out once went stale, so after a sort `read('rows[0].pw')`
+    returned the password 1.10.13 withheld (B2).
+  - **A resolver that re-emits engine syntax must invert the parser exactly,
+    or it launders.** A key holding `]` was written back as `[=key]`, which
+    re-parses as two segments: a path the engine refuses became a valid one a
+    level deeper, past a declared action and both kinds of contract (B1).
+  So the gates still compare spellings (tosijs#32, #52 stay open). The plan on
+  #4312 is the rule above applied once more: guard the operation, not the
+  spellings. Resolve the query, and each protected entry as it was bound, to
+  the place it reaches NOW (parent object and key, by the engine's own walk),
+  and compare places, never strings.
+- **Generate the inputs as well as the spellings, and add time.** The
+  reverted `src/agent-spellings.test.ts` (in git at de53398d) generated every
+  valid spelling of each place and was green over both regressions, for two
+  different reasons. B2 got through because nothing changed state between
+  learning a secret and asking about it; B1 because no generated key held a
+  `]`, so nothing exercised what the engine refuses. The fix's tests need
+  both: sort, unshift, register an idPath late and edit an id in between, and
+  generate paths over an alphabet with `]`, `[`, `=` and `.` in it.
+  `src/agent.test.ts` pins B1's and B2's inputs to the 1.10.13 behaviour now.
 - **Measure before you ship a resolver on a hot path.** The canonicaliser's
   first version resolved paths that were already canonical: a read went from
-  0.26 ms to 0.79 ms, a 1,000-row read from 3.6 ms to 13 ms. 1.10.15 resolves
-  each secret once per operation; its first cut kept one copy of a row's
-  rest per learned row, which made an 800-row secret list read quadratic
-  (8.8 ms) until each distinct rest was kept once (0.8 ms).
+  0.26 ms to 0.79 ms, a 1,000-row read from 3.6 ms to 13 ms. Those are the
+  figures to hold the next fix to.
 
 Known and not done: a write to a parent path still skips an inline contract
 (#4288).

@@ -102,30 +102,7 @@ function buildIdPathValueMap(array: TosiObject[], idPath: string): IdPathMap {
   return map
 }
 
-/**
- * Arrays (and idPaths) whose id map was built inside the current memo scope.
- * The agent surface runs each operation in one (`withIdMapMemo`): state does
- * not change inside it, so a map built there is current, and a miss does not
- * need another build. Without it, every learned secret whose row is gone
- * rebuilt the whole map on every operation (1.10.15 review, M4).
- */
-let builtThisScope: WeakMap<object, Set<string>> | null = null
-
-export const withIdMapMemo = <T>(fn: () => T): T => {
-  if (builtThisScope !== null) return fn()
-  builtThisScope = new WeakMap()
-  try {
-    return fn()
-  } finally {
-    builtThisScope = null
-  }
-}
-
-function keyToIndex(
-  array: TosiObject[],
-  idPath: string,
-  idValue: any
-): number | undefined {
+function keyToIndex(array: TosiObject[], idPath: string, idValue: any): number {
   idValue = (idValue as string) + ''
   const cached: IdPathMap | undefined = idPathMaps.get(array)?.[idPath]
   let idx = cached?.[idValue]
@@ -133,16 +110,10 @@ function keyToIndex(
   // since), or when the row it names no longer has that id (rows moved). One
   // build answers all three: a cold miss used to build the map twice.
   if (
-    (idx === undefined ||
-      (getByPath(array[idx], idPath) as string) + '' !== idValue) &&
-    builtThisScope?.get(array)?.has(idPath) !== true
+    idx === undefined ||
+    (getByPath(array[idx], idPath) as string) + '' !== idValue
   ) {
     idx = buildIdPathValueMap(array, idPath)[idValue]
-    if (builtThisScope !== null) {
-      let built = builtThisScope.get(array)
-      if (built === undefined) builtThisScope.set(array, (built = new Set()))
-      built.add(idPath)
-    }
   }
   return idx
 }
@@ -221,44 +192,31 @@ function byKey(obj: TosiObject, key: string, valueToInsert?: any): any {
   return Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : undefined
 }
 
-/**
- * The key an id segment reads: a `[=key]`'s key, or the index of the row a
- * `[field=value]` selector names (undefined if none). Shared by `byIdPath`
- * and `getByPath`, so a read, a write and the agent surface's gates agree on
- * which row a selector means.
- */
-function idSegmentIndex(
-  array: any[] | TosiObject,
-  idPath: string,
-  idValue: string
-): any {
-  if (idPath === '') {
-    // `__proto__` is refused for a READ too (1.10.13), like every other use
-    // of it: see getByPath. `constructor` and `prototype` stay readable here,
-    // because refusing them made a [=constructor] data key writable but
-    // unreadable (so share and sync silently stopped sending it).
-    assertSafeLeafKey(idValue)
-    return idValue
-  }
-  for (const key of idPath.split('.')) assertSafeKey(key)
-  return keyToIndex(array as any[], idPath, idValue)
-}
-
 function byIdPath(
   array: any[] | TosiObject,
   idPath: string,
   idValue: string,
   valueToInsert?: any
 ): any {
-  // `[=key]` is a KEY, spelled as an id-path, so it takes the same guard as
-  // a dotted key. It took none: `x[=constructor].y = 1` wrote onto Object,
-  // `x[=constructor].assign` replaced Object.assign, and `x[=__proto__] =
-  // {...}` swapped a prototype, through agent.write, share and sync alike
-  // (found in the 1.10.10 review; in every release since the 1.8.0 guard).
-  // Descending goes through byKey, which is where the dotted form is guarded.
-  if (idPath === '' && valueToInsert === _newObject_)
-    return byKey(array as TosiObject, idValue, {})
-  let idx = idSegmentIndex(array, idPath, idValue)
+  if (idPath === '') {
+    // `[=key]` is a KEY, spelled as an id-path, so it takes the same guard as
+    // a dotted key. It took none: `x[=constructor].y = 1` wrote onto Object,
+    // `x[=constructor].assign` replaced Object.assign, and `x[=__proto__] =
+    // {...}` swapped a prototype, through agent.write, share and sync alike
+    // (found in the 1.10.10 review; in every release since the 1.8.0 guard).
+    // Descending goes through byKey, which is where the dotted form is guarded.
+    if (valueToInsert === _newObject_)
+      return byKey(array as TosiObject, idValue, {})
+    // `__proto__` is refused for a READ too (1.10.13), like every other use
+    // of it: see getByPath. `constructor` and `prototype` stay readable here,
+    // because refusing them made a [=constructor] data key writable but
+    // unreadable (so share and sync silently stopped sending it).
+    assertSafeLeafKey(idValue)
+  } else {
+    for (const key of idPath.split('.')) assertSafeKey(key)
+  }
+  let idx =
+    idPath !== '' ? keyToIndex(array as any[], idPath, idValue) : idValue
   if (valueToInsert === _delete_) {
     // splice(undefined, 1) coerces to splice(0, 1) — deleting a nonexistent
     // id must be a no-op, not the silent removal of the first item
@@ -286,9 +244,9 @@ function byIdPath(
 }
 
 /**
- * The row an id segment (`idPath=value`) names, for a READ, for the proxy's
- * get trap. It and `getByPath` both find the row through `idSegmentIndex`, so
- * the two cannot disagree about which row an id means. The value is everything after
+ * The row an id segment (`idPath=value`) names, for a READ. The one reading of
+ * such a segment, shared by `getByPath` and the proxy's get trap so the two
+ * cannot disagree about which row an id means. The value is everything after
  * the FIRST `=`, so an id that contains one (base64 padding) stays whole. The
  * proxy split on every `=` and searched the array itself, and `[id=YWJj=]`
  * named the row whose id is `YWJj`.
@@ -319,37 +277,18 @@ function expectObject(obj: any): void {
  * `rows[abc]` added a property called `NaN`, and a delete of it removed row 0
  * (`splice(NaN, 1)`); `rows[-1]` deleted the last row. And each was a second
  * spelling of a row, which the agent surface's redaction and contract gates
- * (they compared spellings until 1.10.15) did not recognise: `read('list[ 0].pw')` returned
+ * (they compare spellings) did not recognise: `read('list[ 0].pw')` returned
  * the password that `read('list[0].pw')` withholds (#4312).
  *
  * The test is that the number prints back as the text it came from, which is
  * true of exactly one spelling per row.
  */
-export const arrayIndex = (part: string): number => {
+const arrayIndex = (part: string): number => {
   const index = parseInt(part, 10)
   return index >= 0 && String(index) === part ? index : -1
 }
 
-/**
- * One segment of a path as the engine read it: the container it was read
- * from, and the property key it used there (undefined when the segment names
- * nothing: a malformed index, a selector with no match). Recorded by
- * `getByPath` when it is handed an array, for the agent surface, which
- * compares places by these where it cannot compare spellings (board #4312;
- * `agent-places.ts` completes and compares them).
- */
-export interface PathStep {
-  parent: any
-  key: string | undefined
-  /** the segment's text, for a bracketed one */
-  part?: string
-}
-
-function getByPath(
-  obj: TosiObject | TosiArray,
-  path: string,
-  steps?: PathStep[]
-): any {
+function getByPath(obj: TosiObject | TosiArray, path: string): any {
   const parts = pathParts(path)
   let found: TosiObject | TosiArray | TosiScalar = obj
   let i, iMax, j, jMax
@@ -376,40 +315,20 @@ function getByPath(
         // (assertSafeLeafKey's rule, written inline: this is the hottest
         // loop in the library. byIdPath's `[=key]` read calls the function.)
         if (key === '__proto__') throw new UnsafePathError(key)
-        steps?.push({ parent: found, key })
         found = (found as TosiObject)[key]
       }
     } else {
-      // NO SHORTCUT FOR AN EMPTY CONTAINER. There was one, for anything whose
-      // `length` is 0, and it read `[=key]` as `found[Number(key)]` where the
-      // write (`setByPath` -> `byIdPath`) reads `found[key]`. Any object can
-      // have `length: 0`, so one write of `x.length = 0` made the agent
-      // surface's gates judge one place while the write landed on another:
-      // a declared action replaced, a contract skipped, a secret read
-      // (1.10.15 review, B2). An empty array needs no shortcut: a selector
-      // or an index over it reads undefined through the branches below.
-      if (part.includes('=')) {
-        const at = part.indexOf('=')
-        const idx = idSegmentIndex(
-          found as any[],
-          part.slice(0, at),
-          part.slice(at + 1)
-        )
-        steps?.push({
-          parent: found,
-          key: idx === undefined ? undefined : String(idx),
-          part,
-        })
-        found = (found as any)[idx]
+      if ((found as TosiArray).length === 0) {
+        found = (found as TosiArray)[Number(part.slice(1))]
+        if (part[0] !== '=') {
+          return undefined
+        }
+      } else if (part.includes('=')) {
+        found = byIdSegment(found as any[], part)
       } else {
         // a malformed index names no row (see arrayIndex). Not `found[-1]`:
         // that would read a property called "-1" if something had one
         j = arrayIndex(part)
-        steps?.push({
-          parent: found,
-          key: j === -1 ? undefined : String(j),
-          part,
-        })
         found = j === -1 ? undefined : (found as TosiArray)[j]
       }
     }

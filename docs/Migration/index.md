@@ -1,6 +1,6 @@
 # Upgrading and Migration
 
-<!--{ "pin": "bottom", "description": "Upgrading tosijs: the 1.10.15 agent-surface fix (its gates compare places, not spellings), the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component's own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." }-->
+<!--{ "pin": "bottom", "description": "Upgrading tosijs: the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component's own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." }-->
 
 In a nutshell:
 
@@ -12,39 +12,6 @@ In a nutshell:
 should be the module names.
 
 > Please [let me know](https://discord.gg/ramJ9rgky5) if there are any issues.
-
-# Upgrading to 1.10.15
-
-If you use the agent surface, its gates now compare the place a path reaches,
-not how it is spelled (tosijs#32 and #52). Anything that got through under
-another spelling is refused or withheld now. What you may notice:
-
-- **A secret reads `⟨secret⟩` under every spelling**: `app[=login].password`,
-  `rows.0.pw`, `rows[id=r1].pw` and `rows[label=work].pw` alike, also after
-  the rows are sorted. A secret field is withheld in **every row** of its
-  list, so `read('rows')` shows that field as `⟨secret⟩` in rows you never
-  bound to a password control, including rows a virtual list has not
-  rendered.
-- **A selector on a secret field is refused by every verb**:
-  `read('cards[pin=0917]')`, a `write()` or `call()` through it and an
-  `observe()` of it throw a refusal of kind `scope`, and a `when()` rejects
-  with one, whether or not the PIN is right. Name the row by index or by
-  another field.
-- **A declared action is one place**: `call('app[=checkout]')` calls it, and a
-  write over it is refused in every spelling, including through a row's id
-  (`write('rows[id=r1].go', x)` for an action declared as `rows[0].go`) and
-  by truncating the array that holds it (`write('rows.length', 0)`).
-- **A curated contract governs every spelling of its key**, and its
-  `check()` gets a proposal keyed by the key as the contract's `describe()`
-  spells it. A write is refused when it and a contract key both name a row
-  that is not there, and when `check()` changes state so that the write's
-  path no longer names the place it checked.
-- **`call()` runs the action after the surface's checks**, so a `read()` or
-  `write()` inside the action is checked against the state the action made.
-- **`changes()` leaves out an entry whose place has left scope.**
-- **`read()`, `when()` and `call()` read through the path engine**. For
-  `[=text]` on an array that means the property, as a write has always done,
-  not the item whose text is `text`.
 
 # Upgrading to 1.10.14
 

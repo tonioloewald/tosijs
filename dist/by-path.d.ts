@@ -15,7 +15,6 @@ declare function pathParts(path: string | PartArray): PartArray;
  * === 'object'` alone is true for null, and `new Proxy(null)` throws.
  */
 export declare const isContainer: (value: unknown) => boolean;
-export declare const withIdMapMemo: <T>(fn: () => T) => T;
 export declare class UnsafePathError extends Error {
     constructor(key: string);
 }
@@ -40,45 +39,15 @@ export declare function assertSafeKey(key: string): void;
  */
 export declare function assertSafeLeafKey(key: string): void;
 /**
- * The row an id segment (`idPath=value`) names, for a READ, for the proxy's
- * get trap. It and `getByPath` both find the row through `idSegmentIndex`, so
- * the two cannot disagree about which row an id means. The value is everything after
+ * The row an id segment (`idPath=value`) names, for a READ. The one reading of
+ * such a segment, shared by `getByPath` and the proxy's get trap so the two
+ * cannot disagree about which row an id means. The value is everything after
  * the FIRST `=`, so an id that contains one (base64 padding) stays whole. The
  * proxy split on every `=` and searched the array itself, and `[id=YWJj=]`
  * named the row whose id is `YWJj`.
  */
 export declare function byIdSegment(array: any[] | TosiObject, segment: string): any;
-/**
- * The row a bracket segment names, or -1 if it names none.
- *
- * AN INDEX IS `0`, OR DIGITS WITH NO LEADING ZERO. This was `parseInt(part,
- * 10)`, which takes the digits it finds and ignores the rest: `rows[1abc]`
- * was row 1, `rows[0x2]` was row 0, `rows[ 0]` was row 0. A write to
- * `rows[abc]` added a property called `NaN`, and a delete of it removed row 0
- * (`splice(NaN, 1)`); `rows[-1]` deleted the last row. And each was a second
- * spelling of a row, which the agent surface's redaction and contract gates
- * (they compared spellings until 1.10.15) did not recognise: `read('list[ 0].pw')` returned
- * the password that `read('list[0].pw')` withholds (#4312).
- *
- * The test is that the number prints back as the text it came from, which is
- * true of exactly one spelling per row.
- */
-export declare const arrayIndex: (part: string) => number;
-/**
- * One segment of a path as the engine read it: the container it was read
- * from, and the property key it used there (undefined when the segment names
- * nothing: a malformed index, a selector with no match). Recorded by
- * `getByPath` when it is handed an array, for the agent surface, which
- * compares places by these where it cannot compare spellings (board #4312;
- * `agent-places.ts` completes and compares them).
- */
-export interface PathStep {
-    parent: any;
-    key: string | undefined;
-    /** the segment's text, for a bracketed one */
-    part?: string;
-}
-declare function getByPath(obj: TosiObject | TosiArray, path: string, steps?: PathStep[]): any;
+declare function getByPath(obj: TosiObject | TosiArray, path: string): any;
 declare function setByPath(orig: TosiObject | TosiArray, path: string, val: any): boolean;
 declare function deleteByPath(orig: TosiObject, path: string): void;
 export { getByPath, setByPath, deleteByPath, pathParts };

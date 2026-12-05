@@ -64,38 +64,6 @@ ones most likely to be real, in particular:
   spelling. (One known residual, for READS: a path through an inherited
   `constructor`. See below.)
 
-### Disclosed in 1.10.15
-
-Fixed in 1.10.15, with the detail in `CHANGELOG.md`:
-
-- **The agent surface's gates compared the path as the caller spelled it**,
-  1.8.0 to 1.10.14 (tosijs#32 and #52). Any spelling of a place other than
-  the one its binding or declaration used got past secret redaction, a
-  declared action and both kinds of contract: `app[=login].password`,
-  `list[label=work]`, `rows.0.pw` for a field bound as `rows[0].pw`,
-  `users.42` for `users[42]`, a second binding under another spelling, and
-  writes such as `write('app[=checkout]', x)`. Every verb now enters through
-  one admission; every gate compares the place a path reaches at the moment
-  of the operation, not its text; reads and writes walk a path the same way,
-  so a write lands on the place the gates judged; and a `[field=value]`
-  selector on a secret field is refused by every verb.
-
-Known and still open, so not news if you find them:
-
-- **A declared action or contract key named by a row selector**
-  (`rows[id=r1].go`) protects nothing once that row's id changes, and an
-  agent with `write: true` can change it. Integrity only: a function can be
-  replaced by data (board #4749).
-- **A read through an inherited `constructor`** returns the built-in
-  constructor, and from it the prototype (`boxed.x.constructor.prototype.value`).
-  Writes through the proxy are refused; the hand-out is to code that mutates
-  what it read.
-- **A write to a parent path skips an inline contract** on a field beneath
-  it: `agent.write('app.form', {...})` where an element binds `app.form.level`
-  with a contract.
-
-A route outside these is a bug worth reporting.
-
 ### Disclosed in 1.10.14
 
 Fixed in 1.10.14, with the detail in `CHANGELOG.md`:
@@ -104,6 +72,35 @@ Fixed in 1.10.14, with the detail in `CHANGELOG.md`:
   with `parseInt`, so `agent.read('rows[ 0].pw')` returned a secret that
   `rows[0].pw` withholds (1.8.0 to 1.10.13), and in any app `rows[0x2] = x`
   wrote row 0. An index is plain digits now; anything else names no row.
+
+Known and still open, so not news if you find them:
+
+- **The agent surface's gates compare the path as the caller spelled it**,
+  1.8.0 to 1.10.14 (tosijs#32 and #52). The rule: a place named by a
+  different spelling from the one its binding or declaration used gets past
+  the gates in `read()`, `describe()`, `changes()` and `write()`. That holds
+  for an index, a dotted index, an id selector, `[=key]` and any
+  `[prop=value]` selector, in either direction, whether or not the list has
+  an `idPath`. Examples: `app[=login].password`; `list[label=work]`;
+  `rows.0.pw` or `rows[id=r1].pw` where the binding spells `rows[0].pw`, also
+  after a sort or an id edit; `users.42.password` where it spells
+  `users[42]`; a selector on the secret field (`cards[pin=0917]`) that
+  answers whether a guess is right; `describe()` through a second element
+  bound under another spelling; `changes()` under a row's id spelling after
+  the rows move; `write('app[=checkout]', x)` and `write('rows[id=r1].go', x)`
+  over a declared action; `write('app.gate[=level]', x)` past an inline
+  contract. A fix that resolved every spelling to one string was reverted
+  before the 1.10.14 tag, because its review found it opened worse routes
+  (`CHANGELOG.md`, 1.10.14).
+- **A read through an inherited `constructor`** returns the built-in
+  constructor, and from it the prototype (`boxed.x.constructor.prototype.value`).
+  Writes through the proxy are refused; the hand-out is to code that mutates
+  what it read.
+- **A write to a parent path skips an inline contract** on a field beneath
+  it: `agent.write('app.form', {...})` where an element binds `app.form.level`
+  with a contract.
+
+A route outside these classes is a bug worth reporting.
 
 ### Disclosed in 1.10.13
 
