@@ -4,6 +4,32 @@ Newest first. **Facts, not analysis** — 3–6 bullets, five minutes. The whys 
 asked periodically, by the Tier 3 quarterly audit reading these across projects
 (`practices/releasing.md` step 10). Do not root-cause here.
 
+## 1.11.0 — 2026-12-05
+
+- **Went well:** the strip (#4795) took about 1,200 lines out of `agent.ts`
+  and 35 tests, made every bundle smaller (module −1,448 B gz, main −1,471 B),
+  lowered four budgets and the payload budget, and fixed two UI bugs the
+  hardening had caused (a password field in a `<label>` had no name; a button
+  holding a hidden input lost its text).
+- **Went well:** the full pre-minor review BLOCKed on B1, a light-DOM
+  component's password printed by `describe()`. The re-review found the same
+  shape had shipped through 1.10.15 in `<tosi-field type="password">`, and it
+  is disclosed in the CHANGELOG and SECURITY.md.
+- **Didn't:** I told the owner `<tosi-field type="password">` draws a text
+  input and filed tosijs-ui #4804. My probe ran in a background tab, where
+  rAF never fires and the field never rendered; I retracted the issue.
+- **Didn't:** the checklist asked for two doc-accuracy verdicts and a console
+  check, and I started the dev server without the tunnel. Three hours of waits
+  timed out unanswered and the owner waived it. A wait read through `| tail`
+  reported its timeout as exit 0, the same mistake 1.10.14 records, and an
+  `attest --verify` earlier in the cycle had done the same.
+- **Surprised:** tosijs#41's literal repro (a plain `div` bound over a
+  password field) is still not covered by `describe()`, as the docs say. My
+  plan said to close it as fixed; re-running the repro before writing the
+  close found the difference.
+- **Friction:** the dev server's build lock failed release-doctor's build and
+  browser lane mid-cycle, as in 1.10.14.
+
 ## 1.10.15 — 2026-12-05
 
 - **Went well:** the review cycle ended with an owner decision rather than a
