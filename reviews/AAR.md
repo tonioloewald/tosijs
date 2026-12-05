@@ -4,6 +4,27 @@ Newest first. **Facts, not analysis** — 3–6 bullets, five minutes. The whys 
 asked periodically, by the Tier 3 quarterly audit reading these across projects
 (`practices/releasing.md` step 10). Do not root-cause here.
 
+## 1.10.15 — 2026-12-05
+
+- **Went well:** the review cycle ended with an owner decision rather than a
+  fourth patch: "the agent surface is a user interface, not a security
+  layer". #4312 was reverted (e9970774), tosijs#32 and #52 closed as out of
+  scope, and SECURITY.md § Scope became the one list the docs point at.
+- **Went well:** what survived was in the engine: `getByPath` and `setByPath`
+  are one walk, pinned by a read-after-write differential over 20,000
+  distinct generated paths (4,871 land), red against 1.10.14's `by-path.ts`.
+- **Didn't:** the first generator claimed 20,000 paths and produced 347
+  distinct ones (an LCG taken `% n`); the review caught it (F2).
+- **Didn't:** the #4312 revert restored a stale agent-surface doc block that
+  promised a "planned fix"; the docs lens blocked on it a second time in the
+  cycle (F1), and the practices KB still told reviewers to demand place
+  comparison, which was this session's own earlier write-back (F3).
+- **Surprised:** the owner's checklist answer arrived after two one-hour waits
+  had timed out; it sat in the checklist file unread until the next status.
+- **Cycle:** yes. Three BLOCKs across the #4312 attempts, each from treating
+  the agent surface as an adversarial boundary; the cycle closed by deciding
+  the surface is not one, then stripping the hardening in 1.11.0 (#4795).
+
 ## 1.10.14 — 2026-12-04
 
 - **Went well:** the full review BLOCKed on two regressions inside the
