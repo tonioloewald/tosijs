@@ -17,8 +17,8 @@ tag, and the Security section says why.
 
 - **The agent surface is not an access-control layer over the path
   language** (tosijs#32 and #52, closed as out of scope). No code changes,
-  so no advisory: this records a scope that applies to every release with
-  an agent surface (1.8.0 onwards). The manifest is the control: keep
+  so no advisory. Affected: every release with an agent surface (1.8.0
+  onwards), which this scope statement now covers. The manifest is the control: keep
   sensitive data out of the state you expose. Its scope fails closed on any spelling a root was not declared in.
   Secret withholding, declared actions and inline contracts match the path as
   it was bound or declared, and another spelling of the same place is not
