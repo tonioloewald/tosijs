@@ -8,6 +8,15 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
 
 ## [Unreleased]
 
+### Added
+
+- **`'withheld'` is in `describe().version.capabilities`.** It announces
+  1.11.0's `valueWithheld` record field, so a reader can tell "this value was
+  not withheld" from "this version cannot say". 1.11.0 added the field
+  without the capability, which the rule above `AGENT_SURFACE_VERSION` asks
+  for; the surface version stays `1.0.0`, because an added optional field
+  does not change the shape (#4806).
+
 ### Fixed
 
 - **`describe()` names every event handler by the same scope rule.** A

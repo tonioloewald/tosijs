@@ -2707,6 +2707,10 @@ describe('a component that draws a password field (1.11.0)', () => {
     for (const id of ['b1-shadow', 'b1-hidden', 'b1-shell']) {
       expect(`${id}: ${byId(id)?.valueWithheld}`).toBe(`${id}: undefined`)
     }
+    // the field is additive, so it is announced by a capability, not a
+    // surface bump (#4806): a reader can tell "not withheld" from "too old
+    // to say"
+    expect(description.version.capabilities).toContain('withheld')
     // CONTROLS: a hidden input marks nothing outside itself, and a shell's
     // binding that does not carry the password stays visible
     expect(byId('b1-hidden')?.value).toBe(

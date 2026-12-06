@@ -344,7 +344,7 @@ export declare const AGENT_SURFACE_VERSION = "1.0.0";
  * `agent.version.capabilities.includes('bounds')` rather than inferring
  * from a version number — the whole point of tosijs#23.
  */
-export declare const AGENT_CAPABILITIES: readonly ["describe", "read", "write", "observe", "call", "changes", "when", "keys", "settled", "log", "bounds", "styles", "scope", "viewport", "structure", "aria", "validity", "contract", "components", "webmcp"];
+export declare const AGENT_CAPABILITIES: readonly ["describe", "read", "write", "observe", "call", "changes", "when", "keys", "settled", "log", "bounds", "styles", "scope", "viewport", "structure", "aria", "validity", "contract", "components", "webmcp", "withheld"];
 /**
  * What `settled()` CHECKS. Each is something tosijs itself queues or starts,
  * so it can know when it is done.

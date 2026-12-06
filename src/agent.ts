@@ -598,6 +598,7 @@ export const AGENT_CAPABILITIES = [
   'contract', // declared contracts in describe().contract
   'components', // per-component self-declaration (ComponentMap)
   'webmcp', // generated WebMCP tool set (auto-registered where hosted)
+  'withheld', // a record whose value alone was withheld says valueWithheld
 ] as const
 
 /**
