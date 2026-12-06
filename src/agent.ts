@@ -1749,21 +1749,22 @@ export function enableAgentInterface(
               // either: the element is still visibly interactive, so the
               // handler is reported as anonymous rather than by its path
               const names = Array.from(set as Set<any>, (h) => {
-                if (typeof h === 'string') {
-                  if (inScope(h)) {
+                // on() stores a proxy handler as its path; tosiPath() covers
+                // one put in the map some other way, so both meet the same
+                // scope rule
+                const path = typeof h === 'string' ? h : tosiPath(h)
+                if (path != null) {
+                  if (inScope(path)) {
                     anyHandlerInScope = true
-                    return h
+                    return path
                   }
                   return 'ƒ'
                 }
-                // on() normalizes proxies to paths at registration; this is
-                // defense for handlers registered around it. A raw function
-                // contributes its NAME as a breadcrumb when it has a real
-                // one ('ƒ addThing' — worth little under minification, but
-                // free) — prop-key artifacts (onClick, handleClick method
-                // shorthand) say nothing, so they stay plain 'ƒ'
-                const path = tosiPath(h)
-                if (path != null) return path
+                // A raw function contributes its NAME as a breadcrumb when it
+                // has a real one ('ƒ addThing' — worth little under
+                // minification, but free) — prop-key artifacts (onClick,
+                // handleClick method shorthand) say nothing, so they stay
+                // plain 'ƒ'
                 const name = (h as any)?.name
                 return name && !/^(on|handle)[A-Z]/.test(name)
                   ? `ƒ ${name}`

@@ -12,6 +12,7 @@ import { updates } from './path-listener'
 import { elements } from './elements'
 import { bind, on } from './bind'
 import { bindings } from './bindings'
+import { elementToHandlers } from './metadata'
 import { auditAccessibility } from './audit'
 
 let current: ReturnType<typeof enableAgentInterface> | undefined
@@ -1630,6 +1631,35 @@ describe('review round 2: the surface must not leak or lie', () => {
     expect(wiring.find((w) => w.id === 'scope-public')?.on?.click).toBe(
       'scopePub.noop'
     )
+  })
+
+  test('a handler stored as a proxy meets the same scope rule as a path (#4805)', async () => {
+    // on() stores a proxy handler as its path, so only a handler put in the
+    // map some other way is still a proxy here; it used to print its path
+    // with no scope check, on an element shown for an in-scope handler
+    const { proxyScopePub, proxyScopePriv } = tosi({
+      proxyScopePub: { go() {} },
+      proxyScopePriv: { wipe() {} },
+    })
+    await updates()
+    const btn = elements.button('mixed', { id: 'proxy-scope' })
+    elementToHandlers.set(btn, {
+      click: new Set([proxyScopePriv.wipe as any]),
+      focus: new Set(['proxyScopePub.go' as any]),
+    })
+    document.body.append(btn)
+    try {
+      const agent = (current = enableAgentInterface({
+        global: false,
+        expose: { roots: [proxyScopePub] },
+      }))
+      const wiring = agent.describe().wiring
+      expect(JSON.stringify(wiring)).not.toContain('proxyScopePriv')
+      const record = wiring.find((w) => w.id === 'proxy-scope')!
+      expect(record.on).toEqual({ click: 'ƒ', focus: 'proxyScopePub.go' })
+    } finally {
+      btn.remove()
+    }
   })
 
   test('B3: a password value is NEVER emitted — the affordance still is', async () => {

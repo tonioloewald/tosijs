@@ -97,19 +97,20 @@ the proxy).
 
 **Stripped in 1.11.0** (owner, 2026-12-05, board #4795: "All your suggestions
 … including versioning seem solid to me so consider this a go"). The hardening
-earlier reviews added on the theory that the surface was a boundary went:
-paths learned from the DOM and withheld from `read()`/`changes()`/`when()`
-as `⟨secret⟩`, the per-verb document sweep, shadow-crossing scans, text
-withheld because it rendered undeclared state, the scoped `settled()` window,
-`allowReads`, and the validator's `final` lock. About 1,200 lines of
-`agent.ts`. The decisions it took:
+earlier reviews added on the theory that the surface was a boundary went,
+about 1,200 lines of `agent.ts`; `CHANGELOG.md` [1.11.0] lists what changed.
+The decisions it took:
 
-1. **A manifest lists state and actions; the map shows the screen.** Under a
-   manifest an undeclared path never appears in `describe()` and every verb
-   refuses it, but links, contenteditable regions, components that declare a
-   contract, and text that renders undeclared state are on the map, as on
-   screen. This replaces "Unbound structural text is published under a
-   manifest" (b17d53d), which framed scope as withholding traceable text.
+1. **A manifest lists state and actions; the map shows the screen.** Scope
+   decides which paths are part of the interface; it does not withhold what
+   the page displays. Under a manifest an undeclared path never appears in
+   `describe()` and every verb refuses it, but links, contenteditable
+   regions, components that declare a contract, and text that renders
+   undeclared state are on the map, as on screen. The author's controls for
+   keeping displayed text off the map are `data-tosi-secret` and
+   `aria-hidden` (*Secrets*, `src/agent.ts`). This replaces "Unbound
+   structural text is published under a manifest" (b17d53d), which drew the
+   line at whether text could be traced to a path.
 2. **A component that draws a password field is masked on its host**,
    element-locally, with no path learned: a shadow-root component is treated
    as a password field, and a light-DOM one (the default mode) withholds only
@@ -124,17 +125,6 @@ withheld because it rendered undeclared state, the scoped `settled()` window,
    hosts can unregister a tool.
 5. **A minor, 1.11.0**, because `read`/`changes`/`when` return what they used
    to withhold. It supersedes #4793, which parked the question for 2.0.
-
-## Under a manifest, the map shows the screen (1.11.0)
-
-Scope decides which paths are part of the interface; it does not withhold
-what the page displays. A heading, a label or a mirror that renders
-undeclared state shows that text, as the screen does, and the undeclared
-PATH never appears (decision 1 above; this replaced b17d53d's "unbound
-structural text is published", which drew the line at whether text could be
-traced to a path). The author's controls for keeping displayed text off the
-map are `data-tosi-secret` and `aria-hidden`. Documented in *Secrets*
-(`src/agent.ts`).
 
 ## No `sideEffects` array in `package.json`
 

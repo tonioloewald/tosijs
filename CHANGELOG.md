@@ -6,6 +6,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 For releases before 1.6.0, see the git history (`git log`) and tags.
 
+## [Unreleased]
+
+### Fixed
+
+- **`describe()` names every event handler by the same scope rule.** A
+  handler held in the binding metadata as a proxy, rather than as the path
+  `on()` stores, printed its path under a manifest even when the path was
+  undeclared. No public API stores one that way, so this tidies a second copy
+  of the rule rather than closing a route an app could take (#4805).
+
 ## [1.11.0] - 2026-12-05
 
 The agent surface stops behaving like a security layer, because it is not

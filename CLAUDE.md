@@ -487,10 +487,8 @@ what the two attempts taught is general:
   when you claim a number**.
 - **Hardening that earlier reviews added to the agent surface was stripped
   in 1.11.0** (owner, 2026-12-05; board #4795; the decisions are in
-  `DECISIONS.md`): path learning, the `⟨secret⟩` sentinel, the per-verb
-  document sweep, the shadow-crossing scans, scope-withheld text, the scoped
-  `settled()`, `allowReads` and the validator's `final` lock (the CHANGELOG
-  has the list). It had also caused two UI bugs: a
+  `DECISIONS.md`, the list in `CHANGELOG.md` [1.11.0]). It had also caused
+  two UI bugs: a
   password field wrapped in a `<label>` had no name, and a button holding a
   hidden input lost its text. Before adding a guard there, ask whether it
   serves the interface (curation, what the screen shows) or treats the agent

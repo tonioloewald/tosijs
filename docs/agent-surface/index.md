@@ -236,13 +236,12 @@ channel.)
 
 > **`expose` lists state and actions; the map shows the screen** (1.11.0).
 > An undeclared path never appears in `describe()`, and every verb refuses
-> it. What an element renders is on the screen, so it is on the map: a link's
-> `href`, a contenteditable region's text, a component that declares a
-> contract, and a label or heading that renders undeclared state. A password
-> field, a hidden input and anything marked `data-tosi-secret` keep their
-> content off it, as a screen shows dots. (1.9.0 to 1.10.15 withheld all of
-> those under a manifest, treating the map as a disclosure channel; the agent
-> surface is a user interface, not a security layer.) `describe({ scope: el })`
+> it. What an element renders is on the screen, so it is on the map; what
+> `describe()` keeps off it, as a screen shows dots, is listed once, in the
+> Agent docs' *Secrets* section (`src/agent.ts`). (1.9.0 to 1.10.15 withheld
+> rendered text and links under a manifest, treating the map as a disclosure
+> channel; the agent surface is a user interface, not a security layer.)
+> `describe({ scope: el })`
 > remains the DOM knob for narrowing to a subtree.
 >
 > Two more facts worth stating plainly. `enableAgentInterface()` installs

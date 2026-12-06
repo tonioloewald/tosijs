@@ -722,3 +722,20 @@ test('no dependency is pinned to a local path', async () => {
   }
   expect(local).toEqual([])
 })
+
+test('zero runtime dependencies, as README says', async () => {
+  // A consumer installs every field below; devDependencies (where the
+  // `file:.` self-reference lives) they never see.
+  const { readFileSync } = await import('node:fs')
+  const pkg = JSON.parse(readFileSync(`${process.cwd()}/package.json`, 'utf8'))
+  const installed = [
+    'dependencies',
+    'peerDependencies',
+    'optionalDependencies',
+    'bundleDependencies',
+    'bundledDependencies',
+  ].flatMap((field) =>
+    Object.keys(pkg[field] ?? {}).map((name) => `${field}.${name}`)
+  )
+  expect(installed).toEqual([])
+})
