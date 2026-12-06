@@ -1,9 +1,11 @@
 <!-- as-of: 2026-12-06 | blog draft: WebMCP/Chrome status, who has shipped agent
      exposure (Cloudflare/Commerce.com, Shopify's Shop MCP, Angular), the
      WebAIM Million 2026 finding, and the measured size of the tosijs agent
-     surface (a small app built with and without it, tosijs 1.11.0). Sources
-     and detail: plan-and-prior-art.md § Prior art. Re-check all four before
-     publishing. -->
+     surface (a small app built with and without it, tosijs 1.11.0), set
+     beside the icon of a podcast app built on the same stack (Longtime
+     Listener's iOS build, 2026-12-06: its 1024px icon.png is 1,022,772 bytes
+     in Assets.car). Sources and detail: plan-and-prior-art.md § Prior art.
+     Re-check all five before publishing. -->
 
 <img alt="person on escooter using curb cut" src="https://firebasestorage.googleapis.com/v0/b/liquid-force-425209-g2.appspot.com/o/blog%2Fperson-on-escooter-using-curb-cut?alt=media&token=017c594f-58d2-4cbb-929f-f79ec7a245bd" style="width: 1174px; aspect-ratio: 1174 / 1174;">
 
@@ -112,4 +114,4 @@ Testing with `haltija`'s shipped native tier, and Chrome's own `executeTool` in 
 
 Writing DRY code around a single source of truth benefits everyone—not just the end users, but the engineers themselves. It means less work today, and less code to read, maintain, fix, and keep in sync tomorrow.
 
-The total cost to expose the information architecture of your app to agents in a form they can understand is **about 8.4kB gzipped**—or 13.8kB if you also ship the schematic renderer and the accessibility audit _(a small app built with and without it, tosijs 1.11.0, December 2026)_. A better UI architecture for humans turns out to enable a "curb cut" for agents that's almost free—and ultimately benefits all users.
+The total cost to expose the information architecture of your app to agents in a form they can understand is **about 8.4kB gzipped**—or 13.8kB if you also ship the schematic renderer and the accessibility audit _(a small app built with and without it, tosijs 1.11.0, December 2026)_. For scale: a podcast app we built on the same stack carries its 1024-pixel app icon at about 1MB, so the whole agent surface, audit and all, is a little over 1% of one icon. A better UI architecture for humans turns out to enable a "curb cut" for agents that's almost free—and ultimately benefits all users.
