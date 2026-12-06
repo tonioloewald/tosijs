@@ -36,13 +36,13 @@
   <meta property="og:description" content="Phases 0–5, open questions, and the prior-art survey: WebMCP, the window, and the unclaimed tosijs delta." />
   <meta property="og:url" content="https://tosijs.net/plan-and-prior-art/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Plan & Prior Art","description":"Phases 0–5, open questions, and the prior-art survey: WebMCP, the window, and the unclaimed tosijs delta.","url":"https://tosijs.net/plan-and-prior-art/","inLanguage":"en","dateModified":"2026-09-04T11:30:53+03:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Plan & Prior Art","description":"Phases 0–5, open questions, and the prior-art survey: WebMCP, the window, and the unclaimed tosijs delta.","url":"https://tosijs.net/plan-and-prior-art/","inLanguage":"en","dateModified":"2026-12-06T07:37:20.861Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"One User Interface","item":"https://tosijs.net/one-user-interface/"},{"@type":"ListItem","position":2,"name":"Plan & Prior Art","item":"https://tosijs.net/plan-and-prior-art/"}]}</script>
   <link rel="icon" href="favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="docs.json?v=0ee6b1440f83" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="docs.json?v=d3aba695827d" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="plan-and-prior-art.md">
 <h1 id="plan--prior-art">Plan &amp; Prior Art</h1>
 <!--{ "parent": "One User Interface", "order": 5, "description": "Phases 0–5, open questions, and the prior-art survey: WebMCP, the window, and the unclaimed tosijs delta." }-->
@@ -249,64 +249,81 @@ against the schema&#39;d surface, its shape is a public API. What&#39;s contract
 vs. incidental, and how the schema versions, should be decided <em>before</em> fifty
 tests depend on the accidental shape — much cheaper than after.</li>
 </ul>
-<h2 id="prior-art--the-window--all-facts-below-are-as-of-2026-08-21">Prior art &amp; the window — <strong>all facts below are as of 2026-08-21</strong></h2>
-<!-- as-of: 2026-08-21 | WebMCP spec + Chrome versions, who has shipped auto-exposure (Shopify/Cloudflare), competing derivation approaches, the five unclaimed-delta claims -->
+<h2 id="prior-art--the-window--all-facts-below-are-as-of-2026-12-06">Prior art &amp; the window — <strong>all facts below are as of 2026-12-06</strong></h2>
+<!-- as-of: 2026-12-06 | WebMCP spec + Chrome versions, who has shipped WebMCP for others' sites (Cloudflare, Commerce.com; Shopify unverified), competing derivation approaches, the WebAIM 2026 finding, the five unclaimed-delta claims -->
 
 <blockquote>
 <p><strong>This section is a snapshot, not a maintained page.</strong> Everything in it —
 browser versions, who has shipped what, which competitor exists — is
 external state we do not control and cannot generate, so it is stamped
 rather than promised. <strong>Do not read it as current; read it as dated.</strong> If
-the date is old and the answer matters, re-survey and re-stamp. It has
-already moved twice: the first survey was 2026-07-28, three and a half weeks
-before this one, and one of the five claims below had to be rewritten in
-that gap.</p>
+the date is old and the answer matters, re-survey and re-stamp. Facts here
+come from each party&#39;s own spec, docs, repo or blog; a claim found only in
+secondary coverage says so.</p>
 </blockquote>
 <ul>
-<li><strong>WebMCP</strong> (<code>document.modelContext</code>): a W3C WebML CG standard from Google +
-Microsoft, announced 2026-02-10; explainer first published August 2025,
-current Draft Community Group Report 2026-07-21. A <strong>public origin trial in
-Chrome 149</strong>; <code>navigator.modelContext</code> deprecated in Chrome 150 in favour of
-<code>document.modelContext</code>; <strong>Chrome 153</strong> withdraws a tool without cancelling
-in-flight executions. A page-registers-tools API.</li>
-<li><strong>Unregistration</strong> is <code>registerTool(tool, { signal })</code> + <code>controller.abort()</code>.
-Worth stating because we got it wrong: our adapter probed for a returned
-handle and for <code>unregisterTool</code>, found neither, and inferred the capability
-was missing — shipping register-once semantics and revoke-by-refusing-stub to
-compensate for a gap that did not exist. Now feature-probed and used.</li>
-<li><strong>Platform auto-exposure, from the platform layer.</strong> Shopify switched WebMCP
-on for every Liquid storefront (Hydrogen in developer preview) on 2026-08-05
-— catalog, cart, checkout, policy lookup, no merchant asked, opt out with
-<code>webMcp={false}</code>. Cloudflare followed on 08-06: any site behind Cloudflare,
-dashboard toggle, no redeploy. Read the mechanism before reading the threat:
-Cloudflare ships <strong>two pre-defined tool packs</strong> (Content Credentials, and a
-proxy to an existing server-side MCP server), Shopify ships <strong>commerce
-primitives it already knows</strong>. Neither derives anything from <em>your</em> app.</li>
-<li><strong>A declarative HTML API synthesizes tools from <code>&lt;form&gt;</code>s</strong> — annotate with
-<code>toolname</code> / <code>tooldescription</code> / <code>toolparamdescription</code> and the browser
-builds the tool. Forms only, and annotation is still declaration, but it is
-the first standards-track derivation.</li>
-<li><strong><code>webmcp-core</code></strong> (keak-ai): a <strong>build-time Playwright crawler</strong> — BFS the
-site, snapshot the DOM, record network calls, cluster them into tools, emit
-TS/React/HTML/JSON, across Next/React/Vue/Svelte/Astro/Shopify. The closest
-thing to &quot;derived&quot;, and its epistemic position is the point: it
-<strong>reconstructs</strong> intent from rendered output, exactly like a11y-tree
-scraping, moved to build time. Unannotated forms are guessed at from
-<code>aria-label</code> / <code>&lt;label&gt;</code> / headings.</li>
-<li><strong>Framework integrations, hand-registered per tool:</strong> <code>@mcp-b/react-webmcp</code>
-(a hook per tool, Zod schemas by hand); GoogleChromeLabs <code>use-webmcp-tool</code>.
-Angular&#39;s is <code>provideExperimentalWebMcpTools()</code>, experimental across all
-versions (&quot;APIs are subject to change even outside of major versions&quot;).
-Signal Forms auto-derive a JSON schema from the form&#39;s data model — <strong>per
-form, on opt-in</strong> via <code>experimentalWebMcpTool</code>. The most interesting prior
-art, and still scoped to forms.</li>
+<li><strong>WebMCP</strong> (<code>document.modelContext</code>): a Draft Community Group Report of the
+W3C Web Machine Learning Community Group, dated 4 December 2026, edited by
+engineers from Microsoft and Google; &quot;not a W3C Standard nor is it on the
+W3C Standards Track&quot;. The IDL puts <code>modelContext</code> on <code>Document</code> only
+(<code>[SecureContext]</code>). Chrome runs a <strong>public origin trial from Chrome 149</strong>
+and a local flag (<code>chrome://flags/#enable-webmcp-testing</code>); its docs give no
+stable milestone and name no other browser. Since <strong>Chrome 153</strong> a tool can
+be unregistered without cancelling in-flight executions; <code>outputSchema</code>
+arrived in Chrome 159 and <code>waitForToolsUntil()</code> in Chrome 160. A
+page-registers-tools API.</li>
+<li><strong>Unregistration</strong> is <code>registerTool(tool, { signal })</code> + <code>controller.abort()</code>;
+the spec has no <code>unregisterTool</code>. Worth stating because we got it wrong: our
+adapter probed for a returned handle and for <code>unregisterTool</code>, found
+neither, and inferred the capability was missing — shipping register-once
+semantics and revoke-by-refusing-stub to compensate for a gap that did not
+exist. Now feature-probed and used.</li>
+<li><strong>Platform exposure, from the edge.</strong> Cloudflare&#39;s developer preview
+(2026-08-06; its October post calls it a beta) lets any site on Cloudflare
+switch WebMCP on per domain in the dashboard, with no code and nothing
+changed at the origin: an HTML rewrite loads a bridge script that registers
+<strong>two pre-defined tool packs</strong>, Content Credentials (image provenance) and
+Site MCP Server (a proxy to the site&#39;s existing server-side MCP endpoint).
+On 2026-10-21 Cloudflare reported Commerce.com turning it on <strong>by default</strong>
+for almost 100,000 storefronts, with a per-merchant opt-out, using the proxy
+pack in front of Commerce.com&#39;s own MCP server. Read the mechanism before
+reading the threat: neither pack derives anything from <em>your</em> app.</li>
+<li><strong>Shopify</strong> ships its agent surface server-side: Shop MCP (2026-10-13:
+&quot;Add shopping and Shop Pay checkout to any agent&quot;), covering search, carts,
+checkout and orders across Shopify stores. Secondary coverage reports
+WebMCP tools on every Liquid storefront from 2026-08-05; Shopify&#39;s own docs
+and its October–December changelog do not mention WebMCP, so treat that as
+unverified.</li>
+<li><strong>A declarative HTML API synthesizes tools from <code>&lt;form&gt;</code>s</strong> (Chrome&#39;s docs;
+not in the spec&#39;s IDL) — annotate with <code>toolname</code> and <code>tooldescription</code>
+(both required), <code>toolparamdescription</code> per field and <code>toolautosubmit</code>, and
+the browser builds the tool. Forms only, and annotation is still
+declaration, but it is the first derivation a browser ships.</li>
+<li><strong><code>webmcp-core</code></strong> (keak-ai, GitHub; last updated 2026-03-03): a CLI and
+library that crawls a site with Playwright (BFS), snapshots the DOM, records
+network calls, clusters them into tools, and emits snippets, React hooks,
+HTML embeds, manifests, userscripts or YAML. The closest thing to
+&quot;derived&quot;, and its epistemic position is the point: it <strong>reconstructs</strong>
+intent from rendered output, exactly like a11y-tree scraping, moved ahead
+of time.</li>
+<li><strong>Framework integrations, hand-registered per tool:</strong> GoogleChromeLabs&#39;
+<code>use-webmcp-tool</code> (React, &quot;maintained by Chrome&quot;; a <code>useWebMCP()</code> hook per
+tool with a hand-written JSON Schema). Chrome&#39;s docs list experimental
+support in React, Angular and Vue. Angular&#39;s is
+<code>provideExperimentalWebMcpTools()</code> and <code>declareExperimentalWebMcpTool()</code>,
+both experimental; Signal Forms generate a JSON schema from the form&#39;s data
+model — <strong>per form, on opt-in</strong> via <code>experimentalWebMcpTool</code>, after
+<code>provideExperimentalWebMcpForms()</code>. The most interesting prior art, and
+still scoped to forms.</li>
 <li><strong>Playwright MCP / Operator / Computer Use / Mariner:</strong> a11y-tree + vision +
 synthesized input, impersonating the human user. <strong>Scope honesty:</strong> their
 value is working on <em>arbitrary</em> sites. This plan doesn&#39;t do that for free; it
 makes it unnecessary for apps you control. One external datum argues our
-side: accessibility surveys in 2026 report the structure agents depend on
-getting worse for the first time in six years — a11y-tree scraping is
-building on subsiding ground.</li>
+side: the WebAIM Million 2026 (top million home pages, February 2026) found
+detected errors up 10.1% to 56.1 per page, &quot;reversing a trend of small
+improvements each of the previous 6 years&quot;, with more unlabelled inputs and
+skipped heading levels even as landmarks spread — a11y-tree scraping is
+building on uneven ground.</li>
 <li><strong>Phoenix LiveView / Hotwire:</strong> real prior art for the inversion (app lives
 server-side, DOM is a projection) — but opaque process state, no agent
 interface, one embodiment.</li>
@@ -318,14 +335,16 @@ surface is its runtime sibling.</li>
 <p><strong>What remains unclaimed — the tosijs delta:</strong></p>
 <ol>
 <li><strong>State, not just tools.</strong> The spec confirms it: WebMCP is tools-only, with
-no MCP <code>resources</code> and no readable/writable state. Its own open questions
-list multimodal I/O, <code>outputSchema</code> and service workers — state is not among
-them. Nobody exposes a path-addressable, writable, observable model.</li>
+no MCP <code>resources</code> and no readable/writable state. Its issues index covers
+event coalescing, tool readiness, titles, opaque origins and execution
+across documents — state is not among them. Nobody exposes a
+path-addressable, writable, observable model.</li>
 <li><strong>Derived from records you already hold — not declared, annotated, packed or
-crawled.</strong> The blunt version of this claim (&quot;everyone hand-registers&quot;) died
-between the two surveys, and the replacement is sharper. The question is
-<em>where the knowledge comes from</em>:<ul>
-<li>platform packs (Shopify, Cloudflare) know <strong>their</strong> domain, not your app;</li>
+crawled.</strong> The blunt version of this claim (&quot;everyone hand-registers&quot;) is
+false, and the accurate one is sharper. The question is <em>where the
+knowledge comes from</em>:<ul>
+<li>platform packs and platform servers (Cloudflare&#39;s packs, Shopify&#39;s Shop
+MCP) know <strong>their</strong> domain, not your app;</li>
 <li>the declarative API and Angular&#39;s Signal Forms derive from <strong>a declaration
 written for that purpose</strong> — an attribute, an opt-in flag — and only for
 forms;</li>
@@ -340,15 +359,15 @@ read.</li>
 <li><strong>One-truth propagation.</strong> An agent write updates the human&#39;s UI because
 both observe the same registry. Every integration surveyed routes through a
 tool <code>execute()</code> and relies on the author to remember to sync.</li>
-<li><strong>Push observation.</strong> The only event in the API is <code>toolchange</code> — the <em>tool
-list</em> changed, not the <em>state</em>. <code>observe(path)</code> remains a channel nobody
+<li><strong>Push observation.</strong> The API&#39;s events are <code>toolchange</code> (the <em>tool list</em>
+changed) and <code>toolactivated</code> / <code>toolcancel</code> (a tool ran or was cancelled);
+none reports a change of <em>state</em>. <code>observe(path)</code> remains a channel nobody
 offers.</li>
 <li><strong>Embodiment independence.</strong> Headless app + vended UI has no equivalent in
 the agent-web space.</li>
 </ol>
 <p><strong>On the curb-cut framing itself:</strong> it is no longer novel — the a11y tree as
-the thing agents read is now a mainstream observation, down to a W3C CG
-document disambiguating &quot;WAI-ARIA&quot; from &quot;Agent-ARIA&quot;. Claim the <strong>mechanism</strong>,
+the thing agents read is now a common observation. Claim the <strong>mechanism</strong>,
 not the metaphor. What is ours is that the surface is derived from the
 framework&#39;s own records and therefore <strong>prosecutes</strong> a11y defects rather than
 absorbing them — <code>auditAccessibility</code> over the same map, <code>contract.role</code> and
@@ -418,8 +437,8 @@ wiring, which means the failure mode is not &quot;the description went stale&quo
 <p>Two consequences follow structurally, not from being ahead:</p>
 <ul>
 <li><strong>Consumption-level decays; intention-level cannot.</strong> Anything downstream of
-rendered output rests on an artifact that is, by the 2026 accessibility
-surveys, getting <em>worse</em> for the first time in six years. Records read from
+rendered output rests on an artifact that is, by the WebAIM Million 2026,
+getting <em>worse</em> after six years of small improvements. Records read from
 bindings cannot drift from the app, because the app stops working if they do.</li>
 <li><strong>Only intention-level can PROSECUTE defects.</strong> A scraper inherits whatever
 a11y sins the DOM contains; it has nothing to compare them against. Holding
@@ -432,7 +451,8 @@ prosecutes them&quot;, and it is the curb-cut claim in its strongest form: not
 the mechanism that finds the a11y bugs.</em></li>
 </ul>
 <p><strong>Strategic consequence.</strong> Targeting WebMCP first was right and is now clearly
-right — a real origin trial with default-on deployments, not a proposal. But
+right — a real origin trial, and a default-on deployment at scale
+(Commerce.com&#39;s storefronts, through Cloudflare), not a proposal. But
 the window narrowed: &quot;derived agent surface&quot; is being approached from the
 platform layer, the markup layer and the crawler layer at once. None of them
 reach the app&#39;s own records, and that is the defensible ground — so the framing

@@ -1,7 +1,9 @@
-<!-- as-of: 2026-08-21 | blog draft: WebMCP/Chrome status, who has shipped agent
-     exposure (Shopify/Cloudflare/Angular/crawlers), the "a11y structure got
-     worse for the first time in six years" survey finding, and the measured
-     size of the tosijs agent surface. Re-check all five before publishing. -->
+<!-- as-of: 2026-12-06 | blog draft: WebMCP/Chrome status, who has shipped agent
+     exposure (Cloudflare/Commerce.com, Shopify's Shop MCP, Angular), the
+     WebAIM Million 2026 finding, and the measured size of the tosijs agent
+     surface (a small app built with and without it, tosijs 1.11.0). Sources
+     and detail: plan-and-prior-art.md § Prior art. Re-check all four before
+     publishing. -->
 
 <img alt="person on escooter using curb cut" src="https://firebasestorage.googleapis.com/v0/b/liquid-force-425209-g2.appspot.com/o/blog%2Fperson-on-escooter-using-curb-cut?alt=media&token=017c594f-58d2-4cbb-929f-f79ec7a245bd" style="width: 1174px; aspect-ratio: 1174 / 1174;">
 
@@ -21,7 +23,7 @@ Most agents still interact with browsers through Playwright scripts, CDP, or vis
 
 If you've ever tried to extract semantics from the DOM via the console, you know it's a nightmare. This is why tools like my [haltija](https://www.npmjs.com/package/haltija) library exist: to help agents translate what's displayed into highly optimized tokens. But it's still fundamentally a hack. You are forcing the agent to play text-based archaeology on a rendered page.
 
-The industry noticed. **WebMCP**—a W3C proposal from Google and Microsoft—lets a page hand agents typed, callable tools directly, and it's real: a public Chrome origin trial, `document.modelContext`, default-on across Shopify storefronts and any site behind Cloudflare.
+The industry noticed. **WebMCP**—a draft from a W3C community group, edited by people at Google and Microsoft—lets a page hand agents typed, callable tools directly, and it's real: a public Chrome origin trial, `document.modelContext`, a one-switch option for any site behind Cloudflare, and on by default across some 100,000 Commerce.com storefronts.
 
 So the interesting question is no longer _should the page tell the agent what's possible_. That argument is over. The question is **where that description comes from, and what it costs to keep true.**
 
@@ -64,7 +66,7 @@ Because `tosijs` has this internal map, it can draw a schematic map of the app�
 
 Everyone is converging on the same instinct from different directions.
 
-**Cloudflare** takes what it can _see_ of your site and turns it into something an agent finds easier to comprehend. **Shopify** actually solved it for their case—every storefront gets catalog, cart and checkout, no merchant asked—but that's Shopify's domain model, not yours, and it stops describing reality the moment a merchant customizes hard enough. **Angular** takes the usual approach: more boilerplate, one opt-in at a time.
+**Cloudflare** bolts ready-made tool packs onto your pages at the edge—image provenance checks, or a proxy to an MCP server you already run. **Shopify** actually solved it for their case—its Shop MCP gives any agent catalog search, carts and checkout across Shopify stores—but that's Shopify's domain model, not yours, and it stops describing reality the moment a merchant customizes hard enough. **Angular** takes the usual approach: more boilerplate, one opt-in at a time.
 
 All of this beats hand-writing a tool per button. But every one of them is a _second artifact_—another description of your app, maintained beside it. It's the difference between adding online help and fixing your user interface.
 
@@ -80,7 +82,7 @@ Instead of making the agent scrape the DOM, calling `enableAgentInterface()` exp
 
 <img alt="tosiAgent creating schematics" src="https://firebasestorage.googleapis.com/v0/b/liquid-force-425209-g2.appspot.com/o/blog%2FtosiAgent-creating-schematics?alt=media&token=a1ecbed0-2a51-4d4c-8d5c-b40f682a49bf" style="width: 678px; aspect-ratio: 678 / 324;">
 
-Nothing is exposed until you ask — literally: a bare `enableAgentInterface()` describes an empty app and refuses every path, telling you how to open it. Production is an allowlist—you name the state roots and actions an agent may touch, and a manifest scopes what can be _seen_; letting an agent _change_ things is a separate, explicit grant. Point a schema at those roots and refusals come back with reasons, which is what an agent actually needs to correct itself.
+Nothing is exposed until you ask — literally: a bare `enableAgentInterface()` describes an empty app and refuses every path, telling you how to open it. Production is an allowlist—you name the state roots and actions an agent may read and call, and a path you didn't name never appears; letting an agent _change_ state is a separate, explicit grant. Point a schema at those roots and refusals come back with reasons, which is what an agent actually needs to correct itself.
 
 Agents don't need to _guess_ where to click, take screenshots, or mine the DOM. They receive a diagram of what the application _is_ (the wiring diagram) and (if you provide it) a curated map (the floor plan). The browser stops being a display output that an agent has to hack its way into, and becomes a structured, interactive partner.
 
@@ -96,7 +98,7 @@ That audit is only possible because the map holds _both sides_—what you declar
 
 So this isn't "we remembered to think about accessibility too." The mechanism that serves agents _is_ the mechanism that finds the accessibility bugs. Same records, same pass.
 
-Which matters more than it used to, because accessibility is currently _losing_. Surveys this year report page structure getting worse for the first time in six years—and that same structure is what agents read. So the curb cut cuts both ways: semantics stop being a compliance checkbox somebody defers, and become load-bearing for a feature the business actually wants. Two reasons to fix it instead of one. Then the library has to hold up its end and make the fix cheap—declare a role and a description once on a component and they materialize as real ARIA, and the audit tells you which ones you still owe.
+Which matters more than it used to, because accessibility is currently _losing_. This year's WebAIM Million found detected accessibility errors on the top million home pages up 10%, reversing six years of small improvements, with more unlabelled inputs and skipped heading levels—and that same structure is what agents read. So the curb cut cuts both ways: semantics stop being a compliance checkbox somebody defers, and become load-bearing for a feature the business actually wants. Two reasons to fix it instead of one. Then the library has to hold up its end and make the fix cheap—declare a role and a description once on a component and they materialize as real ARIA, and the audit tells you which ones you still owe.
 
 Instead of doing extra, siloed work to support agents, the work pays dividends across the board.
 
@@ -110,4 +112,4 @@ Testing with `haltija`'s shipped native tier, and Chrome's own `executeTool` in 
 
 Writing DRY code around a single source of truth benefits everyone—not just the end users, but the engineers themselves. It means less work today, and less code to read, maintain, fix, and keep in sync tomorrow.
 
-The total cost to expose the information architecture of your app to agents in a form they can understand is **about 6.7kB gzipped**—or 10.6kB if you also ship the schematic renderer and the accessibility audit _(measured against tosijs 1.8.0, August 2026)_. A better UI architecture for humans turns out to enable a "curb cut" for agents that's almost free—and ultimately benefits all users.
+The total cost to expose the information architecture of your app to agents in a form they can understand is **about 8.4kB gzipped**—or 13.8kB if you also ship the schematic renderer and the accessibility audit _(a small app built with and without it, tosijs 1.11.0, December 2026)_. A better UI architecture for humans turns out to enable a "curb cut" for agents that's almost free—and ultimately benefits all users.

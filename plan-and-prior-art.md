@@ -184,63 +184,80 @@ the eval lane should treat as a variable, not a constant.
   vs. incidental, and how the schema versions, should be decided _before_ fifty
   tests depend on the accidental shape — much cheaper than after.
 
-## Prior art & the window — **all facts below are as of 2026-08-21**
+## Prior art & the window — **all facts below are as of 2026-12-06**
 
-<!-- as-of: 2026-08-21 | WebMCP spec + Chrome versions, who has shipped auto-exposure (Shopify/Cloudflare), competing derivation approaches, the five unclaimed-delta claims -->
+<!-- as-of: 2026-12-06 | WebMCP spec + Chrome versions, who has shipped WebMCP for others' sites (Cloudflare, Commerce.com; Shopify unverified), competing derivation approaches, the WebAIM 2026 finding, the five unclaimed-delta claims -->
 
 > **This section is a snapshot, not a maintained page.** Everything in it —
 > browser versions, who has shipped what, which competitor exists — is
 > external state we do not control and cannot generate, so it is stamped
 > rather than promised. **Do not read it as current; read it as dated.** If
-> the date is old and the answer matters, re-survey and re-stamp. It has
-> already moved twice: the first survey was 2026-07-28, three and a half weeks
-> before this one, and one of the five claims below had to be rewritten in
-> that gap.
+> the date is old and the answer matters, re-survey and re-stamp. Facts here
+> come from each party's own spec, docs, repo or blog; a claim found only in
+> secondary coverage says so.
 
-- **WebMCP** (`document.modelContext`): a W3C WebML CG standard from Google +
-  Microsoft, announced 2026-02-10; explainer first published August 2025,
-  current Draft Community Group Report 2026-07-21. A **public origin trial in
-  Chrome 149**; `navigator.modelContext` deprecated in Chrome 150 in favour of
-  `document.modelContext`; **Chrome 153** withdraws a tool without cancelling
-  in-flight executions. A page-registers-tools API.
-- **Unregistration** is `registerTool(tool, { signal })` + `controller.abort()`.
-  Worth stating because we got it wrong: our adapter probed for a returned
-  handle and for `unregisterTool`, found neither, and inferred the capability
-  was missing — shipping register-once semantics and revoke-by-refusing-stub to
-  compensate for a gap that did not exist. Now feature-probed and used.
-- **Platform auto-exposure, from the platform layer.** Shopify switched WebMCP
-  on for every Liquid storefront (Hydrogen in developer preview) on 2026-08-05
-  — catalog, cart, checkout, policy lookup, no merchant asked, opt out with
-  `webMcp={false}`. Cloudflare followed on 08-06: any site behind Cloudflare,
-  dashboard toggle, no redeploy. Read the mechanism before reading the threat:
-  Cloudflare ships **two pre-defined tool packs** (Content Credentials, and a
-  proxy to an existing server-side MCP server), Shopify ships **commerce
-  primitives it already knows**. Neither derives anything from _your_ app.
-- **A declarative HTML API synthesizes tools from `<form>`s** — annotate with
-  `toolname` / `tooldescription` / `toolparamdescription` and the browser
-  builds the tool. Forms only, and annotation is still declaration, but it is
-  the first standards-track derivation.
-- **`webmcp-core`** (keak-ai): a **build-time Playwright crawler** — BFS the
-  site, snapshot the DOM, record network calls, cluster them into tools, emit
-  TS/React/HTML/JSON, across Next/React/Vue/Svelte/Astro/Shopify. The closest
-  thing to "derived", and its epistemic position is the point: it
-  **reconstructs** intent from rendered output, exactly like a11y-tree
-  scraping, moved to build time. Unannotated forms are guessed at from
-  `aria-label` / `<label>` / headings.
-- **Framework integrations, hand-registered per tool:** `@mcp-b/react-webmcp`
-  (a hook per tool, Zod schemas by hand); GoogleChromeLabs `use-webmcp-tool`.
-  Angular's is `provideExperimentalWebMcpTools()`, experimental across all
-  versions ("APIs are subject to change even outside of major versions").
-  Signal Forms auto-derive a JSON schema from the form's data model — **per
-  form, on opt-in** via `experimentalWebMcpTool`. The most interesting prior
-  art, and still scoped to forms.
+- **WebMCP** (`document.modelContext`): a Draft Community Group Report of the
+  W3C Web Machine Learning Community Group, dated 4 December 2026, edited by
+  engineers from Microsoft and Google; "not a W3C Standard nor is it on the
+  W3C Standards Track". The IDL puts `modelContext` on `Document` only
+  (`[SecureContext]`). Chrome runs a **public origin trial from Chrome 149**
+  and a local flag (`chrome://flags/#enable-webmcp-testing`); its docs give no
+  stable milestone and name no other browser. Since **Chrome 153** a tool can
+  be unregistered without cancelling in-flight executions; `outputSchema`
+  arrived in Chrome 159 and `waitForToolsUntil()` in Chrome 160. A
+  page-registers-tools API.
+- **Unregistration** is `registerTool(tool, { signal })` + `controller.abort()`;
+  the spec has no `unregisterTool`. Worth stating because we got it wrong: our
+  adapter probed for a returned handle and for `unregisterTool`, found
+  neither, and inferred the capability was missing — shipping register-once
+  semantics and revoke-by-refusing-stub to compensate for a gap that did not
+  exist. Now feature-probed and used.
+- **Platform exposure, from the edge.** Cloudflare's developer preview
+  (2026-08-06; its October post calls it a beta) lets any site on Cloudflare
+  switch WebMCP on per domain in the dashboard, with no code and nothing
+  changed at the origin: an HTML rewrite loads a bridge script that registers
+  **two pre-defined tool packs**, Content Credentials (image provenance) and
+  Site MCP Server (a proxy to the site's existing server-side MCP endpoint).
+  On 2026-10-21 Cloudflare reported Commerce.com turning it on **by default**
+  for almost 100,000 storefronts, with a per-merchant opt-out, using the proxy
+  pack in front of Commerce.com's own MCP server. Read the mechanism before
+  reading the threat: neither pack derives anything from _your_ app.
+- **Shopify** ships its agent surface server-side: Shop MCP (2026-10-13:
+  "Add shopping and Shop Pay checkout to any agent"), covering search, carts,
+  checkout and orders across Shopify stores. Secondary coverage reports
+  WebMCP tools on every Liquid storefront from 2026-08-05; Shopify's own docs
+  and its October–December changelog do not mention WebMCP, so treat that as
+  unverified.
+- **A declarative HTML API synthesizes tools from `<form>`s** (Chrome's docs;
+  not in the spec's IDL) — annotate with `toolname` and `tooldescription`
+  (both required), `toolparamdescription` per field and `toolautosubmit`, and
+  the browser builds the tool. Forms only, and annotation is still
+  declaration, but it is the first derivation a browser ships.
+- **`webmcp-core`** (keak-ai, GitHub; last updated 2026-03-03): a CLI and
+  library that crawls a site with Playwright (BFS), snapshots the DOM, records
+  network calls, clusters them into tools, and emits snippets, React hooks,
+  HTML embeds, manifests, userscripts or YAML. The closest thing to
+  "derived", and its epistemic position is the point: it **reconstructs**
+  intent from rendered output, exactly like a11y-tree scraping, moved ahead
+  of time.
+- **Framework integrations, hand-registered per tool:** GoogleChromeLabs'
+  `use-webmcp-tool` (React, "maintained by Chrome"; a `useWebMCP()` hook per
+  tool with a hand-written JSON Schema). Chrome's docs list experimental
+  support in React, Angular and Vue. Angular's is
+  `provideExperimentalWebMcpTools()` and `declareExperimentalWebMcpTool()`,
+  both experimental; Signal Forms generate a JSON schema from the form's data
+  model — **per form, on opt-in** via `experimentalWebMcpTool`, after
+  `provideExperimentalWebMcpForms()`. The most interesting prior art, and
+  still scoped to forms.
 - **Playwright MCP / Operator / Computer Use / Mariner:** a11y-tree + vision +
   synthesized input, impersonating the human user. **Scope honesty:** their
   value is working on _arbitrary_ sites. This plan doesn't do that for free; it
   makes it unnecessary for apps you control. One external datum argues our
-  side: accessibility surveys in 2026 report the structure agents depend on
-  getting worse for the first time in six years — a11y-tree scraping is
-  building on subsiding ground.
+  side: the WebAIM Million 2026 (top million home pages, February 2026) found
+  detected errors up 10.1% to 56.1 per page, "reversing a trend of small
+  improvements each of the previous 6 years", with more unlabelled inputs and
+  skipped heading levels even as landmarks spread — a11y-tree scraping is
+  building on uneven ground.
 - **Phoenix LiveView / Hotwire:** real prior art for the inversion (app lives
   server-side, DOM is a projection) — but opaque process state, no agent
   interface, one embodiment.
@@ -252,14 +269,16 @@ the eval lane should treat as a variable, not a constant.
 **What remains unclaimed — the tosijs delta:**
 
 1. **State, not just tools.** The spec confirms it: WebMCP is tools-only, with
-   no MCP `resources` and no readable/writable state. Its own open questions
-   list multimodal I/O, `outputSchema` and service workers — state is not among
-   them. Nobody exposes a path-addressable, writable, observable model.
+   no MCP `resources` and no readable/writable state. Its issues index covers
+   event coalescing, tool readiness, titles, opaque origins and execution
+   across documents — state is not among them. Nobody exposes a
+   path-addressable, writable, observable model.
 2. **Derived from records you already hold — not declared, annotated, packed or
-   crawled.** The blunt version of this claim ("everyone hand-registers") died
-   between the two surveys, and the replacement is sharper. The question is
-   _where the knowledge comes from_:
-   - platform packs (Shopify, Cloudflare) know **their** domain, not your app;
+   crawled.** The blunt version of this claim ("everyone hand-registers") is
+   false, and the accurate one is sharper. The question is _where the
+   knowledge comes from_:
+   - platform packs and platform servers (Cloudflare's packs, Shopify's Shop
+     MCP) know **their** domain, not your app;
    - the declarative API and Angular's Signal Forms derive from **a declaration
      written for that purpose** — an attribute, an opt-in flag — and only for
      forms;
@@ -272,15 +291,15 @@ the eval lane should treat as a variable, not a constant.
 3. **One-truth propagation.** An agent write updates the human's UI because
    both observe the same registry. Every integration surveyed routes through a
    tool `execute()` and relies on the author to remember to sync.
-4. **Push observation.** The only event in the API is `toolchange` — the _tool
-   list_ changed, not the _state_. `observe(path)` remains a channel nobody
+4. **Push observation.** The API's events are `toolchange` (the _tool list_
+   changed) and `toolactivated` / `toolcancel` (a tool ran or was cancelled);
+   none reports a change of _state_. `observe(path)` remains a channel nobody
    offers.
 5. **Embodiment independence.** Headless app + vended UI has no equivalent in
    the agent-web space.
 
 **On the curb-cut framing itself:** it is no longer novel — the a11y tree as
-the thing agents read is now a mainstream observation, down to a W3C CG
-document disambiguating "WAI-ARIA" from "Agent-ARIA". Claim the **mechanism**,
+the thing agents read is now a common observation. Claim the **mechanism**,
 not the metaphor. What is ours is that the surface is derived from the
 framework's own records and therefore **prosecutes** a11y defects rather than
 absorbing them — `auditAccessibility` over the same map, `contract.role` and
@@ -330,8 +349,8 @@ wiring, which means the failure mode is not "the description went stale" but
 Two consequences follow structurally, not from being ahead:
 
 - **Consumption-level decays; intention-level cannot.** Anything downstream of
-  rendered output rests on an artifact that is, by the 2026 accessibility
-  surveys, getting _worse_ for the first time in six years. Records read from
+  rendered output rests on an artifact that is, by the WebAIM Million 2026,
+  getting _worse_ after six years of small improvements. Records read from
   bindings cannot drift from the app, because the app stops working if they do.
 - **Only intention-level can PROSECUTE defects.** A scraper inherits whatever
   a11y sins the DOM contains; it has nothing to compare them against. Holding
@@ -344,7 +363,8 @@ Two consequences follow structurally, not from being ahead:
   the mechanism that finds the a11y bugs._
 
 **Strategic consequence.** Targeting WebMCP first was right and is now clearly
-right — a real origin trial with default-on deployments, not a proposal. But
+right — a real origin trial, and a default-on deployment at scale
+(Commerce.com's storefronts, through Cloudflare), not a proposal. But
 the window narrowed: "derived agent surface" is being approached from the
 platform layer, the markup layer and the crawler layer at once. None of them
 reach the app's own records, and that is the defensible ground — so the framing
