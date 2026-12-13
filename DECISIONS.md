@@ -140,6 +140,14 @@ break only where compatibility preserves a design error. Exception: the
 contract API is explicitly in flux (see CLAUDE.md). Inventory: archive § "2.0 —
 THE PURGE INVENTORY".
 
+**Breaking towards correct does not wait** (owner, 2026-12-13, #5320): "I
+think breaking towards correct is always acceptable if well documented." A
+fix that makes the library do what its docs promise lands in 1.x, even when
+someone could depend on the wrong behaviour. Well documented means the
+CHANGELOG entry says what you used to get, what you get now and what to write
+instead, and `Migration.md` carries it for the release. What waits for 2.0 is
+removing spellings that work, not correcting behaviour that doesn't.
+
 A new deprecation warning is not free either (owner, 2026-12-04, #4328). It
 lands in someone else's console for a spelling that still works. So the
 duplicate spellings the lean plan's Phase 2 removes get no 1.x warning and no

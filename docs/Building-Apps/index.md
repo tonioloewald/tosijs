@@ -342,10 +342,15 @@ Note the bare `hidden: app.loaded` — when you pass a proxy value as any
 element property, tosijs detects it and creates a live binding automatically.
 No `bind: { value, binding }` needed for simple property mappings.
 
-Bindings to paths that don't exist yet are safe — they render as empty/blank
-until data arrives. No `TypeError: cannot read property of undefined`.
+Bindings to paths that don't exist yet are safe, at any depth — they render
+as empty/blank until data arrives. No `TypeError: cannot read property of undefined`.
 The proxy intercepts the access; tosijs simply waits for the path to
-materialize before firing the first update.
+materialize before firing the first update. So a view of an optional record
+can bind `request.seller.name` whether or not this request has a `seller`.
+
+A missing path still gives you a proxy, and a proxy is always truthy, so ask
+whether the data is there with `.value`: `request.seller.value == null`, not
+`!request.seller`.
 
 ### `observe()` is for side effects, not rendering
 

@@ -1,6 +1,6 @@
 # Upgrading and Migration
 
-<!--{ "pin": "bottom", "description": "Upgrading tosijs: the 1.11.0 agent-surface change (read() returns exposed state as it is; the map shows the screen), the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component's own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." }-->
+<!--{ "pin": "bottom", "description": "Upgrading tosijs: the 1.11.1 missing-path fix (a box at every depth), the 1.11.0 agent-surface change (read() returns exposed state as it is; the map shows the screen), the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component's own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." }-->
 
 In a nutshell:
 
@@ -12,6 +12,16 @@ In a nutshell:
 should be the module names.
 
 > Please [let me know](https://discord.gg/ramJ9rgky5) if there are any issues.
+
+# Upgrading to 1.11.1
+
+- **A missing path gives a box at every depth.** `record.seller.for`, where
+  `record` has no `seller`, used to be plain `undefined`, so
+  `record.seller.for.tosi` threw. It is now a box that reads `undefined` and
+  binds when the path appears, the same as `record.seller` one level up.
+  A box is truthy, so `if (record.seller.for)` and `record.seller.for ??
+  'none'` no longer see "missing". Test `.value`:
+  `record.seller.for.value ?? 'none'`. The unboxed `xin` proxy is unchanged.
 
 # Upgrading to 1.11.0
 

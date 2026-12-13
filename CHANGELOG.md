@@ -19,6 +19,20 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
 
 ### Fixed
 
+- **A missing path gives a box at every depth, as `Building-Apps.md`
+  promises.** One level under a missing key gave a box, two levels gave plain
+  `undefined`. So for an optional record (`request.seller.for`, where only
+  some requests have a `seller`), building the binding threw `Cannot read
+  properties of undefined (reading 'tosi')` for every request without one.
+  The box under a missing or `null` value now has boxes under it too, at any
+  depth, and they bind when the path appears. Each reads what the path
+  engine reads: `undefined`, or `null` through a `null`. A box you kept from
+  before its path held an object now answers the way a fresh read does, so its
+  children are boxes, not raw values (#5320).
+  **This changes what you get back:** `a.missing.deeper` was `undefined` and
+  is now a box, which is truthy, as `a.missing` already was. Test
+  `a.missing.deeper.value` instead; `?? fallback` on the box itself no longer
+  falls back. The unboxed `xin` proxy is unchanged.
 - **`describe()` names every event handler by the same scope rule.** A
   handler held in the binding metadata as a proxy, rather than as the path
   `on()` stores, printed its path under a manifest even when the path was

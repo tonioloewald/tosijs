@@ -24,7 +24,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="../doc-system.css?v=ce30035fbbd0" data-tosi-doc-system />
+  <link rel="stylesheet" href="../doc-system.css?v=a3a2d3dd74f7" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Building Apps — tosijs</title>
   <meta name="description" content="How to think about building applications with tosijs: state in a proxy, UI built with live bindings, list bindings for collections. The full guide; new readers should take the ten-minute Start Here tutorial first." />
@@ -36,12 +36,12 @@
   <meta property="og:description" content="How to think about building applications with tosijs: state in a proxy, UI built with live bindings, list bindings for collections. The full guide; new readers should take the ten-minute Start Here tutorial first." />
   <meta property="og:url" content="https://tosijs.net/Building-Apps/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Building Apps","description":"How to think about building applications with tosijs: state in a proxy, UI built with live bindings, list bindings for collections. The full guide; new readers should take the ten-minute Start Here tutorial first.","url":"https://tosijs.net/Building-Apps/","inLanguage":"en","dateModified":"2026-10-13T16:46:07+03:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Building Apps","description":"How to think about building applications with tosijs: state in a proxy, UI built with live bindings, list bindings for collections. The full guide; new readers should take the ten-minute Start Here tutorial first.","url":"https://tosijs.net/Building-Apps/","inLanguage":"en","dateModified":"2026-12-13T18:59:21.807Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <link rel="icon" href="../favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="../docs.json?v=d3aba695827d" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="../docs.json?v=f12c37a28b59" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="Building-Apps.md">
 <h1 id="building-apps">Building Apps</h1>
 <!--{ "pin": "top", "order": 2, "description": "How to think about building applications with tosijs: state in a proxy, UI built with live bindings, list bindings for collections. The full guide; new readers should take the ten-minute Start Here tutorial first." }-->
@@ -335,10 +335,14 @@ UI and orchestrate the handoff. tosijs just has the UI, and it fills in.</p>
 <p>Note the bare <code>hidden: app.loaded</code> — when you pass a proxy value as any
 element property, tosijs detects it and creates a live binding automatically.
 No <code>bind: { value, binding }</code> needed for simple property mappings.</p>
-<p>Bindings to paths that don&#39;t exist yet are safe — they render as empty/blank
-until data arrives. No <code>TypeError: cannot read property of undefined</code>.
+<p>Bindings to paths that don&#39;t exist yet are safe, at any depth — they render
+as empty/blank until data arrives. No <code>TypeError: cannot read property of undefined</code>.
 The proxy intercepts the access; tosijs simply waits for the path to
-materialize before firing the first update.</p>
+materialize before firing the first update. So a view of an optional record
+can bind <code>request.seller.name</code> whether or not this request has a <code>seller</code>.</p>
+<p>A missing path still gives you a proxy, and a proxy is always truthy, so ask
+whether the data is there with <code>.value</code>: <code>request.seller.value == null</code>, not
+<code>!request.seller</code>.</p>
 <h3 id="observe-is-for-side-effects-not-rendering"><code>observe()</code> is for side effects, not rendering</h3>
 <p>In React you&#39;d use <code>useEffect</code> for everything. In tosijs, DOM rendering
 is handled by bindings. <code>observe()</code> is for <em>side effects</em> — things that
@@ -805,6 +809,6 @@ React is O(tree size). tosijs is O(bindings on the changed path).</p>
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="../iife.js?v=ce30035fbbd0"></script>
+  <script src="../iife.js?v=a3a2d3dd74f7"></script>
 </body>
 </html>

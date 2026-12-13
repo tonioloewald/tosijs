@@ -1352,15 +1352,33 @@ const regHandler = (
         return makeTosiAccessor(path, target)[mapped]
       }
 
+      const val = getValue()
+      // A box held from before its path held an object (a field of an
+      // optional record, read while the record lacked it) answers a key the
+      // way a fresh read would, so its children are boxes too.
+      if (isContainer(val) && typeof _prop === 'string') {
+        return new Proxy<TosiObject, TosiProxyObject>(
+          tosiValue(val),
+          regHandler(path, boxScalars)
+        )[_prop]
+      }
+
       // Delegate to underlying primitive for unrecognized properties
       // (string methods, number methods, index access, etc.)
-      const val = getValue()
       if (val != null) {
         const wrapped = Object(val)
         if (_prop in wrapped) {
           const member = wrapped[_prop]
           return typeof member === 'function' ? member.bind(wrapped) : member
         }
+      }
+
+      // A key under a missing value is a missing path, and a missing path
+      // gets a box at every depth, as it does one level down (the object
+      // branch below), so `record.seller.for.tosi` binds before `seller`
+      // exists (#5320). Building-Apps.md promises this.
+      if (val == null && typeof _prop === 'string') {
+        return box(undefined, extendPath(path, _prop))
       }
 
       return undefined

@@ -791,6 +791,78 @@ test('boxed null and undefined', () => {
   expect(nullTest.undefVal.path).toBe('nullTest.undefVal')
 })
 
+// #5320 (viivat): one level under a missing key gave a box, two levels gave
+// plain undefined, so `request.seller.for.tosi` threw for every request
+// without the optional `seller`, while Building-Apps.md promises that
+// bindings to paths that don't exist yet are safe.
+describe('a missing path gives a box at every depth (#5320)', () => {
+  test('under a missing key, under null, and deeper', async () => {
+    const { missingDepth } = tosi({
+      missingDepth: {
+        requests: [{ reference: '1' }, { reference: '2', seller: null }],
+      },
+    })
+    await updates()
+    const [absent, nulled] = [0, 1].map(
+      (i) => (missingDepth.requests as any)[i]
+    )
+    // the box reads what the path engine reads: undefined through a missing
+    // key, null through a null
+    for (const [request, index, empty] of [
+      [absent, 0, undefined],
+      [nulled, 1, null],
+    ]) {
+      const base = `missingDepth.requests[${index}].seller`
+      expect(tosiPath(request.seller.for)).toBe(`${base}.for`)
+      expect(request.seller.for.value).toBe(empty)
+      expect(request.seller.for.tosi.path).toBe(`${base}.for`)
+      expect(tosiPath(request.seller.for.name)).toBe(`${base}.for.name`)
+      expect(request.seller.for.tosi.as((v: any) => v).paths).toEqual([
+        `${base}.for`,
+      ])
+    }
+    // xin is unboxed, so a missing key is still plain undefined there
+    expect(xin['missingDepth.requests[0].seller']).toBe(undefined)
+    // a box over a string still answers with the string's own members
+    const { missingName } = tosi({ missingName: { name: 'Ada' } })
+    expect((missingName.name as any).length).toBe(3)
+    expect((missingName.name as any).toUpperCase()).toBe('ADA')
+    expect((missingName.name as any).noSuchMember).toBe(undefined)
+  })
+
+  test('a box held from before its path held an object answers like a fresh read', async () => {
+    const { heldBox } = tosi({ heldBox: { request: { reference: '1' } } })
+    await updates()
+    const held = (heldBox.request as any).seller
+    heldBox.request.value = { reference: '1', seller: { for: 'Acme' } } as any
+    await updates()
+    expect(tosiPath(held.for)).toBe('heldBox.request.seller.for')
+    expect(held.for.value).toBe('Acme')
+    expect(held.for.tosi.value).toBe('Acme')
+    expect(tosiPath(held.missing)).toBe('heldBox.request.seller.missing')
+  })
+
+  test('a binding two levels under a missing object fills in when it arrives', async () => {
+    const { deepBind } = tosi({ deepBind: { request: { reference: '1' } } })
+    await updates()
+    const request = deepBind.request as any
+    const total = elements.p({
+      textContent: request.seller.for.tosi.as((v: any) => v ?? 'no seller'),
+    })
+    const name = elements.p(request.seller.name)
+    document.body.append(total, name)
+    await updates()
+    expect(total.textContent).toBe('no seller')
+    expect(name.textContent).toBe('')
+    request.seller = { for: 'Acme', name: 'Bea' }
+    await updates()
+    expect(total.textContent).toBe('Acme')
+    expect(name.textContent).toBe('Bea')
+    total.remove()
+    name.remove()
+  })
+})
+
 test('observe with function test', async () => {
   const changes: string[] = []
   const listener = observe(
