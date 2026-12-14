@@ -861,6 +861,42 @@ describe('a missing path gives a box at every depth (#5320)', () => {
     total.remove()
     name.remove()
   })
+
+  // #5345: a list template's item is its own proxy (over `{}` at `^`), and
+  // `item.customer.name` was undefined there, so `.as(item.customer.name, …)`
+  // threw while the list rendered and the page went blank.
+  test("a list template's item binds a nested field (#5345)", async () => {
+    const { nestedRows } = tosi({
+      nestedRows: {
+        rows: [
+          { id: 1, message: 'hi', customer: { name: 'Ada' } },
+          { id: 2, message: 'yo', customer: { name: 'Bea' } },
+        ],
+      },
+    })
+    await updates()
+    const list = elements.div(
+      ...(nestedRows.rows as any).tosi.listBinding(
+        ({ p }: any, item: any) =>
+          p({
+            textContent: item.message.tosi.as(
+              item.customer.name,
+              (message: string, name: string) => `${message} ${name}`
+            ),
+          }),
+        { idPath: 'id' }
+      )
+    )
+    document.body.append(list)
+    await updates()
+    const shown = () =>
+      Array.from(list.querySelectorAll('p'), (p) => p.textContent)
+    expect(shown()).toEqual(['hi Ada', 'yo Bea'])
+    ;(nestedRows.rows as any)[0].customer.name = 'Cy'
+    await updates()
+    expect(shown()).toEqual(['hi Cy', 'yo Bea'])
+    list.remove()
+  })
 })
 
 test('observe with function test', async () => {
