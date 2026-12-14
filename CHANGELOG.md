@@ -29,7 +29,8 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
   engine reads: `undefined`, or `null` through a `null`. A box you kept from
   before its path held an object now answers the way a fresh read does, so its
   children are boxes, not raw values (#5320).
-  **This changes what you get back:** `a.missing.deeper` was `undefined` and
+  **Breaking, towards what the docs promise** (`DECISIONS.md`: breaking
+  towards correct is acceptable when documented): `a.missing.deeper` was `undefined` and
   is now a box, which is truthy, as `a.missing` already was. Test
   `a.missing.deeper.value` instead; `?? fallback` on the box itself no longer
   falls back. The unboxed `xin` proxy is unchanged.
