@@ -78,7 +78,7 @@ const timeStringToMs = (value: string): number => {
   return (
     (Number(h) * 60 + Number(m)) * 60000 +
     Number(sec ?? 0) * 1000 +
-    Number(frac ?? 0)
+    (frac != null ? Number(frac.padEnd(3, '0').slice(0, 3)) : 0)
   )
 }
 

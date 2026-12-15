@@ -331,21 +331,21 @@ export function validateAgainstConstraints(
   // required
   if (element.hasAttribute('required') && value === '') {
     flags.valueMissing = true
-    message = 'Please fill out this field.'
+    if (!message) message = 'Please fill out this field.'
   }
 
-  // minlength
+  // minlength (empty optional fields pass, matching native HTML5 <input minlength>)
   const minlength = element.getAttribute('minlength')
-  if (minlength && value.length < parseInt(minlength, 10)) {
+  if (minlength && value !== '' && value.length < parseInt(minlength, 10)) {
     flags.tooShort = true
-    message = `Please use at least ${minlength} characters.`
+    if (!message) message = `Please use at least ${minlength} characters.`
   }
 
   // maxlength
   const maxlength = element.getAttribute('maxlength')
   if (maxlength && value.length > parseInt(maxlength, 10)) {
     flags.tooLong = true
-    message = `Please use no more than ${maxlength} characters.`
+    if (!message) message = `Please use no more than ${maxlength} characters.`
   }
 
   // pattern
@@ -355,7 +355,7 @@ export function validateAgainstConstraints(
       const regex = new RegExp(`^(?:${pattern})$`)
       if (!regex.test(value)) {
         flags.patternMismatch = true
-        message = 'Please match the requested format.'
+        if (!message) message = 'Please match the requested format.'
       }
     } catch {
       // Invalid pattern, skip validation

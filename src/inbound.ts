@@ -2,9 +2,14 @@
 // arrived from elsewhere, and recognising its echo so it is not sent back.
 // Each channel keeps its OWN tracker: one shared set would let a sync delta
 // suppress a share broadcast.
-import { setByPath } from './by-path'
+import { getByPath, setByPath } from './by-path'
 import { registry } from './registry'
-import { touch, updates, extendsPath } from './path-listener'
+import {
+  touch,
+  updates,
+  extendsPath,
+  synthesizeIdPathTouches,
+} from './path-listener'
 
 export const findRoot = (
   roots: Iterable<string>,
@@ -16,13 +21,41 @@ export const findRoot = (
 }
 
 export const inboundTracker = () => {
-  const inbound = new Set<string>()
+  const inbound = new Map<string, number>()
+  const add = (p: string) => inbound.set(p, (inbound.get(p) ?? 0) + 1)
+  const release = (p: string) => {
+    const n = (inbound.get(p) ?? 0) - 1
+    if (n <= 0) inbound.delete(p)
+    else inbound.set(p, n)
+  }
   return {
-    isInbound: (path: string): boolean => findRoot(inbound, path) !== undefined,
+    isInbound: (path: string): boolean =>
+      findRoot(inbound.keys(), path) !== undefined,
     apply(path: string, value: any): void {
-      inbound.add(path)
+      const tracked = [path]
+      add(path)
       try {
         setByPath(registry, path, value)
+        // Record any synthesized id-paths that touch(path) will emit so
+        // outbound observers recognise them as inbound echoes too.
+        const indexMatch = path.match(/^(.+)\[(\d+)\](.*)$/)
+        if (indexMatch !== null) {
+          const [, arrayPath, indexStr, suffix] = indexMatch
+          const item = getByPath(
+            registry,
+            `${arrayPath}[${parseInt(indexStr, 10)}]`
+          )
+          if (item != null) {
+            for (const idTouch of synthesizeIdPathTouches(
+              arrayPath,
+              item,
+              suffix
+            )) {
+              tracked.push(idTouch)
+              add(idTouch)
+            }
+          }
+        }
         touch(path)
       } catch (e) {
         // A REFUSED DELTA MUST NOT POISON THE CHANNEL. The path is registered
@@ -32,7 +65,7 @@ export const inboundTracker = () => {
         // matches by PREFIX, so every later LOCAL change to that subtree was
         // mistaken for an echo and silently never sent. setByPath REFUSES
         // unsafe path segments (1.8.0), and a peer or server supplies paths.
-        inbound.delete(path)
+        for (const p of tracked) release(p)
         console.error(
           `tosijs: refused an inbound delta at "${path}" —`,
           e,
@@ -41,7 +74,7 @@ export const inboundTracker = () => {
         return
       }
       updates().then(() => {
-        inbound.delete(path)
+        for (const p of tracked) release(p)
       })
     },
   }

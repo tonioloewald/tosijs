@@ -313,43 +313,49 @@ const update = (): void => {
 
   try {
     for (const path of paths) {
-      listeners
-        .filter((listener) => {
-          let heard
-          try {
-            heard = listener.test(path)
-          } catch (e) {
-            // a throwing test must not abort the drain: touchedPaths is
-            // already cleared, so rethrowing would silently drop every
-            // remaining notification in this batch
-            console.error(
-              `Listener ${listener.description} threw "${
-                e as string
-              }" at "${path}"`
-            )
-            return false
-          }
-          if (heard === OBSERVER_SHOULD_BE_REMOVED) {
-            unobserve(listener)
-            return false
-          }
-          return heard as boolean
-        })
-        .forEach((listener) => {
-          let outcome
-          try {
-            outcome = listener.callback(path)
-          } catch (e) {
-            console.error(
-              `Listener ${listener.description} threw "${
-                e as string
-              }" handling "${path}"`
-            )
-          }
-          if (outcome === OBSERVER_SHOULD_BE_REMOVED) {
-            unobserve(listener)
-          }
-        })
+      const toRemove: Listener[] = []
+      const matched = listeners.filter((listener) => {
+        let heard
+        try {
+          heard = listener.test(path)
+        } catch (e) {
+          // a throwing test must not abort the drain: touchedPaths is
+          // already cleared, so rethrowing would silently drop every
+          // remaining notification in this batch
+          console.error(
+            `Listener ${listener.description} threw "${
+              e as string
+            }" at "${path}"`
+          )
+          return false
+        }
+        if (heard === OBSERVER_SHOULD_BE_REMOVED) {
+          toRemove.push(listener)
+          return false
+        }
+        return heard as boolean
+      })
+      for (const listener of toRemove) {
+        if (listeners.includes(listener)) unobserve(listener)
+      }
+      matched.forEach((listener) => {
+        let outcome
+        try {
+          outcome = listener.callback(path)
+        } catch (e) {
+          console.error(
+            `Listener ${listener.description} threw "${
+              e as string
+            }" handling "${path}"`
+          )
+        }
+        if (
+          outcome === OBSERVER_SHOULD_BE_REMOVED &&
+          listeners.includes(listener)
+        ) {
+          unobserve(listener)
+        }
+      })
     }
   } finally {
     if (typeof resolve === 'function') {

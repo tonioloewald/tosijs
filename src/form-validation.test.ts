@@ -160,19 +160,28 @@ describe('validateAgainstConstraints', () => {
     expect(el.internals.calls[0].flags).toEqual({})
   })
 
+  test('minlength — empty optional field is valid (matches native HTML5)', () => {
+    const el = makeElement({ minlength: '5' })
+    validateAgainstConstraints(el, '')
+    expect(el.internals.calls[0].flags).toEqual({})
+  })
+
   test('multiple constraints — first failing message wins', () => {
     const el = makeElement({ required: '', minlength: '5' })
     validateAgainstConstraints(el, '')
-    // Both valueMissing and tooShort fire (empty string is < 5)
     expect(el.internals.calls[0].flags.valueMissing).toBe(true)
-    expect(el.internals.calls[0].flags.tooShort).toBe(true)
+    expect(el.internals.calls[0].flags.tooShort).toBeUndefined()
+    expect(el.internals.calls[0].message).toBe('Please fill out this field.')
   })
 
-  test('minlength + pattern — both can fail', () => {
+  test('minlength + pattern — both can fail, first failing message wins', () => {
     const el = makeElement({ minlength: '3', pattern: '[a-z]+' })
     validateAgainstConstraints(el, 'A')
     expect(el.internals.calls[0].flags.tooShort).toBe(true)
     expect(el.internals.calls[0].flags.patternMismatch).toBe(true)
+    expect(el.internals.calls[0].message).toBe(
+      'Please use at least 3 characters.'
+    )
   })
 
   test('no internals — early return, no crash', () => {

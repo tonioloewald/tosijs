@@ -471,14 +471,34 @@ const elementStyleBinding = (prop: string): TosiBinding => {
 // so a bound class value can replace (not accumulate) on each update
 const appliedClasses = new WeakMap<Element, Set<string>>()
 
+const hasWritableProperty = (obj: any, key: string): boolean => {
+  let proto = obj
+  while (proto != null) {
+    const desc = Object.getOwnPropertyDescriptor(proto, key)
+    if (desc != null) {
+      return 'set' in desc ? desc.set !== undefined : desc.writable === true
+    }
+    proto = Object.getPrototypeOf(proto)
+  }
+  return true
+}
+
 const elementProp = (elt: HTMLElement, key: string, value: any) => {
   if (key === 'style') {
-    if (typeof value === 'object') {
+    if (value == null) {
+      elt.removeAttribute('style')
+    } else if (typeof value === 'object') {
       for (const prop of Object.keys(value)) {
-        if (tosiPath(value[prop])) {
-          bind(elt, value[prop], elementStyleBinding(prop))
+        const propVal = value[prop]
+        if (
+          tosiPath(propVal) ||
+          (propVal != null &&
+            typeof propVal === 'object' &&
+            propVal[TAKE_DESCRIPTOR])
+        ) {
+          bind(elt, propVal, elementStyleBinding(prop))
         } else {
-          elementStyle(elt, prop, value[prop])
+          elementStyle(elt, prop, propVal)
         }
       }
     } else {
@@ -531,7 +551,10 @@ const elementProp = (elt: HTMLElement, key: string, value: any) => {
       } else {
         elt.setAttribute(attr, value)
       }
-    } else if ((elt as { [key: string]: any })[key] !== undefined) {
+    } else if (
+      (elt as { [key: string]: any })[key] !== undefined &&
+      hasWritableProperty(elt, key)
+    ) {
       // MathML is only supported on 91% of browsers, and not on the Raspberry Pi Chromium
       const { MathMLElement } = globalThis
       if (
@@ -576,7 +599,10 @@ const elementProp = (elt: HTMLElement, key: string, value: any) => {
       for (const c of off) elt.classList.remove(c)
       for (const c of on) elt.classList.add(c)
       appliedClasses.set(elt, on)
-    } else if ((elt as { [key: string]: any })[attr] !== undefined) {
+    } else if (
+      (elt as { [key: string]: any })[attr] !== undefined &&
+      hasWritableProperty(elt, attr)
+    ) {
       ;(elt as StringMap)[attr] = value
     } else if (typeof value === 'boolean') {
       if (value) {
@@ -701,6 +727,9 @@ export const classifyPositional = (item: any): PositionalKind => {
   // so testing arrays first turned `div(app.items)` from a bound child into a
   // warn-and-drop.
   if (tosiPath(item)) return 'proxy'
+  if (item != null && typeof item === 'object' && item[TAKE_DESCRIPTOR]) {
+    return 'proxy'
+  }
   if (Array.isArray(item)) return 'array'
   // null/undefined stay the nothing-signal conditional children rely on:
   // merged (a no-op) and silent.

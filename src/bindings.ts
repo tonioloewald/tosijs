@@ -201,8 +201,10 @@ export const bindings: { [key: string | symbol]: TosiBinding<Element> } = {
 
   list: {
     toDOM(element: Element, value: any[], options?: TosiObject) {
-      const listBinding = getListBinding(element, value, options)!
-      listBinding.update(value)
+      const listBinding = getListBinding(element, value, options)
+      if (listBinding != null) {
+        listBinding.update(value)
+      }
     },
   },
 }

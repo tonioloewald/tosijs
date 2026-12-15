@@ -1040,46 +1040,56 @@ const findByField = (target: any[], fieldPath: string, value: any): number => {
   return -1
 }
 
-const makeListMethods = (path: string, target: any[]) => ({
-  listFind(selectorOrElement: any, value?: any) {
-    if (selectorOrElement instanceof Element) {
-      let el = selectorOrElement as any
-      while (el && !el[LIST_INSTANCE_REF] && el.parentElement) {
-        el = el.parentElement
+const makeListMethods = (path: string) => {
+  const getLiveArray = (): any[] => {
+    const live = getByPath(registry, path)
+    return Array.isArray(live) ? live : []
+  }
+  return {
+    listFind(selectorOrElement: any, value?: any) {
+      const live = getLiveArray()
+      if (selectorOrElement instanceof Element) {
+        let el = selectorOrElement as any
+        while (el && !el[LIST_INSTANCE_REF] && el.parentElement) {
+          el = el.parentElement
+        }
+        const rawItem = el?.[LIST_INSTANCE_REF]
+        if (rawItem == null) return undefined
+        const index = live.indexOf(rawItem)
+        return index !== -1 ? boxed[path][index] : undefined
       }
-      const rawItem = el?.[LIST_INSTANCE_REF]
-      if (rawItem == null) return undefined
-      const index = target.indexOf(rawItem)
+      const fieldPath = selectorToFieldPath(selectorOrElement)
+      const index = findByField(live, fieldPath, value)
       return index !== -1 ? boxed[path][index] : undefined
-    }
-    const fieldPath = selectorToFieldPath(selectorOrElement)
-    const index = findByField(target, fieldPath, value)
-    return index !== -1 ? boxed[path][index] : undefined
-  },
+    },
 
-  listUpdate(selector: any, newValue: any) {
-    const fieldPath = selectorToFieldPath(selector)
-    const matchValue = getByPath(newValue, fieldPath)
-    const index = findByField(target, fieldPath, matchValue)
-    if (index !== -1) {
-      const proxiedItem = boxed[path][index]
-      for (const key of Object.keys(newValue)) {
-        proxiedItem[key] = (newValue as any)[key]
+    listUpdate(selector: any, newValue: any) {
+      const live = getLiveArray()
+      const fieldPath = selectorToFieldPath(selector)
+      const matchValue = getByPath(newValue, fieldPath)
+      const index = findByField(live, fieldPath, matchValue)
+      if (index !== -1) {
+        const proxiedItem = boxed[path][index]
+        for (const key of Object.keys(newValue)) {
+          proxiedItem[key] = (newValue as any)[key]
+        }
+        return proxiedItem
       }
-      return proxiedItem
-    }
-    boxed[path].push(newValue)
-    return boxed[path][target.length - 1]
-  },
+      boxed[path].push(newValue)
+      const updated = getLiveArray()
+      return boxed[path][updated.length - 1]
+    },
 
-  listRemove(selector: any, value: any) {
-    const fieldPath = selectorToFieldPath(selector)
-    const index = findByField(target, fieldPath, value)
-    if (index === -1) return false
-    boxed[path].splice(index, 1)
-    return true
-  },
-})
+    listRemove(selector: any, value: any) {
+      const live = getLiveArray()
+      const fieldPath = selectorToFieldPath(selector)
+      const index = findByField(live, fieldPath, value)
+      if (index === -1) return false
+      boxed[path].splice(index, 1)
+      return true
+    },
+  }
+}
 
 // Single deprecation warning for all legacy property names
 let deprecationWarned = false
@@ -1176,7 +1186,7 @@ const accessorHandler = (path: string, target: any): ProxyHandler<any> => ({
       case 'listFind':
       case 'listUpdate':
       case 'listRemove':
-        return makeListMethods(path, Array.isArray(target) ? target : [])[
+        return makeListMethods(path)[
           prop as 'listFind' | 'listUpdate' | 'listRemove'
         ]
       case 'take':

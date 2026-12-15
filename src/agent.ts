@@ -1907,6 +1907,10 @@ export function enableAgentInterface(
           }
           return record
         }
+        if (walkRoot.classList?.contains(BOUND_CLASS)) {
+          const record = recordFor(walkRoot)
+          if (record) wiring.push(withKey(walkRoot, record))
+        }
         for (const el of Array.from(
           walkRoot.getElementsByClassName(BOUND_CLASS)
         )) {
@@ -1928,15 +1932,23 @@ export function enableAgentInterface(
         // contenteditable regions are affordances in themselves — enumerated
         // even before any binding or handler attaches (the walk otherwise
         // only visits WIRED elements)
-        for (const el of Array.from(
+        const contenteditables = Array.from(
           walkRoot.querySelectorAll('[contenteditable]')
-        )) {
+        )
+        if (walkRoot.hasAttribute?.('contenteditable')) {
+          contenteditables.unshift(walkRoot)
+        }
+        for (const el of contenteditables) {
           if (el.getAttribute('contenteditable') === 'false') continue
           const record = recordFor(el)
           if (record) wiring.push(withKey(el, record))
         }
         // links likewise: navigation is app surface, bindings or not
-        for (const el of Array.from(walkRoot.querySelectorAll('a[href]'))) {
+        const links = Array.from(walkRoot.querySelectorAll('a[href]'))
+        if (walkRoot.tagName === 'A' && walkRoot.hasAttribute?.('href')) {
+          links.unshift(walkRoot)
+        }
+        for (const el of links) {
           const record = recordFor(el)
           if (record) wiring.push(withKey(el, record))
         }

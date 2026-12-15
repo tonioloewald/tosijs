@@ -331,7 +331,13 @@ export const exerciseComponent = async (
         )
       }
     } finally {
-      ;(element as any).value = snapshot
+      if (snapshot !== undefined) {
+        try {
+          ;(element as any).value = snapshot
+        } catch {
+          // leave element as-is if snapshot itself is refused by a contract
+        }
+      }
     }
   }
 
@@ -385,7 +391,13 @@ export const exerciseComponent = async (
     } catch (e) {
       error = (e as Error).message
     }
-    ;(element as any).value = snapshot
+    if (snapshot !== undefined) {
+      try {
+        ;(element as any).value = snapshot
+      } catch {
+        // leave element as-is if snapshot itself is refused by a contract
+      }
+    }
     await settle()
     trials.push({ claim: `test "${name}"`, passed: error == null, error })
   }

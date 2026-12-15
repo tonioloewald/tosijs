@@ -1119,6 +1119,7 @@ template is cloned into a list instance. If `touchElement` encounters an unresol
 In both cases, the `^` binding resolves correctly once the cloned element is placed
 in a list instance.
 */
+import { getByPath } from './by-path'
 import { settings } from './settings'
 import { resizeObserver } from './dom'
 import { throttle } from './throttle'
@@ -1685,6 +1686,11 @@ export class ListBinding {
     const { idPath } = this.options
     const itemsPerRow = this.options.virtual?.itemsPerRow ?? 1
 
+    const getItemId = (item: any, path: string): any => {
+      if (item == null) return undefined
+      return path.includes('.') ? getByPath(item, path) : item[path]
+    }
+
     // Build a set of visible ids for the removal phase
     let visibleIds: Set<string> | undefined
     if (idPath != null) {
@@ -1692,7 +1698,7 @@ export class ListBinding {
       for (let i = firstItem; i <= lastItem; i++) {
         const item = slice.items[i]
         if (item !== undefined) {
-          visibleIds.add(String(item[idPath]))
+          visibleIds.add(String(getItemId(item, idPath)))
         }
       }
     }
@@ -1717,7 +1723,7 @@ export class ListBinding {
         if (removedProxies.has(proxy)) continue
         let shouldRemove: boolean
         if (idPath != null) {
-          shouldRemove = !visibleIds!.has(String(proxy[idPath]))
+          shouldRemove = !visibleIds!.has(String(getItemId(proxy, idPath)))
         } else {
           const idx = slice.items.indexOf(proxy)
           shouldRemove = idx < firstItem || idx > lastItem
@@ -1732,7 +1738,7 @@ export class ListBinding {
           }
           this.itemToElement.delete(proxy)
           if (idPath != null) {
-            this.idToElement.delete(String(proxy[idPath]))
+            this.idToElement.delete(String(getItemId(proxy, idPath)))
           }
           removed++
         }
@@ -1761,7 +1767,7 @@ export class ListBinding {
         // duplicate idPath values silently collapse to one row (both items
         // map to the same element group) — warn once rather than lose data
         // without a trace
-        const id = String(item[idPath])
+        const id = String(getItemId(item, idPath))
         if (seenIds.has(id)) {
           if (!warnedDuplicateListId) {
             warnedDuplicateListId = true
@@ -1775,14 +1781,15 @@ export class ListBinding {
           seenIds.add(id)
         }
       }
-      let group = this.itemToElement.get(tosiValue(item))
+      const rawItem = tosiValue(item)
+      const isObj = typeof rawItem === 'object' && rawItem !== null
+      let group = isObj ? this.itemToElement.get(rawItem) : undefined
       // When WeakMap misses (new object ref) but idPath matches an
       // existing element group, reuse it and augment the WeakMap
       if (group == null && idPath != null) {
-        const id = String(item[idPath])
+        const id = String(getItemId(item, idPath))
         group = this.idToElement.get(id)
-        if (group != null) {
-          const rawItem = tosiValue(item)
+        if (group != null && isObj) {
           this.itemToElement.set(rawItem, group)
           for (const el of group) {
             // @ts-expect-error storing binding ref on element
@@ -1792,23 +1799,22 @@ export class ListBinding {
       }
       if (group == null) {
         created++
-        const rawItem = tosiValue(item)
         group = this.templates.map(
           (tmpl) => cloneWithBindings(tmpl) as HTMLElement
         )
-        if (typeof item === 'object') {
+        if (isObj) {
           this.itemToElement.set(rawItem, group)
         }
         // Always mark list-created elements so the removal phase can
         // distinguish them from static content (e.g. pinned header rows)
         for (const el of group) {
           // @ts-expect-error storing binding ref on element
-          el[LIST_INSTANCE_REF] = typeof item === 'object' ? rawItem : true
+          el[LIST_INSTANCE_REF] = isObj ? rawItem : true
         }
         for (const el of group)
           this.boundElement.insertBefore(el, this.listBottom)
         if (idPath != null) {
-          const idValue = item[idPath] as string
+          const idValue = getItemId(item, idPath) as string
           const itemPath = `${arrayPath}[${idPath}=${idValue}]`
           for (const el of group) updateRelativeBindings(el, itemPath)
           this.idToElement.set(String(idValue), group)
@@ -1898,7 +1904,16 @@ export class ListBinding {
     // match by item, not by index: after a splice or unshift above, the row
     // at the same index is a different item
     const { idPath } = this.options
-    const key = (item: any) => (idPath != null ? String(item[idPath]) : item)
+    const key = (item: any) =>
+      idPath != null
+        ? String(
+            item == null
+              ? undefined
+              : idPath.includes('.')
+              ? getByPath(item, idPath)
+              : item[idPath]
+          )
+        : item
     const keep = new Set<any>()
     for (let i = slice.firstItem; i <= slice.lastItem; i++) {
       const item = slice.items[i]

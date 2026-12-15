@@ -1,0 +1,338 @@
+import { describe, test, expect } from 'bun:test'
+import {
+  tosi,
+  xin,
+  elements,
+  observe,
+  unobserve,
+  updates,
+  tosiValue,
+  tosiPath,
+  Component,
+  withAttributes,
+  css,
+  vars,
+  OBSERVER_SHOULD_BE_REMOVED,
+} from './index'
+import {
+  cloneWithBindings,
+  elementToBindings,
+  registerArrayIdPath,
+} from './metadata'
+import { contractViolation } from './contract-check'
+import { exerciseComponent } from './contract'
+import { enableAgentInterface } from './agent'
+import { inboundTracker } from './inbound'
+import { getValue } from './dom'
+
+describe('review regressions', () => {
+  test('#5383: tosiValue unwraps missing/undefined proxies and function proxies without polluting registry', () => {
+    const rawFn = () => 42
+    const { rv5383a, rv5383b } = tosi({
+      rv5383a: {} as Record<string, any>,
+      rv5383b: {
+        x: 'init' as any,
+        obj: {} as any,
+        arr: [] as any[],
+        fn: rawFn,
+      },
+    })
+
+    expect(tosiValue(rv5383a.missing)).toBeUndefined()
+    expect(tosiValue(rv5383a.missing.deeper)).toBeUndefined()
+    expect(tosiValue(rv5383b.fn)).toBe(rawFn)
+
+    rv5383b.x = rv5383a.missing
+    expect(rv5383b.x.value).toBeUndefined()
+    expect(tosiPath(xin.rv5383b.x)).toBeUndefined()
+
+    rv5383b.arr.push(rv5383a.missing.deeper)
+    expect(xin.rv5383b.arr[0]).toBeUndefined()
+    expect(tosiPath(xin.rv5383b.arr[0])).toBeUndefined()
+
+    rv5383b.obj = { k: rv5383a.missing }
+    expect(xin.rv5383b.obj.k).toBeUndefined()
+    expect(tosiPath(xin.rv5383b.obj.k)).toBeUndefined()
+  })
+
+  test('#5384: listFind / listUpdate / listRemove read live registry state on held proxies', () => {
+    const { rv5384 } = tosi({
+      rv5384: { rows: [{ id: 1, name: 'Ada' }] },
+    })
+    const heldRows = rv5384.rows
+    rv5384.rows.value = [{ id: 2, name: 'Bea' }]
+
+    expect(heldRows.listFind((r: any) => r.id, 1)).toBeUndefined()
+    expect(heldRows.listFind((r: any) => r.id, 2)?.name.value).toBe('Bea')
+    expect(heldRows.listRemove((r: any) => r.id, 1)).toBe(false)
+    expect(rv5384.rows.value).toEqual([{ id: 2, name: 'Bea' }])
+
+    const { rv5384Late } = tosi({ rv5384Late: {} as Record<string, any> })
+    const lateRows = rv5384Late.rows
+    rv5384Late.rows = [{ id: 10, name: 'Cy' }]
+    expect(lateRows.listFind((r: any) => r.id, 10)?.name.value).toBe('Cy')
+    const updated = lateRows.listUpdate((r: any) => r.id, {
+      id: 10,
+      name: 'Cy2',
+    })
+    expect(rv5384Late.rows.value.length).toBe(1)
+    expect(updated.name.value).toBe('Cy2')
+    const pushed = lateRows.listUpdate((r: any) => r.id, {
+      id: 11,
+      name: 'Di',
+    })
+    expect(pushed.path).toBe('rv5384Late.rows[1]')
+    expect(pushed.name.value).toBe('Di')
+  })
+
+  test('#5385: withAttributes() composes with static contract.attributes without repeating default', () => {
+    class Rv5385Switch extends withAttributes({ mode: 'light', count: 0 }) {
+      static preferredTagName = 'rv-5385-switch'
+      static contract = {
+        description: 'Theme switch',
+        attributes: {
+          mode: { enum: ['light', 'dark'] },
+        },
+      }
+    }
+    const creator = Rv5385Switch.elementCreator()
+    const el = creator()
+    expect(el.mode).toBe('light')
+    expect(Rv5385Switch.observedAttributes).toContain('mode')
+    expect(Rv5385Switch.observedAttributes).toContain('count')
+    const described = Rv5385Switch._describedAttributes()
+    expect(described?.mode).toEqual({
+      type: 'string',
+      default: 'light',
+      enum: ['light', 'dark'],
+    })
+    expect(described?.count).toEqual({ type: 'number', default: 0 })
+  })
+
+  test('#5386: bindings.list handles missing/undefined array and ListBinding handles null items', async () => {
+    const { rv5386 } = tosi({ rv5386: {} as Record<string, any> })
+    await updates()
+    const ul = elements.ul(
+      ...rv5386.items.tosi.listBinding(({ li }: any, item: any) =>
+        li({ textContent: item })
+      )
+    )
+    document.body.append(ul)
+    await updates()
+    expect(ul.querySelectorAll('li').length).toBe(0)
+
+    rv5386.items = [null, 'hello', null]
+    await updates()
+    expect(ul.querySelectorAll('li').length).toBe(3)
+    expect(ul.querySelectorAll('li')[1].textContent).toBe('hello')
+    ul.remove()
+  })
+
+  test('#5387: ListBinding works with nested idPath (updates, removals, and filter)', async () => {
+    const { rv5387 } = tosi({
+      rv5387: {
+        rows: [
+          { meta: { id: 'a' }, label: 'Alpha', ok: true },
+          { meta: { id: 'b' }, label: 'Beta', ok: false },
+          { meta: { id: 'c' }, label: 'Gamma', ok: true },
+        ],
+      },
+    })
+    await updates()
+    const ul = elements.ul(
+      ...rv5387.rows.tosi.listBinding(
+        ({ li }: any, item: any) => li({ textContent: item.label }),
+        { idPath: 'meta.id', visibleProp: 'ok' }
+      )
+    )
+    document.body.append(ul)
+    await updates()
+    const firstLi = ul.querySelectorAll('li')[0]
+    expect(
+      Array.from(ul.querySelectorAll('li')).map((e) => e.textContent)
+    ).toEqual(['Alpha', 'Gamma'])
+
+    rv5387.rows[0].label.value = 'Alpha 2'
+    await updates()
+    expect(ul.querySelectorAll('li')[0]).toBe(firstLi)
+    expect(firstLi.textContent).toBe('Alpha 2')
+    ul.remove()
+  })
+
+  test('#5388: OBSERVER_SHOULD_BE_REMOVED in test does not skip the next listener', async () => {
+    const { rv5388 } = tosi({ rv5388: { v: 0 } })
+    await updates()
+    const hits: string[] = []
+    const l1 = observe(
+      () => OBSERVER_SHOULD_BE_REMOVED,
+      () => {
+        hits.push('l1')
+      }
+    )
+    const l2 = observe('rv5388.v', () => {
+      hits.push('l2')
+    })
+    const l3 = observe('rv5388.v', () => {
+      hits.push('l3')
+      unobserve(l3)
+      return OBSERVER_SHOULD_BE_REMOVED
+    })
+    rv5388.v.value = 1
+    await updates()
+    expect(hits).toEqual(['l2', 'l3'])
+    unobserve(l2)
+    expect(l1).toBeDefined()
+  })
+
+  test('#5389: cloneWithBindings preserves shared take object across multi-path .as() entries', async () => {
+    const { rv5389 } = tosi({
+      rv5389: {
+        currency: '$',
+        rows: [{ id: 1, first: 'Ada', last: 'Lovelace', price: 10 }],
+      },
+    })
+    await updates()
+    let calls = 0
+    const ul = elements.ul(
+      ...rv5389.rows.tosi.listBinding(
+        ({ li }: any, item: any) =>
+          li({
+            textContent: item.first.tosi.as(
+              item.last,
+              (f: string, l: string) => {
+                calls++
+                return `${f} ${l}`
+              }
+            ),
+          }),
+        { idPath: 'id' }
+      )
+    )
+    document.body.append(ul)
+    await updates()
+    const li = ul.querySelector('li')!
+    const bs = elementToBindings.get(li)!
+    expect(bs.length).toBe(2)
+    expect(bs[0].take).toBe(bs[1].take)
+    expect(calls).toBe(1)
+
+    const sample = elements.span({
+      textContent: rv5389.currency.tosi.as(
+        rv5389.rows[0].price,
+        (c: string, p: number) => `${c}${p}`
+      ),
+    })
+    const cloned = cloneWithBindings(sample) as Element
+    const cbs = elementToBindings.get(cloned)!
+    expect(cbs[0].take).toBe(cbs[1].take)
+    ul.remove()
+  })
+
+  test('#5391, #5284, #5237: style: null, style .as(), css null, vars cache, .as() child, and getter-only input.list', async () => {
+    const { rv5391 } = tosi({ rv5391: { active: true, note: 'hi' } })
+    await updates()
+    const d1 = elements.div({ style: null as any })
+    expect(d1.getAttribute('style')).toBeNull()
+
+    const d2 = elements.div({
+      style: {
+        color: rv5391.active.tosi.as((a: boolean) => (a ? 'red' : 'blue')),
+      } as any,
+    })
+    document.body.append(d2)
+    await updates()
+    expect(d2.style.color).toBe('red')
+    rv5391.active.value = false
+    await updates()
+    expect(d2.style.color).toBe('blue')
+    d2.remove()
+
+    // #5284: .as() passed as child
+    const p = elements.p(
+      rv5391.note.tosi.as((s: string) => s.toUpperCase()) as any
+    )
+    document.body.append(p)
+    await updates()
+    expect(p.textContent).toBe('HI')
+    p.remove()
+
+    // #5237: getter-only property (input.list) falls back to setAttribute
+    const inp = elements.input({ list: 'known-items' } as any)
+    expect(inp.getAttribute('list')).toBe('known-items')
+
+    // css() null value and vars cache
+    expect(css({ '.x': { color: null as any } })).toContain('.x')
+    expect(vars.brandColor).toBe('var(--brand-color)')
+    expect(vars.brandColor).toBe('var(--brand-color)')
+  })
+
+  test('#5392: contractViolation array type + NaN/Infinity, exerciseComponent undefined snapshot, describe({ scope })', async () => {
+    expect(contractViolation('ok', { type: ['string', 'null'] })).toBeNull()
+    expect(contractViolation(null, { type: ['string', 'null'] })).toBeNull()
+    expect(contractViolation(123, { type: ['string', 'null'] })).toContain(
+      'string | null'
+    )
+    expect(contractViolation(NaN, { type: 'number' })).not.toBeNull()
+    expect(contractViolation(Infinity, { type: 'number' })).not.toBeNull()
+
+    class Rv5392Counter extends Component {
+      static preferredTagName = 'rv-5392-counter'
+      static contract = {
+        description: 'Counter with no initial value field',
+        value: { type: 'number', examples: [1, 2] },
+      }
+    }
+    const el = Rv5392Counter.elementCreator()()
+    document.body.append(el)
+    const report = await exerciseComponent(el)
+    expect(report.failed).toBe(0)
+    el.remove()
+
+    const { rv5392 } = tosi({ rv5392: { name: 'Ada' } })
+    await updates()
+    const scopedInput = elements.input({ bindValue: rv5392.name })
+    document.body.append(scopedInput)
+    const agent = enableAgentInterface({ expose: { roots: [rv5392] } })
+    const desc = agent.describe({ scope: scopedInput })
+    expect(desc.wiring.length).toBe(1)
+    expect(desc.wiring[0].tag).toBe('input')
+    agent.disable()
+    scopedInput.remove()
+  })
+
+  test('#5393: inboundTracker suppresses synthesized id-paths and overlapping rounds', async () => {
+    const { rv5393 } = tosi({
+      rv5393: { items: [{ id: 'x1', name: 'old' }], v: 0 },
+    })
+    registerArrayIdPath('rv5393.items', 'id')
+    await updates()
+
+    const tracker = inboundTracker()
+    const echoed: string[] = []
+    const stop = observe('rv5393', (path) => {
+      if (!tracker.isInbound(path)) echoed.push(path)
+    })
+
+    tracker.apply('rv5393.items[0].name', 'new')
+    await updates()
+    expect(rv5393.items[0].name.value).toBe('new')
+    expect(echoed).toEqual([])
+
+    // overlapping rounds
+    tracker.apply('rv5393.v', 1)
+    const p1 = updates()
+    tracker.apply('rv5393.v', 2)
+    await p1
+    await updates()
+    expect(echoed).toEqual([])
+    unobserve(stop)
+  })
+
+  test('#5394: timeStringToMs fractional seconds (.5 -> 500ms)', () => {
+    const inp = document.createElement('input')
+    inp.type = 'time'
+    inp.value = '00:00:01.5'
+    Object.defineProperty(inp, 'valueAsNumber', { value: NaN })
+    expect(getValue(inp)).toBe(1500)
+  })
+})

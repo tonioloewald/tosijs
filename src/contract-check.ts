@@ -211,22 +211,32 @@ export const contractViolation = (value: any, schema: any): string | null => {
   if (Array.isArray(schema.enum) && !schema.enum.includes(value)) {
     return `expected one of ${JSON.stringify(schema.enum)}`
   }
+  const matchesType = (t: string): boolean =>
+    t === 'array'
+      ? Array.isArray(value)
+      : t === 'null'
+      ? value === null
+      : t === 'integer'
+      ? typeof value === 'number' && Number.isInteger(value)
+      : t === 'number'
+      ? typeof value === 'number' && Number.isFinite(value)
+      : t === 'object'
+      ? typeof value === 'object' && value !== null && !Array.isArray(value)
+      : typeof value === t
+
+  const actualType = () =>
+    value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value
+
   if (typeof schema.type === 'string') {
-    const t = schema.type
-    const ok =
-      t === 'array'
-        ? Array.isArray(value)
-        : t === 'null'
-        ? value === null
-        : t === 'integer'
-        ? typeof value === 'number' && Number.isInteger(value)
-        : t === 'object'
-        ? typeof value === 'object' && value !== null && !Array.isArray(value)
-        : typeof value === t
-    if (!ok) {
-      return `expected type ${t}, got ${
-        Array.isArray(value) ? 'array' : typeof value
-      }`
+    if (!matchesType(schema.type)) {
+      return `expected type ${schema.type}, got ${actualType()}`
+    }
+  } else if (Array.isArray(schema.type)) {
+    const types = schema.type.filter(
+      (t: unknown): t is string => typeof t === 'string'
+    )
+    if (types.length > 0 && !types.some(matchesType)) {
+      return `expected type ${types.join(' | ')}, got ${actualType()}`
     }
   }
   if (contractValidator != null) {

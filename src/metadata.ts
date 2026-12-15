@@ -222,7 +222,10 @@ export const tosiPath = (x: any): string | undefined => {
  * Passes through non-proxy values unchanged.
  */
 export function tosiValue<T>(x: T): Unboxed<T> {
-  if (typeof x === 'object' && x !== null) {
+  if ((typeof x === 'object' || typeof x === 'function') && x !== null) {
+    if (typeof (x as unknown as TosiProps)[XIN_PATH] === 'string') {
+      return (x as unknown as TosiProps)[XIN_VALUE] as Unboxed<T>
+    }
     const val = (x as unknown as TosiProps)[XIN_VALUE]
     return (val !== undefined ? val : x) as Unboxed<T>
   }
@@ -398,16 +401,25 @@ export const cloneWithBindings = (element: Node): Node => {
       // entry — rows were legible to the framework but not to the map.
       // What must be per-row is the path, the options, and a take()'s input
       // paths (rewritten per row at instantiation).
+      const takeClones = new Map<any, any>()
       elementToBindings.set(
         cloned,
-        dataBindings.map((entry) => ({
-          ...entry,
-          options: entry.options != null ? { ...entry.options } : undefined,
-          take:
-            entry.take != null
-              ? { ...entry.take, paths: [...entry.take.paths] }
-              : undefined,
-        }))
+        dataBindings.map((entry) => {
+          let take = entry.take
+          if (take != null) {
+            let clonedTake = takeClones.get(take)
+            if (clonedTake == null) {
+              clonedTake = { ...take, paths: [...take.paths] }
+              takeClones.set(take, clonedTake)
+            }
+            take = clonedTake
+          }
+          return {
+            ...entry,
+            options: entry.options != null ? { ...entry.options } : undefined,
+            take,
+          }
+        })
       )
     }
     if (eventHandlers != null) {

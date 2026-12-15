@@ -633,9 +633,9 @@ export const processProp = (
 const renderProp = (
   indentation: string,
   cssProp: string,
-  value: string | number | Color | undefined
+  value: string | number | Color | null | undefined
 ): string => {
-  if (value === undefined) {
+  if (value == null) {
     return ''
   }
   if (value instanceof Color) {
@@ -647,11 +647,15 @@ const renderProp = (
 
 const renderStatement = (
   key: string,
-  value: Color | string | number | TosiStyleRule | undefined,
+  value: Color | string | number | TosiStyleRule | null | undefined,
   indentation = ''
 ): string => {
   const cssProp = camelToKabob(key)
-  if (typeof value === 'object' && !(value instanceof Color)) {
+  if (
+    value !== null &&
+    typeof value === 'object' &&
+    !(value instanceof Color)
+  ) {
     const renderedRule = Object.keys(value)
       .map((innerKey) =>
         renderStatement(innerKey, value[innerKey], `${indentation}  `)
@@ -742,8 +746,13 @@ export const vars = new Proxy<VarsType>({} as VarsType, {
     if (prop === 'default') {
       return varDefault
     }
-    if (target[prop] == null) {
+    const origProp = prop
+    if (target[origProp] == null) {
       prop = camelToKabob(prop)
+      if (target[prop] != null) {
+        target[origProp] = target[prop]
+        return target[origProp]
+      }
       const [, _varName, , isNegative, scaleText, method] = prop.match(
         /^([-\w]*?)((_)?(\d+)(\w?))?$/
       ) || ['', prop]
@@ -781,8 +790,9 @@ export const vars = new Proxy<VarsType>({} as VarsType, {
       } else {
         target[prop] = `var(${varName})`
       }
+      target[origProp] = target[prop]
     }
-    return target[prop]
+    return target[origProp]
   },
 })
 

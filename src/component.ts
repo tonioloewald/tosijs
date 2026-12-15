@@ -1569,19 +1569,29 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
     }
     const cached = derivedInitAttributes.get(this)
     if (cached != null) return cached
+    const inherited = Object.getPrototypeOf(this) as typeof Component
+    const inheritedAttrs =
+      typeof inherited?._resolveInitAttributes === 'function'
+        ? inherited._resolveInitAttributes()
+        : undefined
     let derived: Record<string, any> | undefined = ownInit
     if (contractAttrs != null) {
-      // initAttributes is the BASE layer; contract.attributes overlays it.
+      // initAttributes (own or inherited, e.g. from withAttributes()) is the
+      // BASE layer; contract.attributes overlays it.
       derived = { ...(ownInit ?? {}) }
       const missingDefaults: string[] = []
       for (const [name, schema] of Object.entries(contractAttrs)) {
         if (schema != null && 'default' in (schema as any)) {
           derived[name] = (schema as any).default
-        } else if (!(name in derived)) {
+        } else if (
+          !(name in derived) &&
+          !(inheritedAttrs != null && name in inheritedAttrs)
+        ) {
           // no default anywhere: the machinery infers an attribute's runtime
           // type from its default, so there is nothing to infer from. A
           // contract entry WITHOUT `default` is fine when initAttributes
-          // already supplied one — that is the point of composing.
+          // (own or inherited) already supplied one — that is the point of
+          // composing.
           missingDefaults.push(name)
         }
       }
@@ -1602,11 +1612,6 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
     // `static initAttributes` on a subclass of a withAttributes base, each
     // lost every inherited name from observedAttributes with no throw and no
     // warning, in exactly the shapes the docs recommend.
-    const inherited = Object.getPrototypeOf(this) as typeof Component
-    const inheritedAttrs =
-      typeof inherited?._resolveInitAttributes === 'function'
-        ? inherited._resolveInitAttributes()
-        : undefined
     if (
       contractAttrs == null &&
       (inheritedAttrs == null || inheritedAttrs === ownInit)
@@ -1663,14 +1668,39 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
    */
   static _describedAttributes(): Record<string, any> | undefined {
     const resolved = this._resolveInitAttributes()
+    const parent = Object.getPrototypeOf(this) as typeof Component
+    const inheritedDescribed =
+      typeof parent?._describedAttributes === 'function'
+        ? parent._describedAttributes()
+        : undefined
     const declared = ownContract(this)?.attributes
-    if (resolved == null) return declared
+    if (resolved == null && inheritedDescribed == null) return declared
     const described: Record<string, any> = {}
-    for (const [name, value] of Object.entries(resolved)) {
-      const shape = isComputedAttribute(value) ? value.shape : value
-      described[name] = { type: typeof shape, default: shape }
+    if (inheritedDescribed != null) {
+      for (const [name, entry] of Object.entries(inheritedDescribed)) {
+        described[name] =
+          entry != null && typeof entry === 'object' ? { ...entry } : entry
+      }
     }
-    return declared != null ? { ...described, ...declared } : described
+    if (resolved != null) {
+      for (const [name, value] of Object.entries(resolved)) {
+        const shape = isComputedAttribute(value) ? value.shape : value
+        described[name] = {
+          ...(described[name] ?? {}),
+          type: typeof shape,
+          default: shape,
+        }
+      }
+    }
+    if (declared != null) {
+      for (const [name, schema] of Object.entries(declared)) {
+        described[name] =
+          schema != null && typeof schema === 'object'
+            ? { ...(described[name] ?? {}), ...schema }
+            : schema
+      }
+    }
+    return described
   }
 
   static get observedAttributes(): string[] {
