@@ -1,6 +1,7 @@
 import { ElementCreator } from './xin-types';
 export declare const MATH = "http://www.w3.org/1998/Math/MathML";
 export declare const SVG = "http://www.w3.org/2000/svg";
+export declare const isSvgOrMathML: (elt: Element) => boolean;
 export interface ElementsProxy {
     a: ElementCreator<HTMLAnchorElement>;
     abbr: ElementCreator;

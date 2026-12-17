@@ -243,7 +243,7 @@ import {
 import { contractViolation, ownContract } from './contract-check'
 import { bindings } from './bindings'
 import { propBindingKey } from './elements'
-import { closestAcrossShadow } from './bind'
+import { closestAcrossShadow, delegationRoot } from './bind'
 import { webmcpAdapter, WebMCPAdapterOptions } from './webmcp'
 import type { BoxedScalar, TosiProps } from './xin-types'
 
@@ -1671,8 +1671,9 @@ export function enableAgentInterface(
        * A harvest added later inherits this gate by construction.
        */
       if (typeof document !== 'undefined' && !closed) {
-        const walkRoot: Element =
-          options.scope ?? (document.body as unknown as Element)
+        // delegationRoot(), not document.body: <body> is null while a classic
+        // <script> in <head> runs (#3511), and bind.ts already answers this
+        const walkRoot: Element = options.scope ?? delegationRoot()
         const seen = new Set<Element>()
         const recordFor = (el: Element): AgentWiringRecord | undefined => {
           if (seen.has(el)) return undefined
@@ -1907,60 +1908,43 @@ export function enableAgentInterface(
           }
           return record
         }
-        if (walkRoot.classList?.contains(BOUND_CLASS)) {
-          const record = recordFor(walkRoot)
-          if (record) wiring.push(withKey(walkRoot, record))
-        }
-        for (const el of Array.from(
-          walkRoot.getElementsByClassName(BOUND_CLASS)
-        )) {
+        // THE SCOPE ELEMENT COUNTS TOO: querySelectorAll sees only
+        // descendants, so describe({ scope: button }) left the button out
+        // (#5392). That fix was written out three different ways, one per
+        // pass; every pass now asks this.
+        const rootAndBelow = (selector: string): Element[] => [
+          // matches?.: a ShadowRoot passed as scope from plain JS has none
+          ...(walkRoot.matches?.(selector) ? [walkRoot] : []),
+          ...Array.from(walkRoot.querySelectorAll(selector)),
+        ]
+        const visit = (el: Element): void => {
           const record = recordFor(el)
           if (record) wiring.push(withKey(el, record))
         }
-        for (const el of [
-          walkRoot,
-          ...Array.from(walkRoot.querySelectorAll('*')),
-        ]) {
+        for (const el of rootAndBelow(`.${BOUND_CLASS}`)) visit(el)
+        for (const el of rootAndBelow('*')) {
           // handlers wire an element; a custom element may instead be
           // self-declared (own static contract / post-hoc components map) —
           // recordFor decides, we just make sure it gets ASKED
-          if (elementToHandlers.has(el) || el.tagName.includes('-')) {
-            const record = recordFor(el)
-            if (record) wiring.push(withKey(el, record))
-          }
+          if (elementToHandlers.has(el) || el.tagName.includes('-')) visit(el)
         }
         // contenteditable regions are affordances in themselves — enumerated
         // even before any binding or handler attaches (the walk otherwise
         // only visits WIRED elements)
-        const contenteditables = Array.from(
-          walkRoot.querySelectorAll('[contenteditable]')
-        )
-        if (walkRoot.hasAttribute?.('contenteditable')) {
-          contenteditables.unshift(walkRoot)
-        }
-        for (const el of contenteditables) {
-          if (el.getAttribute('contenteditable') === 'false') continue
-          const record = recordFor(el)
-          if (record) wiring.push(withKey(el, record))
+        for (const el of rootAndBelow(
+          '[contenteditable]:not([contenteditable="false"])'
+        )) {
+          visit(el)
         }
         // links likewise: navigation is app surface, bindings or not
-        const links = Array.from(walkRoot.querySelectorAll('a[href]'))
-        if (walkRoot.tagName === 'A' && walkRoot.hasAttribute?.('href')) {
-          links.unshift(walkRoot)
-        }
-        for (const el of links) {
-          const record = recordFor(el)
-          if (record) wiring.push(withKey(el, record))
-        }
+        for (const el of rootAndBelow('a[href]')) visit(el)
         // the structural tier (unless structure: false): headings and
         // landmarks — the page's information architecture — plus the
         // custom-element containers wired elements live inside. Structure
         // is what turns a scatter of affordances into a MAP.
         if (options.structure !== false) {
-          const structural: Element[] = Array.from(
-            walkRoot.querySelectorAll(
-              'h1,h2,h3,h4,h5,h6,main,article,section,nav,aside,header,footer'
-            )
+          const structural: Element[] = rootAndBelow(
+            'h1,h2,h3,h4,h5,h6,main,article,section,nav,aside,header,footer'
           )
           for (const wired of Array.from(seen)) {
             let ancestor = wired.parentElement

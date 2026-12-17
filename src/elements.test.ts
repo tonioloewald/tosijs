@@ -163,6 +163,40 @@ test('elements proxy throws on set', () => {
   }).toThrow('You may not add new properties to elements')
 })
 
+// 072154d0 (#5237) sent a prop to setAttribute only when the element's
+// property had a setter. SVG's are read-only (`svg.viewBox` is an
+// SVGAnimatedRect), so every camelCase SVG attribute fell through to the
+// kebab-case fallback: `view-box`, which the browser ignores, and every icon on
+// the doc site drew at the default 300px width.
+test('SVG attributes keep their camelCase names (viewBox, not view-box)', () => {
+  const { svg, linearGradient } = svgElements
+  const icon = svg(
+    { viewBox: '0 0 24 24', preserveAspectRatio: 'xMidYMid meet' },
+    linearGradient({ gradientUnits: 'userSpaceOnUse' })
+  )
+  expect(icon.getAttribute('viewBox')).toBe('0 0 24 24')
+  expect(icon.getAttribute('preserveAspectRatio')).toBe('xMidYMid meet')
+  expect(icon.firstElementChild!.getAttribute('gradientUnits')).toBe(
+    'userSpaceOnUse'
+  )
+  const names = [icon, icon.firstElementChild!].flatMap((el) =>
+    Array.from(el.attributes, (a) => a.name)
+  )
+  expect(names.filter((name) => name.includes('-'))).toEqual([])
+  // #5237's case still holds: a getter-only HTML property becomes an attribute
+  expect(
+    elements.input({ list: 'known-items' } as any).getAttribute('list')
+  ).toBe('known-items')
+})
+
+// #5442: the SVG branch used to come first, so a WRITABLE property on an SVG
+// element became an attribute of that name and the text never rendered.
+test('a writable property on an SVG element is set as a property', () => {
+  const label = svgElements.text({ textContent: 'hello' } as any)
+  expect(label.textContent).toBe('hello')
+  expect(label.hasAttribute('textContent')).toBe(false)
+})
+
 test('svgElements proxy throws on set', () => {
   expect(() => {
     // @ts-expect-error testing runtime error

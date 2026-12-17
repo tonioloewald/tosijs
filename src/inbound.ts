@@ -2,14 +2,9 @@
 // arrived from elsewhere, and recognising its echo so it is not sent back.
 // Each channel keeps its OWN tracker: one shared set would let a sync delta
 // suppress a share broadcast.
-import { getByPath, setByPath } from './by-path'
+import { setByPath } from './by-path'
 import { registry } from './registry'
-import {
-  touch,
-  updates,
-  extendsPath,
-  synthesizeIdPathTouches,
-} from './path-listener'
+import { touch, updates, extendsPath, idPathTouchesFor } from './path-listener'
 
 export const findRoot = (
   roots: Iterable<string>,
@@ -36,25 +31,12 @@ export const inboundTracker = () => {
       add(path)
       try {
         setByPath(registry, path, value)
-        // Record any synthesized id-paths that touch(path) will emit so
-        // outbound observers recognise them as inbound echoes too.
-        const indexMatch = path.match(/^(.+)\[(\d+)\](.*)$/)
-        if (indexMatch !== null) {
-          const [, arrayPath, indexStr, suffix] = indexMatch
-          const item = getByPath(
-            registry,
-            `${arrayPath}[${parseInt(indexStr, 10)}]`
-          )
-          if (item != null) {
-            for (const idTouch of synthesizeIdPathTouches(
-              arrayPath,
-              item,
-              suffix
-            )) {
-              tracked.push(idTouch)
-              add(idTouch)
-            }
-          }
+        // touch(path) also touches the id-paths of the item it names, and
+        // outbound observers must recognise those as this delta's echo too.
+        // Asked of the function touch() uses, not a copy of it (#5393).
+        for (const idTouch of idPathTouchesFor(path)) {
+          tracked.push(idTouch)
+          add(idTouch)
         }
         touch(path)
       } catch (e) {

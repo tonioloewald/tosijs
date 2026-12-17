@@ -22,10 +22,17 @@ import { PathTestFunction, ObserverCallbackFunction, TosiTouchableType } from '.
 export declare const OBSERVER_SHOULD_BE_REMOVED: unique symbol;
 export declare const listeners: Listener[];
 /**
- * Synthesize id-path touches for a given array path, item, and property suffix.
- * Called when we know we're touching something inside an array item.
+ * The id-path touches a touch of `path` adds, when `path` names an array item
+ * by index: `list[3].name` also touches `list[id=17].name` for each idPath a
+ * list binding registered on `list`. touch() emits them, and an inbound
+ * delta's echo suppressor (inbound.ts) must recognise them, so both ask this.
+ * inbound.ts had a copy of these lines (#5393).
+ *
+ * The item is read with the index exactly as written: the path engine says
+ * `list[01]` names no row (1.10.14), and both copies used to parseInt it into
+ * row 1 and synthesize touches for a row nothing had changed.
  */
-export declare function synthesizeIdPathTouches(arrayPath: string, item: any, suffix: string): string[];
+export declare const idPathTouchesFor: (path: string) => string[];
 export declare const extendsPath: (prefix: string, path: string) => boolean;
 /**
  * Does a write at `path` land on, under, or above `action`? Either way it

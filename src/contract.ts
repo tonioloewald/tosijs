@@ -294,6 +294,19 @@ export const exerciseComponent = async (
     })
   }
 
+  // put a component's value back after a trial. Undefined means it had none
+  // to put back, and assigning undefined runs the value contract and can
+  // throw out of the harness (#5392); a snapshot the contract itself refuses
+  // is left as it is. The value examples and the tests each had a copy.
+  const restoreValue = (snapshot: any): void => {
+    if (snapshot === undefined) return
+    try {
+      ;(element as any).value = snapshot
+    } catch {
+      // refused by its own contract: leave the element as it is
+    }
+  }
+
   const valueExamples: any[] = (declared.value as any)?.examples ?? []
   if (valueExamples.length > 0) {
     const snapshot = (element as any).value
@@ -331,13 +344,7 @@ export const exerciseComponent = async (
         )
       }
     } finally {
-      if (snapshot !== undefined) {
-        try {
-          ;(element as any).value = snapshot
-        } catch {
-          // leave element as-is if snapshot itself is refused by a contract
-        }
-      }
+      restoreValue(snapshot)
     }
   }
 
@@ -391,13 +398,7 @@ export const exerciseComponent = async (
     } catch (e) {
       error = (e as Error).message
     }
-    if (snapshot !== undefined) {
-      try {
-        ;(element as any).value = snapshot
-      } catch {
-        // leave element as-is if snapshot itself is refused by a contract
-      }
-    }
+    restoreValue(snapshot)
     await settle()
     trials.push({ claim: `test "${name}"`, passed: error == null, error })
   }

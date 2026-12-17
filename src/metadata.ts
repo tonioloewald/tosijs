@@ -77,6 +77,7 @@ import {
   TosiProps,
   TosiBinding,
   TosiEventHandler,
+  TakeDescriptor,
   Unboxed,
 } from './xin-types'
 import { settings } from './settings'
@@ -118,8 +119,69 @@ export const XIN_ON = 'xinOn'
 export const TOSI_ACCESSOR = Symbol.for('tosi-accessor')
 export const TAKE_DESCRIPTOR = Symbol.for('tosi-take')
 
+/**
+ * A `.tosi.as()` result, which binds wherever a proxy does. bind.ts and
+ * elements.ts asked this in four places, each written out by hand.
+ */
+export const isTake = (x: any): x is TakeDescriptor =>
+  x != null && typeof x === 'object' && Boolean(x[TAKE_DESCRIPTOR])
+
+/** Something elements.ts binds rather than assigns: a proxy, or a take. */
+export const isBindable = (x: any): boolean => Boolean(tosiPath(x)) || isTake(x)
+
+/**
+ * The object that owns `key`, from `from` up its prototype chain, stopping
+ * before `stop` (Component.prototype, for a question about what a subclass
+ * declared); and the descriptor found there. Component asked this in four
+ * hand-written loops and elements.ts in a fifth, differing only in where each
+ * started and stopped.
+ */
+export const descriptorOwner = (
+  from: object | null,
+  key: PropertyKey,
+  stop: object | null = null
+): object | undefined => {
+  for (let proto = from; proto != null && proto !== stop; ) {
+    if (Object.prototype.hasOwnProperty.call(proto, key)) return proto
+    proto = Object.getPrototypeOf(proto)
+  }
+  return undefined
+}
+
+export const nearestDescriptor = (
+  from: object | null,
+  key: PropertyKey,
+  stop: object | null = null
+): PropertyDescriptor | undefined => {
+  const owner = descriptorOwner(from, key, stop)
+  return owner === undefined
+    ? undefined
+    : Object.getOwnPropertyDescriptor(owner, key)
+}
+
 export const LIST_BINDING_REF = Symbol('list-binding')
 export const LIST_INSTANCE_REF = Symbol('list-instance')
+
+/**
+ * The list row `element` belongs to: the nearest element, from `element` up,
+ * that a list binding stamped with its item, and that item. It lives here and
+ * not in list-binding.ts because the DOM-free state layer asks it too
+ * (`listFind(element)` in xin.ts, which had a copy of this loop); it only
+ * reads a symbol and walks `parentElement`.
+ */
+export const getListInstance = (
+  element: Element
+): { element: Element; item: any } | undefined => {
+  let item: any
+  while (
+    !(item = (element as any)[LIST_INSTANCE_REF]) &&
+    element &&
+    element.parentElement
+  ) {
+    element = element.parentElement
+  }
+  return item ? { element, item } : undefined
+}
 
 /**
  * Registry mapping array paths to their registered idPaths.

@@ -327,25 +327,28 @@ export function validateAgainstConstraints(
 
   const flags: ValidityStateFlags = {}
   let message = ''
+  // every failure sets its flag; the FIRST failure's message is the one shown
+  // (#5394: later checks used to overwrite it, each written out by hand)
+  const fail = (flag: keyof ValidityStateFlags, text: string): void => {
+    flags[flag] = true
+    if (!message) message = text
+  }
 
   // required
   if (element.hasAttribute('required') && value === '') {
-    flags.valueMissing = true
-    if (!message) message = 'Please fill out this field.'
+    fail('valueMissing', 'Please fill out this field.')
   }
 
   // minlength (empty optional fields pass, matching native HTML5 <input minlength>)
   const minlength = element.getAttribute('minlength')
   if (minlength && value !== '' && value.length < parseInt(minlength, 10)) {
-    flags.tooShort = true
-    if (!message) message = `Please use at least ${minlength} characters.`
+    fail('tooShort', `Please use at least ${minlength} characters.`)
   }
 
   // maxlength
   const maxlength = element.getAttribute('maxlength')
   if (maxlength && value.length > parseInt(maxlength, 10)) {
-    flags.tooLong = true
-    if (!message) message = `Please use no more than ${maxlength} characters.`
+    fail('tooLong', `Please use no more than ${maxlength} characters.`)
   }
 
   // pattern
@@ -354,8 +357,7 @@ export function validateAgainstConstraints(
     try {
       const regex = new RegExp(`^(?:${pattern})$`)
       if (!regex.test(value)) {
-        flags.patternMismatch = true
-        if (!message) message = 'Please match the requested format.'
+        fail('patternMismatch', 'Please match the requested format.')
       }
     } catch {
       // Invalid pattern, skip validation

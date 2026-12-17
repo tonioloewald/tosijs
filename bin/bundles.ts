@@ -177,7 +177,16 @@ export const BUNDLES: BundleSpec[] = [
     // hardening was stripped (#4795, 1.11.0), about 1.45 kB gz on the two
     // bundles that carry it. The budget follows the saving down, keeping
     // about 1.15 kB spare on main.js.
-    budget: 49_700,
+    // 49_700 -> 50_050, 2026-12-17: thirteen bug fixes in one commit
+    // (072154d0: #5383-#5389, #5391-#5394, #5284, #5237) added about 665 gz,
+    // spread over 14 files; the largest were sync's echo suppression (#5393,
+    // ~140) and describe()'s scope root (#5392, ~100). A lean-and-dry pass
+    // over that growth came first, as the owner now asks before any raise
+    // (practices performance.md): merging the copies it found took about
+    // 235 gz back, and about 430 remain, the fixes' own logic. That left
+    // main.js about 320 B under the 1 kB floor; this budget stays equal to
+    // main.js's. Owner approved the raise (2026-12-17).
+    budget: 50_050,
     probe: 'import',
     stage: 'main',
   },
@@ -244,7 +253,12 @@ export const BUNDLES: BundleSpec[] = [
     // hardening was stripped (#4795, 1.11.0), about 1.45 kB gz on the two
     // bundles that carry it. The budget follows the saving down, keeping
     // about 1.15 kB spare on main.js.
-    budget: 49_700,
+    // 49_700 -> 50_050, 2026-12-17: thirteen bug fixes in one commit
+    // (072154d0) added about 650 gz here; the lean-and-dry pass over that
+    // growth took about 235 back (module.js's entry above has the detail).
+    // What remains left main.js about 320 B under the 1 kB floor. Owner
+    // approved the raise (2026-12-17).
+    budget: 50_050,
     probe: 'require',
     stage: 'main',
   },

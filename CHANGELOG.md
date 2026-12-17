@@ -39,6 +39,54 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
   `on()` stores, printed its path under a manifest even when the path was
   undeclared. No public API stores one that way, so this tidies a second copy
   of the rule rather than closing a route an app could take (#4805).
+- **`tosiValue()` unwraps a proxy over a missing path, and a function
+  proxy.** It took a proxy whose value is `undefined` for "not a proxy" and
+  returned the proxy itself, so `b.x = a.missing` stored a live proxy in
+  state, and tosijs-ui's `<tosi-table>` crashed when its data was missing
+  (#5383).
+- **`listFind()`, `listUpdate()` and `listRemove()` read the list as it is
+  now.** A proxy kept across `list.value = …` searched the array it was
+  created over, so `listRemove()` could splice the wrong row out of the new
+  one (#5384).
+- **`withAttributes()` composes with `static contract.attributes`.** A
+  contract entry that left out `default` threw although `withAttributes()`
+  supplied one, and `describe()` lost an attribute's `type` and `default`
+  (#5385).
+- **A list bound before its array exists renders empty** instead of
+  throwing, and a `null` item no longer throws (#5386).
+- **A nested `idPath` (`idPath: 'meta.id'`) works in a list binding.** Every
+  update detached and reinserted every row, removed rows leaked, and a
+  filtered list rendered blank (#5387).
+- **An observer that returns `OBSERVER_SHOULD_BE_REMOVED` no longer makes
+  the next observer miss that update**, and an observer removed twice no
+  longer aborts the rest of the round (#5388).
+- **A `.tosi.as()` with several inputs, in a list row, runs once per
+  change**, not once per input, and one mixing absolute and relative inputs
+  hydrates (#5389).
+- **`style: null` removes the style attribute** instead of throwing, a
+  `.tosi.as()` inside a `style` object binds, `css()` skips a `null` value
+  instead of throwing, and `vars` caches what it is asked for (#5391).
+- **`contractViolation()` checks an array `type`** (`['string', 'null']`),
+  which every value used to pass without a warning, and `type: 'number'`
+  refuses `NaN` and `±Infinity`. **Breaking, towards correct**: a value
+  that passed those checks can now be reported. `exerciseComponent()` no
+  longer throws restoring an `undefined` value, and `describe({ scope })`
+  includes the scope element itself in every pass, headings and landmarks
+  included (#5392).
+- **`share()` and `sync()` don't send an inbound change back out** when it
+  lands on a row of a list with an `idPath`, or when two inbound changes to
+  one path overlap (#5393). A touch at an index the path engine refuses
+  (`rows[01]`) no longer adds id-path touches for another row.
+- **`timeStringToMs()` reads `.5` as 500 ms, not 5**, and
+  `validateAgainstConstraints()` lets an empty optional field pass
+  `minlength`, as a native input does, and keeps the first failing message
+  (#5394).
+- **A `.tosi.as()` passed as an element's child renders as live text**, as a
+  proxy child does. It was read as props, so its paths and its function's
+  source became attributes and nothing rendered (#5284).
+- **A getter-only property is set as an attribute**:
+  `input({ list: 'known-items' })` threw. SVG and MathML attributes keep
+  their camelCase names (`viewBox`, not `view-box`) (#5237).
 
 ## [1.11.0] - 2026-12-05
 

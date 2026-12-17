@@ -445,8 +445,8 @@ import {
 } from './xin-types'
 import { camelToKabob } from './string-case'
 import { processProp } from './css'
-import { tosiPath, TAKE_DESCRIPTOR, setElementContract } from './metadata'
-import { MATH, SVG, type ElementsProxy } from './elements-types'
+import { isBindable, nearestDescriptor, setElementContract } from './metadata'
+import { MATH, SVG, isSvgOrMathML, type ElementsProxy } from './elements-types'
 
 const templates: { [key: string]: Element } = {}
 
@@ -472,15 +472,11 @@ const elementStyleBinding = (prop: string): TosiBinding => {
 const appliedClasses = new WeakMap<Element, Set<string>>()
 
 const hasWritableProperty = (obj: any, key: string): boolean => {
-  let proto = obj
-  while (proto != null) {
-    const desc = Object.getOwnPropertyDescriptor(proto, key)
-    if (desc != null) {
-      return 'set' in desc ? desc.set !== undefined : desc.writable === true
-    }
-    proto = Object.getPrototypeOf(proto)
-  }
-  return true
+  const desc = nearestDescriptor(obj, key)
+  return (
+    desc === undefined ||
+    ('set' in desc ? desc.set !== undefined : desc.writable === true)
+  )
 }
 
 const elementProp = (elt: HTMLElement, key: string, value: any) => {
@@ -490,12 +486,7 @@ const elementProp = (elt: HTMLElement, key: string, value: any) => {
     } else if (typeof value === 'object') {
       for (const prop of Object.keys(value)) {
         const propVal = value[prop]
-        if (
-          tosiPath(propVal) ||
-          (propVal != null &&
-            typeof propVal === 'object' &&
-            propVal[TAKE_DESCRIPTOR])
-        ) {
+        if (isBindable(propVal)) {
           bind(elt, propVal, elementStyleBinding(prop))
         } else {
           elementStyle(elt, prop, propVal)
@@ -555,16 +546,20 @@ const elementProp = (elt: HTMLElement, key: string, value: any) => {
       (elt as { [key: string]: any })[key] !== undefined &&
       hasWritableProperty(elt, key)
     ) {
-      // MathML is only supported on 91% of browsers, and not on the Raspberry Pi Chromium
-      const { MathMLElement } = globalThis
-      if (
-        elt instanceof SVGElement ||
-        (MathMLElement !== undefined && elt instanceof MathMLElement)
-      ) {
-        elt.setAttribute(key, value)
-      } else {
-        ;(elt as { [key: string]: any })[key] = value
-      }
+      // a writable property, on any element: `textContent` on an SVG <text>
+      // too (it used to become an attribute named textContent, #5442)
+      ;(elt as { [key: string]: any })[key] = value
+    } else if (
+      (elt as { [key: string]: any })[key] !== undefined &&
+      isSvgOrMathML(elt)
+    ) {
+      // SVG and MathML expose attributes as READ-ONLY animated values
+      // (`svg.viewBox` is an SVGAnimatedRect with no setter), so they are set
+      // by name with the camelCase kept: `viewBox`, never `view-box`. Behind
+      // the writability check alone (#5237, `input.list`), every camelCase
+      // SVG attribute fell through to the kebab-case fallback below, and
+      // every icon drew at the default 300px width.
+      elt.setAttribute(key, value)
     } else if (attr === 'class') {
       // `v || ''` collapses null/undefined/false — idiomatic conditional
       // "no class" (`cond ? 'active' : undefined`, `cond && 'active'`, or an
@@ -726,10 +721,7 @@ export const classifyPositional = (item: any): PositionalKind => {
   // BEFORE the array test: `Array.isArray` is true for a Proxy over an array,
   // so testing arrays first turned `div(app.items)` from a bound child into a
   // warn-and-drop.
-  if (tosiPath(item)) return 'proxy'
-  if (item != null && typeof item === 'object' && item[TAKE_DESCRIPTOR]) {
-    return 'proxy'
-  }
+  if (isBindable(item)) return 'proxy'
   if (Array.isArray(item)) return 'array'
   // null/undefined stay the nothing-signal conditional children rely on:
   // merged (a no-op) and silent.
@@ -927,14 +919,8 @@ export const elementSet = (elt: HTMLElement, key: string, value: any) => {
         `${key} is not allowed, bindings.${bindingType} is not defined`
       )
     }
-  } else if (
-    value != null &&
-    typeof value === 'object' &&
-    value[TAKE_DESCRIPTOR]
-  ) {
-    // TakeDescriptor used as a bare property binding
-    bind(elt, value, elementPropBinding(key))
-  } else if (tosiPath(value)) {
+  } else if (isBindable(value)) {
+    // a proxy, or a .tosi.as() take, as a bare property binding
     bind(elt, value, elementPropBinding(key))
   } else {
     elementProp(elt, key, value)

@@ -1,4 +1,4 @@
-import { TosiObject, TosiBinding, TosiEventHandler, Unboxed } from './xin-types';
+import { TosiObject, TosiBinding, TosiEventHandler, TakeDescriptor, Unboxed } from './xin-types';
 /**
  * The class tosijs stamps on every data-bound element. Dispatch enumerates
  * bound elements with `document.getElementsByClassName(BOUND_CLASS)`. Exported
@@ -17,8 +17,35 @@ export declare const XIN_BIND = "xinBind";
 export declare const XIN_ON = "xinOn";
 export declare const TOSI_ACCESSOR: unique symbol;
 export declare const TAKE_DESCRIPTOR: unique symbol;
+/**
+ * A `.tosi.as()` result, which binds wherever a proxy does. bind.ts and
+ * elements.ts asked this in four places, each written out by hand.
+ */
+export declare const isTake: (x: any) => x is TakeDescriptor;
+/** Something elements.ts binds rather than assigns: a proxy, or a take. */
+export declare const isBindable: (x: any) => boolean;
+/**
+ * The object that owns `key`, from `from` up its prototype chain, stopping
+ * before `stop` (Component.prototype, for a question about what a subclass
+ * declared); and the descriptor found there. Component asked this in four
+ * hand-written loops and elements.ts in a fifth, differing only in where each
+ * started and stopped.
+ */
+export declare const descriptorOwner: (from: object | null, key: PropertyKey, stop?: object | null) => object | undefined;
+export declare const nearestDescriptor: (from: object | null, key: PropertyKey, stop?: object | null) => PropertyDescriptor | undefined;
 export declare const LIST_BINDING_REF: unique symbol;
 export declare const LIST_INSTANCE_REF: unique symbol;
+/**
+ * The list row `element` belongs to: the nearest element, from `element` up,
+ * that a list binding stamped with its item, and that item. It lives here and
+ * not in list-binding.ts because the DOM-free state layer asks it too
+ * (`listFind(element)` in xin.ts, which had a copy of this loop); it only
+ * reads a symbol and walks `parentElement`.
+ */
+export declare const getListInstance: (element: Element) => {
+    element: Element;
+    item: any;
+} | undefined;
 /**
  * Register an idPath for an array path. Called by ListBinding when a list
  * binding with an idPath is created.

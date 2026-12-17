@@ -2,6 +2,12 @@ import { ElementCreator } from './xin-types'
 
 export const MATH = 'http://www.w3.org/1998/Math/MathML'
 export const SVG = 'http://www.w3.org/2000/svg'
+
+// By namespace, not `instanceof`: some browsers have no MathMLElement global
+// (the Raspberry Pi's Chromium), and a namespace has no cross-realm surprises.
+// elements.ts and list-binding.ts each asked this, one with the URIs typed out.
+export const isSvgOrMathML = (elt: Element): boolean =>
+  elt.namespaceURI === SVG || elt.namespaceURI === MATH
 export interface ElementsProxy {
   a: ElementCreator<HTMLAnchorElement>
   abbr: ElementCreator

@@ -1,4 +1,4 @@
-import { LIST_BINDING_REF } from './metadata';
+import { LIST_BINDING_REF, getListInstance } from './metadata';
 import { TosiObject, ListBindingOptions } from './xin-types';
 export declare const NON_VIRTUAL_WARN_THRESHOLD = 10;
 export declare class ListBinding {
@@ -46,14 +46,10 @@ interface ListBoundElement extends Element {
     [LIST_BINDING_REF]?: ListBinding;
 }
 export declare const getListBinding: (boundElement: ListBoundElement, value?: any[], options?: ListBindingOptions) => ListBinding | undefined;
-export declare const getListInstance: (element: Element) => {
-    element: Element;
-    item: any;
-} | undefined;
+export { getListInstance };
 export declare const getListItem: (element: Element) => any;
 export declare const deleteListItem: (element: Element) => boolean;
 export declare const scrollListItemIntoView: (element: Element, item: any, options?: {
     position?: "start" | "middle" | "end" | "nearest";
     behavior?: ScrollBehavior;
 }) => boolean;
-export {};

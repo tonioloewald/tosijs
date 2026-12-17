@@ -947,7 +947,7 @@ import {
   XIN_ON,
   TOSI_ACCESSOR,
   TAKE_DESCRIPTOR,
-  LIST_INSTANCE_REF,
+  getListInstance,
   warnDeprecated,
 } from './metadata'
 
@@ -1049,11 +1049,7 @@ const makeListMethods = (path: string) => {
     listFind(selectorOrElement: any, value?: any) {
       const live = getLiveArray()
       if (selectorOrElement instanceof Element) {
-        let el = selectorOrElement as any
-        while (el && !el[LIST_INSTANCE_REF] && el.parentElement) {
-          el = el.parentElement
-        }
-        const rawItem = el?.[LIST_INSTANCE_REF]
+        const rawItem = getListInstance(selectorOrElement)?.item
         if (rawItem == null) return undefined
         const index = live.indexOf(rawItem)
         return index !== -1 ? boxed[path][index] : undefined

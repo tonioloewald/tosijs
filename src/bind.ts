@@ -355,7 +355,7 @@ import {
   BOUND_SELECTOR,
   XIN_PATH,
   XIN_VALUE,
-  TAKE_DESCRIPTOR,
+  isTake,
   applyDataBinding,
   resolveTakePaths,
   tosiPath,
@@ -773,17 +773,8 @@ export function bind<T extends Element = Element>(
   warnIfShadowed(element, 'bind()')
 
   // TakeDescriptor — multi-path transform
-  if (
-    what != null &&
-    typeof what === 'object' &&
-    (what as any)[TAKE_DESCRIPTOR]
-  ) {
-    return bindTake(
-      element,
-      what as unknown as TakeDescriptor,
-      binding,
-      options
-    )
+  if (isTake(what)) {
+    return bindTake(element, what, binding, options)
   }
 
   let path: string

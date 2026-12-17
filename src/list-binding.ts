@@ -1135,8 +1135,10 @@ import {
   registerArrayIdPath,
   applyDataBinding,
   resolveTakePaths,
+  getListInstance,
 } from './metadata'
 import { TosiObject, ListBindingOptions } from './xin-types'
+import { isSvgOrMathML } from './elements-types'
 
 const SLICE_INTERVAL_MS = 16 // 60fps
 const FILTER_INTERVAL_MS = 100 // 10fps
@@ -1265,6 +1267,18 @@ const nonVirtualWarning = (
   )
 }
 
+// An item's id under `idPath`, which may be nested (`meta.id`, #5387); a flat
+// key skips the path engine because this runs for every row on every update.
+// update() and _findAnchor() each had a copy. (A bracketed idPath such as
+// `keys[0]` cannot work anyway: a row path `rows[keys[0]=a]` does not parse,
+// #5450.)
+const getItemId = (item: any, idPath: string): any =>
+  item == null
+    ? undefined
+    : idPath.includes('.')
+    ? getByPath(item, idPath)
+    : item[idPath]
+
 export class ListBinding {
   boundElement: Element
   listTop: HTMLElement | null
@@ -1334,10 +1348,7 @@ export class ListBinding {
       )
     }
     this.options = options
-    const ns = boundElement.namespaceURI
-    this.isNamespaced =
-      ns === 'http://www.w3.org/2000/svg' ||
-      ns === 'http://www.w3.org/1998/Math/MathML'
+    this.isNamespaced = isSvgOrMathML(boundElement)
 
     if (this.isNamespaced) {
       // SVG/MathML containers cannot hold HTML div elements,
@@ -1686,11 +1697,6 @@ export class ListBinding {
     const { idPath } = this.options
     const itemsPerRow = this.options.virtual?.itemsPerRow ?? 1
 
-    const getItemId = (item: any, path: string): any => {
-      if (item == null) return undefined
-      return path.includes('.') ? getByPath(item, path) : item[path]
-    }
-
     // Build a set of visible ids for the removal phase
     let visibleIds: Set<string> | undefined
     if (idPath != null) {
@@ -1905,15 +1911,7 @@ export class ListBinding {
     // at the same index is a different item
     const { idPath } = this.options
     const key = (item: any) =>
-      idPath != null
-        ? String(
-            item == null
-              ? undefined
-              : idPath.includes('.')
-              ? getByPath(item, idPath)
-              : item[idPath]
-          )
-        : item
+      idPath != null ? String(getItemId(item, idPath)) : item
     const keep = new Set<any>()
     for (let i = slice.firstItem; i <= slice.lastItem; i++) {
       const item = slice.items[i]
@@ -2094,24 +2092,9 @@ export const getListBinding = (
   return listBinding
 }
 
-type PossiblyBoundElement = Element & {
-  [LIST_BINDING_REF]?: ListBinding
-  [LIST_INSTANCE_REF]?: ListBinding
-}
-
-export const getListInstance = (
-  element: Element
-): { element: Element; item: any } | undefined => {
-  let item: any
-  while (
-    !(item = (element as PossiblyBoundElement)[LIST_INSTANCE_REF]) &&
-    element &&
-    element.parentElement
-  ) {
-    element = element.parentElement
-  }
-  return item ? { element, item } : undefined
-}
+// in metadata.ts, which the DOM-free state layer can import: listFind(element)
+// in xin.ts needs it too, and had a copy
+export { getListInstance }
 
 export const getListItem = (element: Element): any => {
   const instance = getListInstance(element)

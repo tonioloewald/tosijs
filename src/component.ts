@@ -1026,7 +1026,13 @@ import {
 import { validateAgainstConstraints } from './form-validation'
 import { camelToKabob, kabobToCamel } from './string-case'
 import { ElementCreator, ContentType, PartsMap } from './xin-types'
-import { warnDeprecated, BOUND_SELECTOR, RENAMES_DOCS } from './metadata'
+import {
+  warnDeprecated,
+  BOUND_SELECTOR,
+  RENAMES_DOCS,
+  descriptorOwner,
+  nearestDescriptor,
+} from './metadata'
 import { SHADOW_ADVICE, delegateShadowRoot } from './bind'
 import { contractViolation, ownContract } from './contract-check'
 import type { ComponentMap } from './agent'
@@ -1676,30 +1682,26 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
     const declared = ownContract(this)?.attributes
     if (resolved == null && inheritedDescribed == null) return declared
     const described: Record<string, any> = {}
-    if (inheritedDescribed != null) {
-      for (const [name, entry] of Object.entries(inheritedDescribed)) {
+    // each layer overlays the one before it, per attribute and per field:
+    // the parent's description, then initAttributes, then contract.attributes
+    const overlay = (
+      layer: Record<string, any> | undefined,
+      entryFor = (value: any): any => value
+    ): void => {
+      for (const [name, value] of Object.entries(layer ?? {})) {
+        const entry = entryFor(value)
         described[name] =
-          entry != null && typeof entry === 'object' ? { ...entry } : entry
+          entry != null && typeof entry === 'object'
+            ? { ...described[name], ...entry }
+            : entry
       }
     }
-    if (resolved != null) {
-      for (const [name, value] of Object.entries(resolved)) {
-        const shape = isComputedAttribute(value) ? value.shape : value
-        described[name] = {
-          ...(described[name] ?? {}),
-          type: typeof shape,
-          default: shape,
-        }
-      }
-    }
-    if (declared != null) {
-      for (const [name, schema] of Object.entries(declared)) {
-        described[name] =
-          schema != null && typeof schema === 'object'
-            ? { ...(described[name] ?? {}), ...schema }
-            : schema
-      }
-    }
+    overlay(inheritedDescribed)
+    overlay(resolved, (value) => {
+      const shape = isComputedAttribute(value) ? value.shape : value
+      return { type: typeof shape, default: shape }
+    })
+    overlay(declared)
     return described
   }
 
@@ -1984,14 +1986,7 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
       const cls = this.constructor as any
       if (ownContract(cls)?.value == null) return
 
-      let inherited: PropertyDescriptor | undefined
-      for (
-        let proto = Object.getPrototypeOf(this);
-        proto != null && inherited === undefined;
-        proto = Object.getPrototypeOf(proto)
-      ) {
-        inherited = Object.getOwnPropertyDescriptor(proto, 'value')
-      }
+      const inherited = nearestDescriptor(Object.getPrototypeOf(this), 'value')
       if (inherited?.get !== undefined || inherited?.set !== undefined) {
         // the class implements `value` itself, via a prototype accessor —
         // shadowing it would break the component, so say so instead of
@@ -2059,16 +2054,7 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
     const fromMarkup = this.getAttribute('value')
     if (fromMarkup === null) return
     // the nearest `value` on the instance or its class chain
-    let descriptor = Object.getOwnPropertyDescriptor(this, 'value')
-    for (
-      let proto = Object.getPrototypeOf(this);
-      descriptor === undefined &&
-      proto != null &&
-      proto !== Component.prototype;
-      proto = Object.getPrototypeOf(proto)
-    ) {
-      descriptor = Object.getOwnPropertyDescriptor(proto, 'value')
-    }
+    const descriptor = nearestDescriptor(this, 'value', Component.prototype)
     // no setter (a read-only value, or no value at all): nothing to hand it to
     if (descriptor?.set !== undefined) dynamic(this).value = fromMarkup
   }
@@ -2393,16 +2379,13 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
     // Component's can own a computed attribute — anything at or above it
     // belongs to the platform, and shadowing the platform is never what
     // `Component.computed('title')` meant.
-    let proto: object | null = Object.getPrototypeOf(this)
-    let descriptor: PropertyDescriptor | undefined
-    while (
-      proto != null &&
-      proto !== Component.prototype &&
-      descriptor === undefined
-    ) {
-      descriptor = Object.getOwnPropertyDescriptor(proto, attrName)
-      if (descriptor === undefined) proto = Object.getPrototypeOf(proto)
-    }
+    // the class that implements the attribute: its setter is wrapped there
+    const proto = descriptorOwner(
+      Object.getPrototypeOf(this),
+      attrName,
+      Component.prototype
+    )
+    const descriptor = proto && Object.getOwnPropertyDescriptor(proto, attrName)
     if (descriptor?.get == null) {
       throw new Error(
         `${this.tagName}: initAttributes.${attrName} is Component.computed(), ` +
@@ -2524,21 +2507,11 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
 
       // Skip if already set up (e.g., by legacy initAttributes) or not configurable
       // Check prototype chain for non-configurable properties (e.g., 'name' on Element)
-      // eslint-disable-next-line @typescript-eslint/no-this-alias -- walking cursor up the prototype chain
-      let proto: object | null = this
-      let isNonConfigurable = false
-      while (proto) {
-        const descriptor = Object.getOwnPropertyDescriptor(proto, attrName)
-        if (descriptor) {
-          if (!descriptor.configurable || descriptor.get || descriptor.set) {
-            isNonConfigurable = true
-            break
-          }
-          break
-        }
-        proto = Object.getPrototypeOf(proto)
-      }
-      if (isNonConfigurable) {
+      const nearest = nearestDescriptor(this, attrName)
+      if (
+        nearest !== undefined &&
+        (!nearest.configurable || nearest.get || nearest.set)
+      ) {
         continue
       }
 

@@ -6,6 +6,7 @@ import {
   observe,
   unobserve,
   updates,
+  touch,
   tosiValue,
   tosiPath,
   Component,
@@ -298,6 +299,120 @@ describe('review regressions', () => {
     expect(desc.wiring[0].tag).toBe('input')
     agent.disable()
     scopedInput.remove()
+  })
+
+  // The #5392 fix was written out separately in each describe() pass, and the
+  // structural pass (headings and landmarks) was missed: a scoped landmark
+  // listed what was inside it and never itself. One helper serves every pass
+  // now; this asks each pass about a scope root it alone would find.
+  test('describe({ scope }) counts the scope element itself in every pass', async () => {
+    const sized = (el: Element) => {
+      Object.defineProperty(el, 'getBoundingClientRect', {
+        value: () => ({
+          x: 0,
+          y: 0,
+          width: 200,
+          height: 30,
+          top: 0,
+          left: 0,
+          right: 200,
+          bottom: 30,
+        }),
+        configurable: true,
+      })
+      return el
+    }
+    const agent = enableAgentInterface({ expose: 'all' })
+    const tags = (scope: Element) =>
+      agent.describe({ scope }).wiring.map((record: any) => record.tag)
+
+    const link = sized(elements.a({ href: '#top' }, 'Top'))
+    const editable = sized(elements.div({ contenteditable: 'true' }, 'note'))
+    const plain = sized(elements.div({ contenteditable: 'false' }, 'note'))
+    const nav = sized(elements.nav(sized(elements.h2('Menu'))))
+    document.body.append(link, editable, plain, nav)
+    try {
+      expect(tags(link)).toEqual(['a'])
+      expect(tags(editable)).toEqual(['div'])
+      expect(tags(plain)).toEqual([])
+      expect(tags(nav)).toContain('nav')
+      expect(tags(nav)).toContain('h2')
+    } finally {
+      agent.disable()
+      for (const el of [link, editable, plain, nav]) el.remove()
+    }
+  })
+
+  // #5447: describe() took its root from document.body, which is null while a
+  // classic <script> in <head> runs (bind.ts's delegationRoot() already knew),
+  // and asked the root `matches()`, which a ShadowRoot passed from plain JS
+  // does not have. Both threw.
+  test('describe() survives a missing <body> and a ShadowRoot scope', async () => {
+    const { rvRoot } = tosi({ rvRoot: { name: 'Ada' } })
+    await updates()
+    const agent = enableAgentInterface({ expose: 'all' })
+    const host = elements.div()
+    const shadow = host.attachShadow({ mode: 'open' })
+    const field = elements.input({ bindValue: rvRoot.name })
+    Object.defineProperty(field, 'getBoundingClientRect', {
+      value: () => ({
+        x: 0,
+        y: 0,
+        width: 200,
+        height: 30,
+        top: 0,
+        left: 0,
+        right: 200,
+        bottom: 30,
+      }),
+      configurable: true,
+    })
+    shadow.append(field)
+    document.body.append(host)
+    try {
+      const scoped = agent.describe({ scope: shadow as any })
+      expect(scoped.wiring.map((record: any) => record.tag)).toEqual(['input'])
+      const body = document.body
+      body.remove()
+      try {
+        expect(() => agent.describe()).not.toThrow()
+      } finally {
+        document.documentElement.append(body)
+      }
+    } finally {
+      agent.disable()
+      host.remove()
+    }
+  })
+
+  // touch() and inboundTracker each derived a touch's id-paths, both by
+  // parseInt-ing the index, so `rows[01]` (which names no row since 1.10.14)
+  // was read as row 1. One function reads the index as written now.
+  test('a touch at an index the path engine refuses adds no id-path touch', async () => {
+    tosi({
+      idTouch: {
+        rows: [
+          { id: 'a', x: 0 },
+          { id: 'b', x: 0 },
+        ],
+      },
+    })
+    registerArrayIdPath('idTouch.rows', 'id')
+    await updates()
+    let heard = 0
+    const listener = observe('idTouch.rows[id=b].x', () => {
+      heard += 1
+    })
+    try {
+      touch('idTouch.rows[1].x')
+      await updates()
+      expect(heard).toBe(1)
+      touch('idTouch.rows[01].x')
+      await updates()
+      expect(heard).toBe(1)
+    } finally {
+      unobserve(listener)
+    }
   })
 
   test('#5393: inboundTracker suppresses synthesized id-paths and overlapping rounds', async () => {

@@ -199,17 +199,24 @@ let updatePromise: Promise<undefined>
 let resolveUpdate: AnyFunction | undefined
 
 /**
- * Synthesize id-path touches for a given array path, item, and property suffix.
- * Called when we know we're touching something inside an array item.
+ * The id-path touches a touch of `path` adds, when `path` names an array item
+ * by index: `list[3].name` also touches `list[id=17].name` for each idPath a
+ * list binding registered on `list`. touch() emits them, and an inbound
+ * delta's echo suppressor (inbound.ts) must recognise them, so both ask this.
+ * inbound.ts had a copy of these lines (#5393).
+ *
+ * The item is read with the index exactly as written: the path engine says
+ * `list[01]` names no row (1.10.14), and both copies used to parseInt it into
+ * row 1 and synthesize touches for a row nothing had changed.
  */
-export function synthesizeIdPathTouches(
-  arrayPath: string,
-  item: any,
-  suffix: string
-): string[] {
+export const idPathTouchesFor = (path: string): string[] => {
+  const indexMatch = path.match(/^(.+)\[(\d+)\](.*)$/)
+  if (indexMatch === null) return []
+  const [, arrayPath, index, suffix] = indexMatch
   const idPaths = getArrayIdPaths(arrayPath)
   if (idPaths === undefined) return []
-
+  const item = getByPath(registry, `${arrayPath}[${index}]`)
+  if (item == null) return []
   const synthesized: string[] = []
   for (const idPath of idPaths) {
     const idValue = getByPath(item, idPath)
@@ -335,9 +342,7 @@ const update = (): void => {
         }
         return heard as boolean
       })
-      for (const listener of toRemove) {
-        if (listeners.includes(listener)) unobserve(listener)
-      }
+      for (const listener of toRemove) removeListener(listener)
       matched.forEach((listener) => {
         let outcome
         try {
@@ -349,12 +354,7 @@ const update = (): void => {
             }" handling "${path}"`
           )
         }
-        if (
-          outcome === OBSERVER_SHOULD_BE_REMOVED &&
-          listeners.includes(listener)
-        ) {
-          unobserve(listener)
-        }
+        if (outcome === OBSERVER_SHOULD_BE_REMOVED) removeListener(listener)
       })
     }
   } finally {
@@ -388,23 +388,12 @@ export const touch = (touchable: TosiTouchableType): void => {
     touchedPaths.push(path)
   }
 
-  // Synthesize id-path touches when touching an array item by index
-  const indexMatch = path.match(/^(.+)\[(\d+)\](.*)$/)
-  if (indexMatch !== null) {
-    const [, arrayPath, indexStr, suffix] = indexMatch
-    const index = parseInt(indexStr, 10)
-    const item = getByPath(registry, `${arrayPath}[${index}]`)
-    if (item != null) {
-      const idPathTouches = synthesizeIdPathTouches(arrayPath, item, suffix)
-      for (const idTouch of idPathTouches) {
-        if (
-          touchedPaths.find((touchedPath) =>
-            extendsPath(touchedPath, idTouch)
-          ) == null
-        ) {
-          touchedPaths.push(idTouch)
-        }
-      }
+  for (const idTouch of idPathTouchesFor(path)) {
+    if (
+      touchedPaths.find((touchedPath) => extendsPath(touchedPath, idTouch)) ==
+      null
+    ) {
+      touchedPaths.push(idTouch)
     }
   }
 }
@@ -440,10 +429,17 @@ export const unobserve = (listener: Listener | (() => void)): void => {
     }
     listener = stopped
   }
-  const index = listeners.indexOf(listener)
-  if (index > -1) {
-    listeners.splice(index, 1)
-  } else {
+  if (!removeListener(listener)) {
     throw new Error('unobserve failed, listener not found')
   }
+}
+
+// Remove a listener if it is still registered. unobserve() throws when it is
+// not, so the drain in update(), retiring observers that asked to go
+// (#5388), checked `listeners.includes()` before each unobserve: two scans
+// for one removal, written out twice.
+const removeListener = (listener: Listener): boolean => {
+  const index = listeners.indexOf(listener)
+  if (index > -1) listeners.splice(index, 1)
+  return index > -1
 }
