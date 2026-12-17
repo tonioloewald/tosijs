@@ -1,6 +1,6 @@
 # Upgrading and Migration
 
-<!--{ "pin": "bottom", "description": "Upgrading tosijs: the 1.11.1 missing-path fix (a box at every depth), the 1.11.0 agent-surface change (read() returns exposed state as it is; the map shows the screen), the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component's own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." }-->
+<!--{ "pin": "bottom", "description": "Upgrading tosijs: the 1.11.1 fixes (a missing path gives a box at every depth; array contract types; element-creator props), the 1.11.0 agent-surface change (read() returns exposed state as it is; the map shows the screen), the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component's own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." }-->
 
 In a nutshell:
 
@@ -22,6 +22,22 @@ should be the module names.
   A box is truthy, so `if (record.seller.for)` and `record.seller.for ??
   'none'` no longer see "missing". Test `.value`:
   `record.seller.for.value ?? 'none'`. The unboxed `xin` proxy is unchanged.
+- **`contractViolation()` checks an array `type`.** `{ type: ['string',
+  'null'] }` used to pass every value without a warning; it now reports one
+  that is neither. `type: 'number'` refuses `NaN` and `±Infinity`. A contract
+  that only passed because of this will now report, which is the point.
+- **Element creators set a few props differently.** A getter-only property,
+  such as `input({ list: 'ids' })`, becomes an attribute instead of throwing.
+  A writable property on an SVG element is assigned as a property, so
+  `svgElements.text({ textContent: 'hi' })` renders its text instead of
+  setting an attribute named `textContent`. A `.tosi.as()` passed as a child
+  renders as live text instead of becoming attributes. `style: null` removes
+  the style attribute.
+- **`describe({ scope })` includes the scope element itself**, in every
+  pass, so a scoped map can have one more record than before.
+- **Constraint validation:** an empty optional field passes `minlength`, as a
+  native input does, and the first failing check's message is the one shown.
+- **`timeStringToMs()` reads `.5` as 500 ms**, not 5.
 
 # Upgrading to 1.11.0
 

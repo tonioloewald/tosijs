@@ -25,7 +25,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="doc-system.css?v=ca8c62c10611" data-tosi-doc-system />
+  <link rel="stylesheet" href="doc-system.css?v=60bac432952a" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Page not found — tosijs</title>
   <meta name="robots" content="noindex" />
@@ -37,12 +37,12 @@
   <meta property="og:description" content="tosijs lets you create and update the DOM, and manage state, simply and expressively, using a path-observer model. Small enough to read in an afternoon, with a DOM-free state layer. Proxy-based observers, no JSX, no virtual DOM, no build magic." />
   <meta property="og:url" content="https://tosijs.net/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"tosijs","url":"https://tosijs.net/","description":"tosijs lets you create and update the DOM, and manage state, simply and expressively, using a path-observer model. Small enough to read in an afternoon, with a DOM-free state layer. Proxy-based observers, no JSX, no virtual DOM, no build magic.","inLanguage":"en","dateModified":"2026-12-17T06:55:30.584Z"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"tosijs","url":"https://tosijs.net/","description":"tosijs lets you create and update the DOM, and manage state, simply and expressively, using a path-observer model. Small enough to read in an afternoon, with a DOM-free state layer. Proxy-based observers, no JSX, no virtual DOM, no build magic.","inLanguage":"en","dateModified":"2026-12-17T07:36:45.364Z"}</script>
   <link rel="icon" href="favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="docs.json?v=e509176958e7" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="docs.json?v=6af5cdbefa91" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="README.md">
 <p class="doc-not-found" role="status">404: there's nothing at <code id="not-found-path">this address</code>.<span id="not-found-closest"></span> Here's the home page instead.</p>
 <h1 id="tosijs">tosijs</h1>
@@ -297,13 +297,15 @@ registry and describe an empty app. One runtime copy, always.</p>
 from <em>markup</em>, so no import statement protects them — shaking the
 registration would fail silently. Slim core is present, so it can speak: in
 dev it warns if the page contains blueprint elements it cannot hydrate.</p>
-<!-- as-of: 2026-10-13 | the +13.7% consumer-app comparison against 1.7.9, which needs the two-app harness to re-measure -->
-<p><strong>The agent surface shakes away, but not back to 1.7.x:</strong> when 1.8.0 shipped, an identical
-consumer app that never touched the agent surface measured <strong>+2.9 kB gzipped
-(+13.7%) against 1.7.9</strong>, because the contract seam, the path-segment guard
-and the binding bookkeeping sit on the ordinary path. That figure is a
-1.8.0-era measurement and has not been re-taken. If size matters more to you
-than the features, <code>tosijs/core</code> is the smaller door.</p>
+<!-- as-of: 2026-12-17 | the consumer-app comparison against 1.7.9: one small app (tosi, element creators, a Component, a bound list, css/vars, observe, touch; no agent API) bundled by Bun, minified and gzipped, against each version's dist/module.js. Same app at 1.8.0: 24,924; 1.10.0: 24,945; 1.11.0: 27,333. Re-measure the same way. -->
+<p><strong>The agent surface shakes away, but the ordinary path has grown since 1.7.x.</strong>
+One small consumer app that never touches the agent surface (state, element
+creators, a component, a bound list, <code>css</code>/<code>vars</code>, <code>observe</code>) measures <strong>21.3 kB
+gzipped against 1.7.9 and 27.8 kB against 1.11.1: +6.5 kB, +31%</strong>. About
+3.7 kB of that arrived in 1.8.0 (the contract seam, the path-segment guard and
+the binding bookkeeping sit on the ordinary path), 2.4 kB between 1.10.0 and
+1.11.0, and 0.4 kB in 1.11.1. If size matters more to you than the features,
+<code>tosijs/core</code> is the smaller door.</p>
 <h2 id="scaffolding">Scaffolding</h2>
 <pre><code>bunx tosijs create app my-app              # a runnable app (bun index.html)
 bunx tosijs create component my-widget     # a component — blueprint form (default)
@@ -633,7 +635,7 @@ and relicenses to Apache-2.0. Developed with <a href="https://bun.sh/">bun</a>; 
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="iife.js?v=ca8c62c10611"></script>
+  <script src="iife.js?v=60bac432952a"></script>
 <script>
     ;(() => {
       const slugs = ["start-here","Building-Apps","elements","derived-surface","xin","index-core","bind-vs-observe","css","bind","path-listener","agent-surface","index-state","bindings","managing-state","metadata","trust-and-transports","component","list-binding","building-the-dom","headless-embodiment","hot-reload","binding-to-the-dom","declarative-binding","share","plan-and-prior-art","sync","entry-points","utilities","audit","agent","blueprint-loader","color","contract","contract-check","form-validation","more-math","schematic","throttle","index-agent","webmcp","React","Angular","one-user-interface","Migration","development","history"]

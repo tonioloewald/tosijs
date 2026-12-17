@@ -258,13 +258,15 @@ from _markup_, so no import statement protects them — shaking the
 registration would fail silently. Slim core is present, so it can speak: in
 dev it warns if the page contains blueprint elements it cannot hydrate.
 
-<!-- as-of: 2026-10-13 | the +13.7% consumer-app comparison against 1.7.9, which needs the two-app harness to re-measure -->
-**The agent surface shakes away, but not back to 1.7.x:** when 1.8.0 shipped, an identical
-consumer app that never touched the agent surface measured **+2.9 kB gzipped
-(+13.7%) against 1.7.9**, because the contract seam, the path-segment guard
-and the binding bookkeeping sit on the ordinary path. That figure is a
-1.8.0-era measurement and has not been re-taken. If size matters more to you
-than the features, `tosijs/core` is the smaller door.
+<!-- as-of: 2026-12-17 | the consumer-app comparison against 1.7.9: one small app (tosi, element creators, a Component, a bound list, css/vars, observe, touch; no agent API) bundled by Bun, minified and gzipped, against each version's dist/module.js. Same app at 1.8.0: 24,924; 1.10.0: 24,945; 1.11.0: 27,333. Re-measure the same way. -->
+**The agent surface shakes away, but the ordinary path has grown since 1.7.x.**
+One small consumer app that never touches the agent surface (state, element
+creators, a component, a bound list, `css`/`vars`, `observe`) measures **21.3 kB
+gzipped against 1.7.9 and 27.8 kB against 1.11.1: +6.5 kB, +31%**. About
+3.7 kB of that arrived in 1.8.0 (the contract seam, the path-segment guard and
+the binding bookkeeping sit on the ordinary path), 2.4 kB between 1.10.0 and
+1.11.0, and 0.4 kB in 1.11.1. If size matters more to you than the features,
+`tosijs/core` is the smaller door.
 
 ## Scaffolding
 

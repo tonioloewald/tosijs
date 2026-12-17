@@ -262,13 +262,15 @@ from _markup_, so no import statement protects them — shaking the
 registration would fail silently. Slim core is present, so it can speak: in
 dev it warns if the page contains blueprint elements it cannot hydrate.
 
-<!-- as-of: 2026-10-13 | the +13.7% consumer-app comparison against 1.7.9, which needs the two-app harness to re-measure -->
-**The agent surface shakes away, but not back to 1.7.x:** when 1.8.0 shipped, an identical
-consumer app that never touched the agent surface measured **+2.9 kB gzipped
-(+13.7%) against 1.7.9**, because the contract seam, the path-segment guard
-and the binding bookkeeping sit on the ordinary path. That figure is a
-1.8.0-era measurement and has not been re-taken. If size matters more to you
-than the features, `tosijs/core` is the smaller door.
+<!-- as-of: 2026-12-17 | the consumer-app comparison against 1.7.9: one small app (tosi, element creators, a Component, a bound list, css/vars, observe, touch; no agent API) bundled by Bun, minified and gzipped, against each version's dist/module.js. Same app at 1.8.0: 24,924; 1.10.0: 24,945; 1.11.0: 27,333. Re-measure the same way. -->
+**The agent surface shakes away, but the ordinary path has grown since 1.7.x.**
+One small consumer app that never touches the agent surface (state, element
+creators, a component, a bound list, `css`/`vars`, `observe`) measures **21.3 kB
+gzipped against 1.7.9 and 27.8 kB against 1.11.1: +6.5 kB, +31%**. About
+3.7 kB of that arrived in 1.8.0 (the contract seam, the path-segment guard and
+the binding bookkeeping sit on the ordinary path), 2.4 kB between 1.10.0 and
+1.11.0, and 0.4 kB in 1.11.1. If size matters more to you than the features,
+`tosijs/core` is the smaller door.
 
 ## Scaffolding
 
@@ -11439,6 +11441,22 @@ should be the module names.
   A box is truthy, so `if (record.seller.for)` and `record.seller.for ??
   'none'` no longer see "missing". Test `.value`:
   `record.seller.for.value ?? 'none'`. The unboxed `xin` proxy is unchanged.
+- **`contractViolation()` checks an array `type`.** `{ type: ['string',
+  'null'] }` used to pass every value without a warning; it now reports one
+  that is neither. `type: 'number'` refuses `NaN` and `±Infinity`. A contract
+  that only passed because of this will now report, which is the point.
+- **Element creators set a few props differently.** A getter-only property,
+  such as `input({ list: 'ids' })`, becomes an attribute instead of throwing.
+  A writable property on an SVG element is assigned as a property, so
+  `svgElements.text({ textContent: 'hi' })` renders its text instead of
+  setting an attribute named `textContent`. A `.tosi.as()` passed as a child
+  renders as live text instead of becoming attributes. `style: null` removes
+  the style attribute.
+- **`describe({ scope })` includes the scope element itself**, in every
+  pass, so a scoped map can have one more record than before.
+- **Constraint validation:** an empty optional field passes `minlength`, as a
+  native input does, and the first failing check's message is the one shown.
+- **`timeStringToMs()` reads `.5` as 500 ms**, not 5.
 
 # Upgrading to 1.11.0
 

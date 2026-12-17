@@ -6,7 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 For releases before 1.6.0, see the git history (`git log`) and tags.
 
-## [Unreleased]
+## [1.11.1] - 2026-12-17
+
+Bug fixes. Two of them change what you get back, towards what the docs
+promise (marked Breaking below); Migration.md has the list of what to check.
 
 ### Added
 
