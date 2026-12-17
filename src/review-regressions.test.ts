@@ -273,8 +273,13 @@ describe('review regressions', () => {
     expect(contractViolation(123, { type: ['string', 'null'] })).toContain(
       'string | null'
     )
-    expect(contractViolation(NaN, { type: 'number' })).not.toBeNull()
-    expect(contractViolation(Infinity, { type: 'number' })).not.toBeNull()
+    // the message names NaN and Infinity, which typeof calls numbers
+    expect(contractViolation(NaN, { type: 'number' })).toBe(
+      'expected type number, got NaN'
+    )
+    expect(contractViolation(-Infinity, { type: 'number' })).toBe(
+      'expected type number, got -Infinity'
+    )
 
     class Rv5392Counter extends Component {
       static preferredTagName = 'rv-5392-counter'
@@ -288,6 +293,26 @@ describe('review regressions', () => {
     const report = await exerciseComponent(el)
     expect(report.failed).toBe(0)
     el.remove()
+
+    // 1.11.1 review: restoring skipped an `undefined` starting value, so a
+    // component that starts unset kept its last value example, and the
+    // declared tests after it saw that value instead of their own
+    class Rv5392Unset extends Component {
+      static preferredTagName = 'rv-5392-unset'
+      static contract = {
+        description: 'Starts unset; examples must not leak into its tests',
+        value: { examples: [7] },
+        tests: [
+          { name: 'starts unset', steps: [{ expect: { value: undefined } }] },
+        ],
+      }
+    }
+    const unset = Rv5392Unset.elementCreator()()
+    document.body.append(unset)
+    const unsetReport = await exerciseComponent(unset)
+    expect(unsetReport.trials.filter((t: any) => !t.passed)).toEqual([])
+    expect((unset as any).value).toBe(undefined)
+    unset.remove()
 
     const { rv5392 } = tosi({ rv5392: { name: 'Ada' } })
     await updates()

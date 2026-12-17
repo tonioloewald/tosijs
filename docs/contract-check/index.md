@@ -5,7 +5,9 @@ are enforced by one gate, shared by every declaration site. The gate is two
 layers:
 
 1. the **built-in structural subset** — `type`, `enum`, `const`. Zero
-   dependencies, always on, covers the common case.
+   dependencies, always on, covers the common case. Since 1.11.1 `type` may
+   be an array (`['string', 'null']`), and `number` and `integer` exclude
+   `NaN` and `±Infinity`.
 2. an optional **full schema engine** you register. Everything else a schema
    can say (`required`, `minimum`, `pattern`, `items`, …) is inert until you
    plug one in — tosijs warns once per unenforceable keyword set so a

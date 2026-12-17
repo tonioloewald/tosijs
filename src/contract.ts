@@ -294,12 +294,13 @@ export const exerciseComponent = async (
     })
   }
 
-  // put a component's value back after a trial. Undefined means it had none
-  // to put back, and assigning undefined runs the value contract and can
-  // throw out of the harness (#5392); a snapshot the contract itself refuses
-  // is left as it is. The value examples and the tests each had a copy.
+  // put a component's value back after a trial, `undefined` included: a
+  // component that starts unset must not keep its last value example into
+  // the tests that follow (1.11.1 review). Assigning a value the contract
+  // refuses can throw (#5392), and a harness reports rather than throws, so
+  // a refused restore leaves the element as it is. The value examples and the
+  // tests each had a copy.
   const restoreValue = (snapshot: any): void => {
-    if (snapshot === undefined) return
     try {
       ;(element as any).value = snapshot
     } catch {

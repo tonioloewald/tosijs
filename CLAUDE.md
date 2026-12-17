@@ -630,12 +630,14 @@ is wrong. Do not assume it is the code.** Four times in one week the answer was
 **The worked example: `elementSet` vs `ElementProps`.** `src/elements.ts`
 decides what a prop *means* by asking questions at the moment of the call —
 the key's shape (`^on[A-Z]`, `^bind[A-Z]`, `apply`, `contract`, `bind`), the
-**value's** type (`tosiPath(value)`, a `TAKE_DESCRIPTOR`, `typeof value ===
-'function'`), the **element's** identity (`tagName.includes('-')`), its
-**current state** (`(elt)[key] !== undefined`, `typeof existing === 'function'`),
-its **runtime class** (`instanceof SVGElement`/`MathMLElement`), and the
-**component's declared default** (`typeof value !== typeof declaredDefault`).
-Six kinds of runtime fact, in one dispatcher.
+**value's** type (`isBindable(value)`: a proxy or a `.tosi.as()` take, `typeof
+value === 'function'`), the **element's** identity (`tagName.includes('-')`),
+its **current state** (`(elt)[key] !== undefined`, `typeof existing ===
+'function'`), whether that property **can be written** (`nearestDescriptor`: a
+getter-only property becomes an attribute, #5237), its **namespace**
+(`isSvgOrMathML`: SVG and MathML's read-only values are set by their camelCase
+name), and the **component's declared default** (`typeof value !== typeof
+declaredDefault`). Seven kinds of runtime fact, in one dispatcher.
 
 The event rule is one regex, so it works for any event name:
 

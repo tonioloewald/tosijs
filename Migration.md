@@ -21,11 +21,21 @@ should be the module names.
   binds when the path appears, the same as `record.seller` one level up.
   A box is truthy, so `if (record.seller.for)` and `record.seller.for ??
   'none'` no longer see "missing". Test `.value`:
-  `record.seller.for.value ?? 'none'`. The unboxed `xin` proxy is unchanged.
-- **`contractViolation()` checks an array `type`.** `{ type: ['string',
-  'null'] }` used to pass every value without a warning; it now reports one
-  that is neither. `type: 'number'` refuses `NaN` and `±Infinity`. A contract
-  that only passed because of this will now report, which is the point.
+  `record.seller.for.value ?? 'none'`. The same goes for a path named in one
+  string, `boxed['record.seller.for']`. The unboxed `xin` proxy is unchanged.
+  Writing through such a box (`bindValue`, or `.value =`) creates the missing
+  record when `seller` is missing, and throws when `seller` is `null`, so
+  give an optional record `undefined` rather than `null` if a field of it
+  is bound for input.
+- **A contract's `type` may be an array, and `number` excludes `NaN` and
+  `±Infinity`.** This applies to a component's `static contract.value` and an
+  inline `contract` under the agent surface. `type: ['string', 'null']` used
+  to accept every value; a value of neither type is now refused, and so is
+  `NaN` or `Infinity` for `number`. A direct write throws a `TypeError`, an
+  agent write is refused, and a write through a binding logs an error and
+  dispatches `contractviolation`. To accept the value again, widen `type`
+  (`['number', 'null']`), or check for `NaN` and `Infinity` before you
+  assign.
 - **Element creators set a few props differently.** A getter-only property,
   such as `input({ list: 'ids' })`, becomes an attribute instead of throwing.
   A writable property on an SVG element is assigned as a property, so

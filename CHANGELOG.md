@@ -22,8 +22,8 @@ promise (marked Breaking below); Migration.md has the list of what to check.
 
 ### Fixed
 
-- **A missing path gives a box at every depth, as `Building-Apps.md`
-  promises.** One level under a missing key gave a box, two levels gave plain
+- **A missing path gives a box at every depth, as
+  [Building Apps](https://tosijs.net/Building-Apps/) promises.** One level under a missing key gave a box, two levels gave plain
   `undefined`. So for an optional record (`request.seller.for`, where only
   some requests have a `seller`), building the binding threw `Cannot read
   properties of undefined (reading 'tosi')` for every request without one.
@@ -31,9 +31,13 @@ promise (marked Breaking below); Migration.md has the list of what to check.
   depth, and they bind when the path appears. Each reads what the path
   engine reads: `undefined`, or `null` through a `null`. A box you kept from
   before its path held an object now answers the way a fresh read does, so its
-  children are boxes, not raw values (#5320).
-  **Breaking, towards what the docs promise** (`DECISIONS.md`: breaking
-  towards correct is acceptable when documented): `a.missing.deeper` was `undefined` and
+  children are boxes, not raw values. The same holds for a path named in one
+  string, `boxed['request.seller.for']`, the form an observer's
+  `boxed[path].value` uses (#5320). Writing through such a box creates the
+  missing record (`seller: { for: … }`); writing through a `null` throws, as
+  a write through any non-container does.
+  **Breaking, towards what the docs promise** (breaking towards correct is
+  acceptable when documented): `a.missing.deeper` was `undefined` and
   is now a box, which is truthy, as `a.missing` already was. Test
   `a.missing.deeper.value` instead; `?? fallback` on the box itself no longer
   falls back. The unboxed `xin` proxy is unchanged.
@@ -69,13 +73,19 @@ promise (marked Breaking below); Migration.md has the list of what to check.
 - **`style: null` removes the style attribute** instead of throwing, a
   `.tosi.as()` inside a `style` object binds, `css()` skips a `null` value
   instead of throwing, and `vars` caches what it is asked for (#5391).
-- **`contractViolation()` checks an array `type`** (`['string', 'null']`),
-  which every value used to pass without a warning, and `type: 'number'`
-  refuses `NaN` and `±Infinity`. **Breaking, towards correct**: a value
-  that passed those checks can now be reported. `exerciseComponent()` no
-  longer throws restoring an `undefined` value, and `describe({ scope })`
-  includes the scope element itself in every pass, headings and landmarks
-  included (#5392).
+- **A contract's `type` may be an array, and `number` excludes `NaN` and
+  `±Infinity`.** In a component's `static contract.value`, or an inline
+  `contract` under the agent surface, `type: ['string', 'null']` accepted
+  every value without a warning, and `type: 'number'` accepted `NaN` and
+  `Infinity`. **Breaking, towards correct**: such a value is now refused as
+  any contract violation is. A direct write (`el.value = NaN`) throws a
+  `TypeError`, an agent write is refused, and a write through a binding logs
+  an error and dispatches `contractviolation`. To accept the value again,
+  widen `type` to include it, or check for `NaN` and `Infinity` before you
+  assign. `exerciseComponent()` puts a component's starting value back,
+  `undefined` included, without throwing, and `describe({ scope })` includes
+  the scope element itself in every pass, headings and landmarks included
+  (#5392).
 - **`share()` and `sync()` don't send an inbound change back out** when it
   lands on a row of a list with an `idPath`, or when two inbound changes to
   one path overlap (#5393). A touch at an index the path engine refuses
@@ -88,8 +98,31 @@ promise (marked Breaking below); Migration.md has the list of what to check.
   proxy child does. It was read as props, so its paths and its function's
   source became attributes and nothing rendered (#5284).
 - **A getter-only property is set as an attribute**:
-  `input({ list: 'known-items' })` threw. SVG and MathML attributes keep
-  their camelCase names (`viewBox`, not `view-box`) (#5237).
+  `input({ list: 'known-items' })` threw (#5237). A writable property on an
+  SVG element is assigned as a property, so
+  `svgElements.text({ textContent: 'hello' })` renders its text instead of
+  setting an attribute named `textContent` (#5442).
+- **`describe()` no longer throws** on a page without `<body>` (a classic
+  script in `<head>`) or with a `ShadowRoot` as its scope (#5447).
+- **A path with two adjacent brackets reads the right value**:
+  `xin['grid[0][1]']` was `undefined`. A path through a function reads the
+  property instead of returning the function (#5443).
+
+### Size
+
+gz bytes against v1.11.0. Almost all of it is the thirteen fixes of #5383 to
+#5394, #5284 and #5237. Before raising any budget, a pass merged the copies
+of existing code those fixes had written and took about 235 back. Budgets, to
+keep the 1 kB floor (owner-approved): `module.js` and `main.js` 49_700 →
+50_050. `index.js`, `core.js` and `state.js` keep theirs.
+
+| bundle | v1.11.0 | 1.11.1 | Δ |
+| --- | --- | --- | --- |
+| `index.js` | 30_937 | 31_419 | **+482** |
+| `module.js` | 48_231 | 48_717 | **+486** |
+| `main.js` | 48_543 | 49_002 | **+459** |
+| `core.js` | 28_327 | 28_727 | **+400** |
+| `state.js` | 18_921 | 19_224 | **+303** |
 
 ## [1.11.0] - 2026-12-05
 

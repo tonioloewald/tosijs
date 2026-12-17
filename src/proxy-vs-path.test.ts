@@ -223,14 +223,28 @@ describe('the proxy and the path engine agree', () => {
 
   test('a path that runs past null or a missing value answers the same', () => {
     let checked = 0
-    for (const { path, raw } of routes) {
+    for (const { path, steps, raw } of routes) {
       if (raw != null) continue
-      for (const beyond of [`${path}.x`, `${path}[0]`, `${path}.x.y`]) {
+      for (const [beyond, more] of [
+        [`${path}.x`, ['x']],
+        [`${path}[0]`, ['0']],
+        [`${path}.x.y`, ['x', 'y']],
+      ] as [string, string[]][]) {
         const expected = getByPath(registry, beyond)
         // through null is null, through nothing is nothing
         expect([beyond, expected]).toEqual([beyond, raw])
         expect([beyond, (xin as any)[beyond]]).toEqual([beyond, expected])
-        expect([beyond, (boxed as any)[beyond]]).toEqual([beyond, expected])
+        // boxed answers with a BOX at every depth (#5320), whether the path
+        // is spelled as one string or walked a step at a time; this used to
+        // pin the compound spelling to raw undefined, the gap the 1.11.1
+        // review found
+        for (const viaBoxed of [
+          (boxed as any)[beyond],
+          walk(boxed, [...steps, ...more]),
+        ]) {
+          expect([beyond, tosiValue(viaBoxed)]).toEqual([beyond, expected])
+          expect([beyond, tosiPath(viaBoxed)]).toEqual([beyond, beyond])
+        }
         checked++
       }
     }
@@ -465,7 +479,10 @@ describe('an object with no prototype is a container like any other (#4240)', ()
  * (lean plan, package 1.2a). Board: #4261.
  */
 describe('known disagreements, pinned', () => {
-  test.failing('adjacent brackets: grid[0][1]', async () => {
+  // no longer a disagreement: fixed in 1.11.1 (#5443 item 2), when the #5320
+  // compound-path fix routed this branch's result through a box and the
+  // dropped "[" showed up as a malformed path
+  test('adjacent brackets: grid[0][1]', async () => {
     tosi({
       pinnedGrid: {
         grid: [
@@ -476,8 +493,12 @@ describe('known disagreements, pinned', () => {
     })
     await updates()
     expect(getByPath(registry, 'pinnedGrid.grid[0][1]')).toBe(2)
-    // undefined: the fourth compound-path pattern drops the second "["
+    // was undefined: the fourth compound-path pattern dropped the second "["
     expect((xin as any)['pinnedGrid.grid[0][1]']).toBe(2)
+    expect(tosiValue((boxed as any)['pinnedGrid.grid[0][1]'])).toBe(2)
+    expect(tosiPath((boxed as any)['pinnedGrid.grid[0][1]'])).toBe(
+      'pinnedGrid.grid[0][1]'
+    )
   })
 
   test.failing('a final [=key] segment through xin', async () => {

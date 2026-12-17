@@ -1432,17 +1432,24 @@ const regHandler = (
       prop.match(/^([^.[]+)\.(.+)$/) ?? // basePath.subPath (omit '.')
       prop.match(/^([^\]]+)(\[.+)/) ?? // basePath[subPath
       prop.match(/^(\[[^\]]+\])\.(.+)$/) ?? // [basePath].subPath (omit '.')
-      prop.match(/^(\[[^\]]+\])\[(.+)$/) // [basePath][subPath
+      prop.match(/^(\[[^\]]+\])(\[.+)$/) // [basePath][subPath (keeps its '[', #5443)
     if (compoundProp !== null) {
       const [, basePath, subPath] = compoundProp
       const currentPath = extendPath(path, basePath)
       const value = tosiValue(getByPath(target, basePath))
-      return value !== null && typeof value === 'object'
-        ? new Proxy<TosiObject, TosiProxyObject>(
-            value,
-            regHandler(currentPath, boxScalars)
-          )[subPath]
-        : value
+      // isContainer, as every other branch asks: a function is one (#5443)
+      if (isContainer(value)) {
+        return new Proxy<TosiObject, TosiProxyObject>(
+          value,
+          regHandler(currentPath, boxScalars)
+        )[subPath]
+      }
+      // Not a container: a box at the base answers the rest of the path the
+      // way a chained read does, so `boxed['a.missing.deeper']` is a box like
+      // `a.missing.deeper` (#5320; the 1.11.1 review found this branch
+      // returning raw undefined). The decision stays in the boxed-scalar
+      // branch above instead of being written out a third time.
+      return boxScalars ? (box(value, currentPath) as any)[subPath] : value
     }
     if (prop.startsWith('[') && prop.endsWith(']')) {
       prop = prop.substring(1, prop.length - 1)
