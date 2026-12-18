@@ -10,7 +10,8 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
 
 Follow-ups to an outside audit of the 1.11.1 code (#5442, #5447, #5449,
 #5450) and to 1.11.1's own review. Four change what you get, towards what
-the docs promise (marked Breaking); Migration.md has what to check.
+the docs promise (marked Breaking); the
+[Migration guide](https://tosijs.net/Migration/) has what to check.
 
 ### Fixed
 
@@ -68,14 +69,17 @@ the docs promise (marked Breaking); Migration.md has what to check.
 ### Size
 
 module.js and main.js budgets 50_050 -> 50_200, index.js 32_550 -> 32_600
-(owner-approved; the reasons are in `bin/bundles.ts`). About 45 B gz is the fixes after a
+(owner-approved; the reasons are in
+[bin/bundles.ts](https://github.com/tonioloewald/tosijs/blob/main/bin/bundles.ts)). About 45 B gz is the fixes after a
 lean-and-dry pass over them took about 100 back; about 120 is the idPath
 guard, nearly all its message.
 
 ## [1.11.1] - 2026-12-17
 
 Bug fixes. Two of them change what you get back, towards what the docs
-promise (marked Breaking below); Migration.md has the list of what to check.
+promise (marked Breaking below); the
+[Migration guide](https://tosijs.net/Migration/#upgrading-to-1111) has the
+list of what to check.
 
 ### Added
 
@@ -156,7 +160,9 @@ promise (marked Breaking below); Migration.md has the list of what to check.
   lands on a row of a list with an `idPath`, or when two inbound changes to
   one path overlap (#5393). A touch at an index the path engine refuses
   (`rows[01]`) no longer adds id-path touches for another row.
-- **`timeStringToMs()` reads `.5` as 500 ms, not 5**, and
+- **A time input's fractional seconds read as milliseconds**: where the
+  browser gives no `valueAsNumber`, `00:00:01.5` read as 1,005 ms and now
+  reads as 1,500 (`getValue()`, so `bindValue` too); and
   `validateAgainstConstraints()` lets an empty optional field pass
   `minlength`, as a native input does, and keeps the first failing message
   (#5394).

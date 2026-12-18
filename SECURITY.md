@@ -36,7 +36,8 @@ binding layer, running entirely in the page, with the same privileges as the
 code that called it.
 
 **The agent surface (`enableAgentInterface`) is a user interface, not a
-security layer** (`DECISIONS.md`, 2026-12-05). It describes your app to
+security layer** ([DECISIONS.md](https://github.com/tonioloewald/tosijs/blob/main/DECISIONS.md),
+2026-12-05). It describes your app to
 something that is not the author (a model-context host, a browser agent, an
 automation) the way a screen describes it to a person. Its manifest curates
 what an agent may see and depend on, so that an agent does not couple to your
@@ -106,7 +107,9 @@ to a model-context host; 1.11.0 withholds it (earlier versions not probed).
 Following the scope above, the agent surface also stopped treating itself as
 a boundary, which changes what `read()`, `changes()`, `when()` and WebMCP's
 `tosi_write` do: `CHANGELOG.md` [1.11.0] § Security has each change and who
-it affects, and `Migration.md` says what to do.
+it affects, and the
+[Migration guide](https://tosijs.net/Migration/#upgrading-to-1110) says what
+to do.
 `setContractValidator(v, { final: true })` no longer locks the
 validator: code in your page could replace it regardless. Details in
 `CHANGELOG.md`.

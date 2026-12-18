@@ -36,13 +36,13 @@
   <meta property="og:description" content="How the tosi observer proxy works: an object wrapped in a proxy that surgically updates bound DOM elements when its properties change." />
   <meta property="og:url" content="https://tosijs.net/xin/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"The Observer Proxy","description":"How the tosi observer proxy works: an object wrapped in a proxy that surgically updates bound DOM elements when its properties change.","url":"https://tosijs.net/xin/","inLanguage":"en","dateModified":"2026-12-18T13:04:12+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"The Observer Proxy","description":"How the tosi observer proxy works: an object wrapped in a proxy that surgically updates bound DOM elements when its properties change.","url":"https://tosijs.net/xin/","inLanguage":"en","dateModified":"2026-12-18T11:13:59.072Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Managing State","item":"https://tosijs.net/managing-state/"},{"@type":"ListItem","position":2,"name":"The Observer Proxy","item":"https://tosijs.net/xin/"}]}</script>
   <link rel="icon" href="favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="docs.json?v=2aaafa8baac1" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="docs.json?v=c602b66f1920" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="xin.ts">
 <h1 id="the-observer-proxy-tosi">The Observer Proxy (tosi)</h1>
 <p><code>tosi()</code> assigns an object passed to it to a global state object,
@@ -389,6 +389,11 @@ touch(luhrman)
 This is critical for comparisons such as <code>===</code> and <code>!==</code>.
 Always use <code>.value</code>, <code>tosiValue()</code>, or <code>valueOf()</code> when comparing:
 <code>box.pie.value === &#39;apple&#39;</code> or <code>tosiValue(box.pie) === &#39;apple&#39;</code>.</p>
+<p>The same goes for truthiness. A box is an object, so it is always truthy,
+including a box for a path that is missing at any depth (since 1.11.1):
+<code>if (box.order.seller)</code> is true whether or not there is a seller, and
+<code>box.order.seller ?? &#39;none&#39;</code> never gives <code>&#39;none&#39;</code>. Test the value:
+<code>box.order.seller.value ?? &#39;none&#39;</code>.</p>
 <h2 id="the-tosi-accessor">The <code>.tosi</code> accessor</h2>
 <p>Every boxed proxy has a <code>.tosi</code> property that provides the full observer API
 without risk of name collisions. If your data has properties named <code>value</code>,

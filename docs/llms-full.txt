@@ -533,8 +533,8 @@ requirement. Hosting an app you built with it is unaffected.
 
 ## History & credits
 
-`tosijs` descends from **b8rjs → xinjs → tosijs** — see [tosijs history](/history/)
-for the full lineage. **Upgrading?** See [Migration](/Migration/) — 1.8.0
+`tosijs` descends from **b8rjs → xinjs → tosijs** — see [tosijs history](https://tosijs.net/history/)
+for the full lineage. **Upgrading?** See [Migration](https://tosijs.net/Migration/) — 1.8.0
 removes the deprecations that named it, keeps the rest working with warnings,
 and relicenses to Apache-2.0. Developed with [bun](https://bun.sh/); logo animation by
 [@anicoremotion](https://pro.fiverr.com/freelancers/anicoremotion).
@@ -2026,6 +2026,12 @@ There is a downside to boxing! `box.pie !== 'apple'` and even
 This is critical for comparisons such as `===` and `!==`.
 Always use `.value`, `tosiValue()`, or `valueOf()` when comparing:
 `box.pie.value === 'apple'` or `tosiValue(box.pie) === 'apple'`.
+
+The same goes for truthiness. A box is an object, so it is always truthy,
+including a box for a path that is missing at any depth (since 1.11.1):
+`if (box.order.seller)` is true whether or not there is a seller, and
+`box.order.seller ?? 'none'` never gives `'none'`. Test the value:
+`box.order.seller.value ?? 'none'`.
 
 ## The `.tosi` accessor
 
@@ -11492,7 +11498,9 @@ should be the module names.
   pass, so a scoped map can have one more record than before.
 - **Constraint validation:** an empty optional field passes `minlength`, as a
   native input does, and the first failing check's message is the one shown.
-- **`timeStringToMs()` reads `.5` as 500 ms**, not 5.
+- **A time input's fractional seconds read as milliseconds.** Where the
+  browser gives no `valueAsNumber`, `00:00:01.5` read as 1,005 ms and now
+  reads as 1,500.
 
 # Upgrading to 1.11.0
 

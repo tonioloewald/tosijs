@@ -65,7 +65,9 @@ should be the module names.
   pass, so a scoped map can have one more record than before.
 - **Constraint validation:** an empty optional field passes `minlength`, as a
   native input does, and the first failing check's message is the one shown.
-- **`timeStringToMs()` reads `.5` as 500 ms**, not 5.
+- **A time input's fractional seconds read as milliseconds.** Where the
+  browser gives no `valueAsNumber`, `00:00:01.5` read as 1,005 ms and now
+  reads as 1,500.
 
 # Upgrading to 1.11.0
 

@@ -429,6 +429,12 @@ This is critical for comparisons such as `===` and `!==`.
 Always use `.value`, `tosiValue()`, or `valueOf()` when comparing:
 `box.pie.value === 'apple'` or `tosiValue(box.pie) === 'apple'`.
 
+The same goes for truthiness. A box is an object, so it is always truthy,
+including a box for a path that is missing at any depth (since 1.11.1):
+`if (box.order.seller)` is true whether or not there is a seller, and
+`box.order.seller ?? 'none'` never gives `'none'`. Test the value:
+`box.order.seller.value ?? 'none'`.
+
 ## The `.tosi` accessor
 
 Every boxed proxy has a `.tosi` property that provides the full observer API
