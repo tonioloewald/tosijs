@@ -4,6 +4,27 @@ Newest first. **Facts, not analysis** — 3–6 bullets, five minutes. The whys 
 asked periodically, by the Tier 3 quarterly audit reading these across projects
 (`practices/releasing.md` step 10). Do not root-cause here.
 
+## 1.11.1 — 2026-12-18
+
+- **Went well:** the lean-and-dry pass the owner asked for before the budget
+  raise found real defects by lining up copies: the structural pass missed
+  the scope root, `rows[01]` added id-path touches for another row, and the
+  two `getItemId` copies had drifted. It took about 235 B gz back before
+  asking for 49,700 → 50,050.
+- **Went well:** the full-gate review returned GO_WITH_FOLLOWUPS. Its
+  fix-before-tag items were fixed in d00ea390, including #5320's compound
+  paths, which turned up a `Function.prototype` hand-out and a regex that
+  dropped a `[`.
+- **Didn't:** 072154d0's `hasWritableProperty` sent SVG's camelCase
+  attributes to kebab-case (`view-box`), so every icon on the doc site drew
+  at 300px. The unit suite passed; the owner saw the header. The headroom
+  gate had also been red since that commit.
+- **Didn't:** the staged package waited 60 minutes unapproved and the run
+  ended "success" with verify skipped. Approved at 12:10 UTC; a
+  `verify_only` re-run verified it (run 50292370240).
+- **Didn't:** my first `attest --verify` ran before the attestation was
+  committed alone, and failed as designed.
+
 ## 1.11.0 — 2026-12-05
 
 - **Went well:** the strip (#4795) took about 1,200 lines out of `agent.ts`
