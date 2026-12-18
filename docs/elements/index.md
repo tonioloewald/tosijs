@@ -388,6 +388,52 @@ the appropriate namespace.
 >
 > Again, use with caution!
 
+What this page claims, asked of the browser you are reading it in (a unit
+test cannot: its DOM lays properties out differently from a browser's, which
+is how the `viewBox` fix in 1.11.1 broke every icon while the suite passed):
+
+```test
+import { elements, svgElements } from 'tosijs'
+const { div, input } = elements
+const { svg, text, circle } = svgElements
+
+test('an SVG value is set by its camelCase name', () => {
+  const el = svg({ viewBox: '0 0 100 100' })
+  expect(el.getAttribute('viewBox')).toBe('0 0 100 100')
+  expect(el.hasAttribute('view-box')).toBe(false)
+})
+
+test('an SVG property that can be assigned is assigned', () => {
+  const el = text({ textContent: 'hello', tabIndex: 3 })
+  expect(el.textContent).toBe('hello')
+  expect(el.hasAttribute('textContent')).toBe(false)
+  expect(el.tabIndex).toBe(3)
+})
+
+test('an SVG attribute with no property is set kebab-case', () => {
+  expect(circle({ strokeWidth: 2 }).getAttribute('stroke-width')).toBe('2')
+})
+
+test('class is how an SVG element gets a class', () => {
+  expect(circle({ class: 'dot' }).classList.contains('dot')).toBe(true)
+})
+
+test('a getter-only property becomes an attribute', () => {
+  expect(input({ list: 'ids' }).getAttribute('list')).toBe('ids')
+})
+
+test('a forwarding property is assigned, and reaches its attribute', () => {
+  expect(div({ part: 'readout' }).getAttribute('part')).toBe('readout')
+})
+
+test('null, undefined and false remove an attribute', () => {
+  expect(div({ dataState: null }).hasAttribute('data-state')).toBe(false)
+  expect(div({ dataState: undefined }).hasAttribute('data-state')).toBe(false)
+  expect(div({ dataState: false }).hasAttribute('data-state')).toBe(false)
+  expect(div({ dataState: true }).getAttribute('data-state')).toBe('')
+})
+```
+
 ## `bindParts()`
 
 ```

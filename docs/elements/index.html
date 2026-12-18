@@ -36,13 +36,13 @@
   <meta property="og:description" content="The elements proxy: build DOM elements with live bindings and event handlers in plain JS, no JSX or transpilation required." />
   <meta property="og:url" content="https://tosijs.net/elements/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Element Creators","description":"The elements proxy: build DOM elements with live bindings and event handlers in plain JS, no JSX or transpilation required.","url":"https://tosijs.net/elements/","inLanguage":"en","dateModified":"2026-12-18T13:04:12+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Element Creators","description":"The elements proxy: build DOM elements with live bindings and event handlers in plain JS, no JSX or transpilation required.","url":"https://tosijs.net/elements/","inLanguage":"en","dateModified":"2026-12-18T11:17:28.504Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Building the DOM","item":"https://tosijs.net/building-the-dom/"},{"@type":"ListItem","position":2,"name":"Element Creators","item":"https://tosijs.net/elements/"}]}</script>
   <link rel="icon" href="../favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="../docs.json?v=c602b66f1920" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="../docs.json?v=c5f531b3a7d3" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="elements.ts">
 <h1 id="element-creators-elements">Element Creators (elements)</h1>
 <p><code>tosijs</code> provides <code>elements</code> for easily and efficiently generating DOM elements
@@ -415,6 +415,49 @@ be assigned, such as <code>textContent</code>, is assigned as a property, so
 Use <code>class</code> for SVG classes: <code>className</code> is read-only on SVG elements.</p>
 <p>Again, use with caution!</p>
 </blockquote>
+<p>What this page claims, asked of the browser you are reading it in (a unit
+test cannot: its DOM lays properties out differently from a browser&#39;s, which
+is how the <code>viewBox</code> fix in 1.11.1 broke every icon while the suite passed):</p>
+<pre><code class="language-test">import { elements, svgElements } from &#39;tosijs&#39;
+const { div, input } = elements
+const { svg, text, circle } = svgElements
+
+test(&#39;an SVG value is set by its camelCase name&#39;, () =&gt; {
+  const el = svg({ viewBox: &#39;0 0 100 100&#39; })
+  expect(el.getAttribute(&#39;viewBox&#39;)).toBe(&#39;0 0 100 100&#39;)
+  expect(el.hasAttribute(&#39;view-box&#39;)).toBe(false)
+})
+
+test(&#39;an SVG property that can be assigned is assigned&#39;, () =&gt; {
+  const el = text({ textContent: &#39;hello&#39;, tabIndex: 3 })
+  expect(el.textContent).toBe(&#39;hello&#39;)
+  expect(el.hasAttribute(&#39;textContent&#39;)).toBe(false)
+  expect(el.tabIndex).toBe(3)
+})
+
+test(&#39;an SVG attribute with no property is set kebab-case&#39;, () =&gt; {
+  expect(circle({ strokeWidth: 2 }).getAttribute(&#39;stroke-width&#39;)).toBe(&#39;2&#39;)
+})
+
+test(&#39;class is how an SVG element gets a class&#39;, () =&gt; {
+  expect(circle({ class: &#39;dot&#39; }).classList.contains(&#39;dot&#39;)).toBe(true)
+})
+
+test(&#39;a getter-only property becomes an attribute&#39;, () =&gt; {
+  expect(input({ list: &#39;ids&#39; }).getAttribute(&#39;list&#39;)).toBe(&#39;ids&#39;)
+})
+
+test(&#39;a forwarding property is assigned, and reaches its attribute&#39;, () =&gt; {
+  expect(div({ part: &#39;readout&#39; }).getAttribute(&#39;part&#39;)).toBe(&#39;readout&#39;)
+})
+
+test(&#39;null, undefined and false remove an attribute&#39;, () =&gt; {
+  expect(div({ dataState: null }).hasAttribute(&#39;data-state&#39;)).toBe(false)
+  expect(div({ dataState: undefined }).hasAttribute(&#39;data-state&#39;)).toBe(false)
+  expect(div({ dataState: false }).hasAttribute(&#39;data-state&#39;)).toBe(false)
+  expect(div({ dataState: true }).getAttribute(&#39;data-state&#39;)).toBe(&#39;&#39;)
+})
+</code></pre>
 <h2 id="bindparts"><code>bindParts()</code></h2>
 <pre><code>bindParts(
   root: Element,
