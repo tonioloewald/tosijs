@@ -35,6 +35,15 @@ the docs promise (marked Breaking); the
   `type: []` and `type: [1]` dropped their non-string entries and then
   checked nothing, so they accepted everything; a misspelt string type
   (`['strnig']`) already refused everything (#5491).
+- **TypeScript agrees that a missing path is a box at every depth.** Since
+  1.11.1 the runtime gives a box under a missing or `null` record (#5320),
+  but `BoxedProxy` distributed over `| undefined` and kept the `?`, so
+  `request.seller.name` for an optional `seller`, as Building Apps shows it,
+  failed to compile (TS18048, TS2339). Every member is a box now, and a
+  value under an optional or nullable record keeps its `undefined` or
+  `null`, so `request.seller.name.value` is `string | undefined`. A string
+  box under an optional record no longer offers `String` methods, which
+  would throw on `undefined`; read `.value` first (#5481).
 - **A static class survives a bound class on the same element**, such as a
   component's host class beside a `class` bound through its creator. The
   first bound update removed it (#5442).

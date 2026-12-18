@@ -247,7 +247,21 @@ class ProbeSingle extends Component {
   static preferredTagName = 'type-probe-single'
   content = app.name
 }
+
+// A BOX AT EVERY DEPTH, as Building Apps documents for an optional record:
+// the runtime gives one under a missing record (#5320), and the type says so
+// (#5481). Each member is a box; a value under the optional record keeps
+// its undefined, and the expect-error fails this probe if it stops doing so
+interface Req { id: string; seller?: { name: string; for?: { who: string } } }
+const { request } = tosi({ request: { id: 'r1' } as Req })
+const sellerName: string | undefined = request.seller.name.value
+const who: string | undefined = request.seller.for.who.value
+const id: string = request.id.value
+const sellerInput = elements.input({ bindValue: request.seller.name })
+// @ts-expect-error a name under a missing seller can be undefined
+const tooSure: string = request.seller.name.value
 export { a, b, off, off2, off3, bindings, Probe, ProbeSingle }
+export { sellerName, who, id, sellerInput, tooSure }
 `
     const probePath = `${process.cwd()}/dist/.type-usage-probe.ts`
     await Bun.write(probePath, probe)

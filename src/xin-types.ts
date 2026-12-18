@@ -210,22 +210,36 @@ export type BoxedScalar<T> = BoxedScalarAPI<T> &
   : T extends boolean ? Omit<Boolean, keyof BoxedScalarAPI<any>>
   : unknown)
 
-export type BoxedProxy<T = any> = T extends Array<infer U>
-  ? Array<BoxedProxy<U>> & TosiProps<T> & BoxedArrayProps<U>
+/**
+ * A BOX AT EVERY DEPTH (#5481). Since 1.11.1 the runtime gives a box under a
+ * missing or `null` record at any depth (#5320), so for
+ * `interface Req { seller?: { name: string } }`, `request.seller.name` is a
+ * box whose value may be undefined. This type distributed over `| undefined`
+ * and kept the `?`, so that read failed to compile twice over (TS18048,
+ * TS2339). Now the nullish part of T is split off and carried down: every
+ * member is a box (`-?`), and every value under an optional or nullable
+ * record keeps its `undefined` or `null`. The rest still distributes, so
+ * `string | number` is two scalar boxes, as before.
+ */
+export type BoxedProxy<T = any> = [Exclude<T, undefined | null>] extends [never]
+  ? BoxedScalar<T>
+  : BoxOf<Exclude<T, undefined | null>, Extract<T, undefined | null>>
+
+// T is the non-nullish part (distributed over); N is the nullish part
+type BoxOf<T, N> = T extends Array<infer U>
+  ? Array<BoxedProxy<U>> & TosiProps<T | N> & BoxedArrayProps<U>
   : T extends Function
   ? T & TosiProps<Function>
   : T extends object
   ? {
-    [K in keyof T]: BoxedProxy<T[K]>
-  } & TosiProps<T>
+    [K in keyof T]-?: BoxedProxy<T[K] | N>
+  } & TosiProps<T | N>
   : T extends string
-  ? BoxedScalar<string>
+  ? BoxedScalar<string | N>
   : T extends number
-  ? BoxedScalar<number>
+  ? BoxedScalar<number | N>
   : T extends boolean
-  ? BoxedScalar<boolean>
-  : T extends undefined | null
-  ? BoxedScalar<T>
+  ? BoxedScalar<boolean | N>
   : T
 
 // Unboxed extracts the primitive value from a BoxedScalar or returns T as-is
