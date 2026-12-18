@@ -113,13 +113,26 @@ describe('review regressions', () => {
   test('#5386: bindings.list handles missing/undefined array and ListBinding handles null items', async () => {
     const { rv5386 } = tosi({ rv5386: {} as Record<string, any> })
     await updates()
-    const ul = elements.ul(
-      ...rv5386.items.tosi.listBinding(({ li }: any, item: any) =>
-        li({ textContent: item })
+    // silence too: without the fix the missing array threw, the per-element
+    // guard logged it, and the list was empty either way (#5475)
+    const said: string[] = []
+    const { error, warn } = console
+    console.error = (...args: any[]) => said.push(String(args[0]))
+    console.warn = (...args: any[]) => said.push(String(args[0]))
+    let ul: HTMLElement
+    try {
+      ul = elements.ul(
+        ...rv5386.items.tosi.listBinding(({ li }: any, item: any) =>
+          li({ textContent: item })
+        )
       )
-    )
-    document.body.append(ul)
-    await updates()
+      document.body.append(ul)
+      await updates()
+    } finally {
+      console.error = error
+      console.warn = warn
+    }
+    expect(said).toEqual([])
     expect(ul.querySelectorAll('li').length).toBe(0)
 
     rv5386.items = [null, 'hello', null]
@@ -178,10 +191,17 @@ describe('review regressions', () => {
       unobserve(l3)
       return OBSERVER_SHOULD_BE_REMOVED
     })
+    // after l3, so removing l3 twice (it unobserved itself, then asked to be
+    // removed) would throw out of the drain before l4: with l3 last, that
+    // revert passed (#5475)
+    const l4 = observe('rv5388.v', () => {
+      hits.push('l4')
+    })
     rv5388.v.value = 1
     await updates()
-    expect(hits).toEqual(['l2', 'l3'])
+    expect(hits).toEqual(['l2', 'l3', 'l4'])
     unobserve(l2)
+    unobserve(l4)
     expect(l1).toBeDefined()
   })
 
@@ -458,13 +478,23 @@ describe('review regressions', () => {
     expect(rv5393.items[0].name.value).toBe('new')
     expect(echoed).toEqual([])
 
-    // overlapping rounds
+    // OVERLAPPING ROUNDS: a second delta for the same path applied while the
+    // first round drains (here from an observer). Its touch lands in the
+    // NEXT round, after the first delta's release, so the path must still
+    // count as inbound then. Both applies used to sit in one round, which
+    // passed with a Set in place of the counts (#5475)
+    let chained = false
+    const chain = observe('rv5393.v', () => {
+      if (chained) return
+      chained = true
+      tracker.apply('rv5393.v', 2)
+    })
     tracker.apply('rv5393.v', 1)
-    const p1 = updates()
-    tracker.apply('rv5393.v', 2)
-    await p1
     await updates()
+    await updates()
+    expect(rv5393.v.value).toBe(2)
     expect(echoed).toEqual([])
+    unobserve(chain)
     unobserve(stop)
   })
 
