@@ -31,3 +31,29 @@ test('xinPath works', () => {
   expect(xinPath(foo)).toBe(undefined)
   expect(xinPath(xin.foo.bar)).toBe(undefined)
 })
+
+test('tosiValue reads a proxy in one trap, and tells a missing path from a plain object (#5483)', async () => {
+  const { tosiValue } = await import('./metadata')
+  const { tosi } = await import('./xin-proxy')
+  tosi({ tvTraps: { n: 3, o: { k: 1 } } })
+  // count the reads tosiValue makes of what it is handed
+  const counted = (target: any) => {
+    const reads: unknown[] = []
+    const spy = new Proxy(target, {
+      get(t, key) {
+        reads.push(key)
+        return t[key]
+      },
+    })
+    return { spy, reads }
+  }
+  const box = counted((boxed as any).tvTraps.n)
+  expect(tosiValue(box.spy)).toBe(3)
+  expect(box.reads.length).toBe(1) // two: the path, then the value
+  // a box for a missing path reads undefined, not the box itself
+  expect(tosiValue((boxed as any).tvTraps.missing.deeper)).toBeUndefined()
+  // a plain object is itself; so is one that is only object-shaped
+  const plain = { k: 1 }
+  expect(tosiValue(plain)).toBe(plain)
+  expect(tosiValue((xin as any).tvTraps.o)).toEqual({ k: 1 })
+})

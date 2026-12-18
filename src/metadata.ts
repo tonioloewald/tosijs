@@ -285,11 +285,16 @@ export const tosiPath = (x: any): string | undefined => {
  */
 export function tosiValue<T>(x: T): Unboxed<T> {
   if ((typeof x === 'object' || typeof x === 'function') && x !== null) {
-    if (typeof (x as unknown as TosiProps)[XIN_PATH] === 'string') {
-      return (x as unknown as TosiProps)[XIN_VALUE] as Unboxed<T>
-    }
+    // the value first: one trap for a proxy holding one. The path is asked
+    // only to tell a proxy for a missing path (undefined) from a plain
+    // object (itself); asking it first cost every proxy two traps (#5483)
     const val = (x as unknown as TosiProps)[XIN_VALUE]
-    return (val !== undefined ? val : x) as Unboxed<T>
+    return (
+      val !== undefined ||
+      typeof (x as unknown as TosiProps)[XIN_PATH] === 'string'
+        ? val
+        : x
+    ) as Unboxed<T>
   }
   return x as Unboxed<T>
 }
