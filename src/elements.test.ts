@@ -1,6 +1,7 @@
 import { test, expect, describe, beforeEach, afterEach } from 'bun:test'
 import { tosi } from './xin-proxy'
-import { elements, svgElements, mathML } from './elements'
+import { elements, svgElements, mathML, bindParts } from './elements'
+import { elementToBindings } from './metadata'
 import { updates } from './path-listener'
 import { xin, boxed } from './xin'
 
@@ -14,6 +15,26 @@ test('element attributes work', () => {
   const { div } = elements
   expect(div({ dataFoo: 'bar' }).dataset.foo).toBe('bar')
   expect(div({ id: 'whatevs' }).id).toBe('whatevs')
+})
+
+test('null, undefined and false remove an attribute; true sets it empty (#5442)', async () => {
+  const { div } = elements
+  // these wrote the text "null" and "undefined"
+  expect(div({ dataFoo: null }).hasAttribute('data-foo')).toBe(false)
+  expect(div({ dataFoo: undefined }).hasAttribute('data-foo')).toBe(false)
+  expect(div({ dataFoo: false }).hasAttribute('data-foo')).toBe(false)
+  expect(div({ dataFoo: true }).getAttribute('data-foo')).toBe('')
+  expect(div({ dataFoo: 0 }).getAttribute('data-foo')).toBe('0')
+  // and bound: a path going missing removes the attribute it set
+  tosi({ attrGone: { v: 'here' } })
+  const el = div({ dataFoo: (boxed as any).attrGone.v })
+  document.body.append(el)
+  await updates()
+  expect(el.getAttribute('data-foo')).toBe('here')
+  ;(xin as any)['attrGone.v'] = undefined
+  await updates()
+  expect(el.hasAttribute('data-foo')).toBe(false)
+  el.remove()
 })
 
 test('data binding works', async () => {
@@ -442,6 +463,54 @@ describe('reactive class binding replaces (does not accumulate)', () => {
     expect(el.classList.contains('-tosi-data')).toBe(true) // marker survives
     el.remove()
   })
+
+  test('a static class survives a bound class on the same element (#5442)', async () => {
+    // a static class is additive; only what a BOUND class applied is a
+    // candidate for removal. The static one used to be recorded as applied,
+    // so the first bound update stripped it.
+    tosi({ clsStatic: { c: 'red' } })
+    const { div, span } = elements
+    const part = span({ class: 'static-keep' })
+    part.setAttribute('data-part', 'x')
+    const root = div(part)
+    bindParts(root, { x: { class: (boxed as any).clsStatic.c } })
+    document.body.append(root)
+    await updates()
+    expect(part.classList.contains('red')).toBe(true)
+    ;(xin as any)['clsStatic.c'] = 'blue'
+    await updates()
+    expect([...part.classList].sort()).toEqual([
+      '-tosi-data',
+      'blue',
+      'static-keep',
+    ])
+    root.remove()
+  })
+})
+
+test('a bound style object adds no binding per update (#5442)', async () => {
+  // toDOM hands elementProp xin[path], whose container entries are proxies,
+  // and the style branch bound each one, again on every touch
+  class Swatch {
+    constructor(public name: string) {}
+    toString() {
+      return this.name
+    }
+  }
+  tosi({ styleLeak: { s: { color: new Swatch('red') } } })
+  const el = elements.div({ style: (boxed as any).styleLeak.s })
+  document.body.append(el)
+  await updates()
+  expect(el.style.color).toBe('red')
+  const count = () => elementToBindings.get(el)?.length
+  const before = count()
+  for (const name of ['green', 'blue', 'red']) {
+    ;(xin as any)['styleLeak.s'] = { color: new Swatch(name) }
+    await updates()
+    expect(el.style.color).toBe(name)
+  }
+  expect(count()).toBe(before)
+  el.remove()
 })
 
 test('bind spec with string binding name renders (not a silent no-op)', async () => {

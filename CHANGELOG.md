@@ -6,6 +6,68 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 For releases before 1.6.0, see the git history (`git log`) and tags.
 
+## [Unreleased]
+
+Follow-ups to an outside audit of the 1.11.1 code (#5442, #5447, #5449,
+#5450). Three change what you get, towards what the docs promise (marked
+Breaking); Migration.md has what to check.
+
+### Fixed
+
+- **Breaking: `null`, `undefined` and `false` remove an attribute.** An
+  element creator, or a binding, wrote the text `"null"` or `"undefined"`
+  where a prop is an attribute (`div({ dataFoo: null })`, a bound path going
+  missing). `true` still sets it empty. One `setAttr()` now serves element
+  creators, component attribute reflection and declarative binding, which
+  already did this (#5442).
+- **Breaking: a list whose `idPath` holds `[`, `]` or `=` throws.** A row's
+  path is built from the idPath, and a bracket in it does not parse, so every
+  row rendered blank with nothing said. An idPath is a key or a dotted path
+  (#5450).
+- **Breaking: a form-associated component validates on every value change.**
+  Its form value is synced and validated in one place, before `render()`.
+  A component with its own `value` setter (committing with
+  `queueRender(true)`) was synced and never validated; one whose `render()`
+  skipped `super.render()` likewise; and the built-in setter synced twice
+  (#5449).
+- **A static class survives a bound class on the same element**, such as a
+  component's host class beside a `class` bound through its creator. The
+  first bound update removed it (#5442).
+- **A bound `style` object no longer adds a binding per update.** Its
+  container entries arrived as proxies and were bound again on every touch
+  (#5442).
+- **An inline contract gates the path `describe()` gives it.** On an element
+  with two bindings (`bindText` and `bindValue`), `describe()` gave the
+  contract to the two-way path, while `agent.write()` applied it to both, so
+  a write to the label was refused by a contract nothing advertised for it
+  (#5447).
+- **A `contenteditable` region whose value is withheld says
+  `valueWithheld`**, as a form control does, instead of leaving `value` out
+  (#5447).
+- **`describe()` lists the map in document order.** It was four walks over
+  the page (bound elements, then handlers, then editable regions, then links)
+  and listed by walk; it is one now (#5447).
+- **A component's value-contract violation is logged again after an empty
+  value.** Clearing the field cleared only the empty value's own reason, so a
+  bad value with another reason fired `contractviolation` and said nothing on
+  the console (#5449).
+- **`exerciseComponent()` and `exerciseContract()` compare keys.** An
+  expected `{ a: undefined }` was met by `{ b: undefined }` (#5450).
+- **`xinProxy(obj, true)` warns once**, not twice (#5450).
+
+### Removed
+
+- **The `_auto_` idPath.** It gave rows ids under a private symbol, so since
+  1.0.10 nothing could learn an id to ask for; `[_auto_=…]` is now an
+  ordinary idPath (#5450).
+
+### Size
+
+module.js and main.js budgets 50_050 -> 50_200, index.js 32_550 -> 32_600
+(owner-approved; the reasons are in `bin/bundles.ts`). About 45 B gz is the fixes after a
+lean-and-dry pass over them took about 100 back; about 120 is the idPath
+guard, nearly all its message.
+
 ## [1.11.1] - 2026-12-17
 
 Bug fixes. Two of them change what you get back, towards what the docs

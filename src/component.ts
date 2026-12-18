@@ -409,13 +409,14 @@ while `this.parts.h1` finds an `<h1>`.
       }
     }
 
-> **Note**: For form-associated components, `super.render()` syncs the form value
-> automatically when the value changes. Always call `super.render()` if you override
-> `render()` in a form-associated component.
+> **Note**: A form-associated component's value is handed to its form and
+> validated before `render()` runs, whenever the value changes or you call
+> `queueRender(true)`. Before 1.11.2 `super.render()` did that, so a `render()`
+> that skipped it was never validated. Call `super.render()` anyway: it costs
+> nothing and keeps a later base class's work.
 >
-> It is *necessary* to call `super.connectedCallback`, `super.disconnectedCallback`,
-> `super.render()` (for form-associated), and `super()` in the `constructor()`
-> should you override them.
+> It is *necessary* to call `super.connectedCallback`, `super.disconnectedCallback`
+> and `super()` in the `constructor()` should you override them.
 
 A component's `[part]` elements are captured from its content when it hydrates, so
 `this.parts.foo` always resolves to **your own** part — never a matching `[part]`
@@ -1016,7 +1017,7 @@ import {
   resizeObserver,
   isBindingWrite,
 } from './dom'
-import { ElementsProxy } from './elements-types'
+import { ElementsProxy, setAttr } from './elements-types'
 import {
   elements,
   elementSet,
@@ -1075,28 +1076,32 @@ const isComputedAttribute = (v: any): v is ComputedAttribute =>
 // keys for elements nobody holds any more.
 const violationsDispatched = new WeakMap<any, Set<string>>()
 
+// RECOVERY CLEARS THE LATCH. Without this the dedupe below is one-way: bad →
+// event, valid → nothing, the SAME bad again → silence. An app showing a
+// validation banner on `contractviolation` could never re-show it after the
+// user corrected and re-broke the value, which makes the channel useless for
+// the thing it is most obviously for. The console channel is latched too, and
+// the CHANGELOG promises recovery works "on both the event and the console",
+// so this clears both, and every reason for the tag. A valid value and an
+// empty one each cleared it their own way, and the empty branch cleared only
+// its own reason (#5449).
+const clearViolationLatch = (el: any, tag: string): void => {
+  violationsDispatched.delete(el)
+  for (const k of [...bindingViolationWarned]) {
+    if (k.startsWith(`${tag}: `)) bindingViolationWarned.delete(k)
+  }
+}
+
 const checkValueContract = (el: any, newValue: any): void => {
   const cls = el.constructor
   const schema = ownContract(cls)?.value
   if (schema == null) return
   const err = contractViolation(newValue, schema)
+  const tag = el.tagName?.toLowerCase()
   if (err == null) {
-    // RECOVERY CLEARS THE LATCH. Without this the dedupe below is one-way:
-    // bad → event, valid → nothing, the SAME bad again → silence. An app
-    // showing a validation banner on `contractviolation` could never re-show
-    // it after the user corrected and re-broke the value, which makes the
-    // channel useless for the thing it is most obviously for.
-    violationsDispatched.delete(el)
-    // the console channel is latched too, and the CHANGELOG promises recovery
-    // works "on both the event and the console" — so clear both, or that is
-    // half true. Keyed by tag+reason, so this clears every reason for the tag.
-    const validTag = el.tagName?.toLowerCase()
-    for (const k of [...bindingViolationWarned]) {
-      if (k.startsWith(`${validTag}: `)) bindingViolationWarned.delete(k)
-    }
+    clearViolationLatch(el, tag)
     return
   }
-  const tag = el.tagName?.toLowerCase()
   if (isBindingWrite()) {
     // STATE IS AUTHORITATIVE on this path. Throwing here would abort the
     // whole binding-dispatch loop and strand every element bound after this
@@ -1111,8 +1116,7 @@ const checkValueContract = (el: any, newValue: any): void => {
       // type `bad` again) fired ONE event, and the rc.3 test stepped around it
       // by recovering to a valid `5` instead of to empty. Same for null — a
       // model reset.
-      violationsDispatched.delete(el)
-      bindingViolationWarned.delete(`${tag}: ${err}`)
+      clearViolationLatch(el, tag)
       return // pre-data, not a defect
     }
     const key = `${tag}: ${err}`
@@ -1243,8 +1247,7 @@ const reflectAttr = (
 ): boolean => {
   if (typeof def === 'boolean') {
     if (value === current) return false
-    if (value) el.setAttribute(kabob, '')
-    else el.removeAttribute(kabob)
+    setAttr(el, kabob, Boolean(value))
   } else if (typeof def === 'number') {
     if (value === parseFloat(current)) return false
     el.setAttribute(kabob, value)
@@ -1307,13 +1310,14 @@ function setGlobalStyle(tagName: string, styleSpec: TosiStyleSheet) {
     : processed
 }
 
-function insertGlobalStyles(tagName: string) {
-  if (globalStyleSheets[tagName]) {
+// the CLASS's tag name, null for a class defined without elementCreator()
+function insertGlobalStyles(tagName: string | null) {
+  if (tagName != null && globalStyleSheets[tagName]) {
     document.head.append(
       elements.style({ id: tagName + '-component' }, globalStyleSheets[tagName])
     )
+    delete globalStyleSheets[tagName]
   }
-  delete globalStyleSheets[tagName]
 }
 
 // Collect a light-DOM component's OWN [part] elements from its content tree
@@ -2707,7 +2711,7 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
     // construction. Idempotent — if the microtask drain already ran, this
     // is a no-op.
     this._drainPendingAttrOps()
-    insertGlobalStyles((this.constructor as unknown as Component).tagName)
+    insertGlobalStyles((this.constructor as typeof Component).tagName)
     const firstConnect = !this._hydrated
     this.hydrate()
     if (this.role != null) this.setAttribute('role', this.role)
@@ -2770,11 +2774,7 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
       this.addEventListener('resize', dynamic(this)._onResize)
     }
     if (firstConnect) this._seedOwnValue()
-    // Sync initial form value and validate for formAssociated components
-    if (this.internals && dynamic(this).value !== undefined) {
-      this.internals.setFormValue(dynamic(this).value)
-      this.validateValue()
-    }
+    this._syncForm() // the initial form value, validated
     this.queueRender()
   }
 
@@ -2831,11 +2831,15 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
           // bubble + compose so bind()'s delegated change handler sees it,
           // even when the component lives inside a shadow root
           dispatch(this, 'change', { bubbles: true, composed: true })
-          // Sync form value for formAssociated components
-          if (this.internals && dynamic(this).value !== undefined) {
-            this.internals.setFormValue(dynamic(this).value)
-          }
         }
+        // FORM SYNC, IN ONE PLACE: a change through the base setter, or a
+        // commit (queueRender(true), which a component's own setter calls).
+        // It was split between here (a commit: synced, never validated) and
+        // render() (a change: synced and validated), so the base setter
+        // synced twice, and an own setter or a render() that skipped
+        // super.render() never validated (#5449).
+        if (this._changeQueued || this._valueChanged) this._syncForm()
+        this._valueChanged = false
         this._changeQueued = false
         this._renderQueued = false
         this.render()
@@ -3015,22 +3019,22 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
     }
   }
 
-  render(): void {
-    // Sync form value and validate when value actually changed
-    if (
-      this._valueChanged &&
-      this.internals &&
-      dynamic(this).value !== undefined
-    ) {
+  // a form-associated component's value, handed to the form and validated
+  private _syncForm(): void {
+    if (this.internals && dynamic(this).value !== undefined) {
       this.internals.setFormValue(dynamic(this).value)
       this.validateValue()
     }
-    this._valueChanged = false
   }
+
+  // Override to update the DOM. Since 1.11.2 the form value is synced and
+  // validated before this runs, so super.render() does nothing; call it anyway.
+  render(): void {}
 
   /**
    * Validates the current value against standard constraints (required, minlength, maxlength, pattern).
-   * Called automatically in render() when value changes. Override to add custom validation.
+   * Called automatically, before render(), when value changes or is committed
+   * with queueRender(true). Override to add custom validation.
    * Call super.validateValue() to include standard validation.
    *
    * See [web-component-validation](/form-validation/) for details.
@@ -3045,27 +3049,7 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
   }
 }
 
-interface SlotParts extends PartsMap {
-  slotty: HTMLSlotElement
-}
-
-/*
- * DECLARED BY MERGING, NOT AS CLASS FIELDS. (tosijs#36.)
- *
- * Two reasons, both found by building a real consumer against it:
- *   - a class FIELD is emitted under ES2022 class-fields semantics, so bare
- *     declarations installed `undefined` own-properties on every component and
- *     tripped the on<Event> collision detector;
- *   - a field also forbids the shapes components actually use — `get value()`
- *     is TS2611 against a base-class property, and `handleResize() {}` as a
- *     method is TS2425. Both are the normal way to write a component, and
- *     both broke in tosijs-ui until these moved here.
- *
- * An interface declares existence without dictating property-vs-accessor or
- * property-vs-method, and emits nothing. It is also exactly the one-line
- * pattern consumers use for their own `initAttributes` keys.
- */
-class TosiSlot extends Component<SlotParts> {
+class TosiSlot extends Component {
   static preferredTagName = 'tosi-slot'
   static initAttributes = { name: '' }
   /** installed by `initAttributes` at hydration — see the Blueprint note */

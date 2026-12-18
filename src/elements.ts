@@ -445,8 +445,19 @@ import {
 } from './xin-types'
 import { camelToKabob } from './string-case'
 import { processProp } from './css'
-import { isBindable, nearestDescriptor, setElementContract } from './metadata'
-import { MATH, SVG, isSvgOrMathML, type ElementsProxy } from './elements-types'
+import {
+  isBindable,
+  nearestDescriptor,
+  setElementContract,
+  tosiValue,
+} from './metadata'
+import {
+  MATH,
+  SVG,
+  isSvgOrMathML,
+  setAttr,
+  type ElementsProxy,
+} from './elements-types'
 
 const templates: { [key: string]: Element } = {}
 
@@ -479,17 +490,27 @@ const hasWritableProperty = (obj: any, key: string): boolean => {
   )
 }
 
-const elementProp = (elt: HTMLElement, key: string, value: any) => {
+// `bound` is true from a binding's toDOM (render time) and false from
+// elementSet (setup time). Only setup wires a style entry's binding, and only a
+// bound class replaces what it applied last time; a static class adds (#5442).
+const elementProp = (
+  elt: HTMLElement,
+  key: string,
+  value: any,
+  bound = false
+) => {
   if (key === 'style') {
     if (value == null) {
       elt.removeAttribute('style')
     } else if (typeof value === 'object') {
       for (const prop of Object.keys(value)) {
         const propVal = value[prop]
-        if (isBindable(propVal)) {
+        if (!bound && isBindable(propVal)) {
           bind(elt, propVal, elementStyleBinding(prop))
         } else {
-          elementStyle(elt, prop, propVal)
+          // toDOM is handed xin[path], whose container entries are proxies:
+          // binding them here added a binding on every update
+          elementStyle(elt, prop, tosiValue(propVal))
         }
       }
     } else {
@@ -533,26 +554,18 @@ const elementProp = (elt: HTMLElement, key: string, value: any) => {
         typeof value !== typeof declaredDefault
       if (typeMismatch) {
         ;(elt as { [key: string]: any })[key] = value
-      } else if (typeof value === 'boolean') {
-        if (value) {
-          elt.setAttribute(attr, '')
-        } else {
-          elt.removeAttribute(attr)
-        }
       } else {
-        elt.setAttribute(attr, value)
+        setAttr(elt, attr, value)
       }
-    } else if (
-      (elt as { [key: string]: any })[key] !== undefined &&
-      hasWritableProperty(elt, key)
-    ) {
+      return
+    }
+    // read once: a getter can be costly, and asking twice could differ
+    const present = (elt as { [key: string]: any })[key] !== undefined
+    if (present && hasWritableProperty(elt, key)) {
       // a writable property, on any element: `textContent` on an SVG <text>
       // too (it used to become an attribute named textContent, #5442)
       ;(elt as { [key: string]: any })[key] = value
-    } else if (
-      (elt as { [key: string]: any })[key] !== undefined &&
-      isSvgOrMathML(elt)
-    ) {
+    } else if (present && isSvgOrMathML(elt)) {
       // SVG and MathML expose attributes as READ-ONLY animated values
       // (`svg.viewBox` is an SVGAnimatedRect with no setter), so they are set
       // by name with the camelCase kept: `viewBox`, never `view-box`. Behind
@@ -584,34 +597,30 @@ const elementProp = (elt: HTMLElement, key: string, value: any) => {
         // 'foo bar baz' (and null/undefined/false/'' -> no class)
         for (const c of splitClasses(value)) on.add(c)
       }
-      // Diff against what THIS binding applied last time, so a bound
-      // `class` binding REPLACES rather than accumulates (a change from
-      // 'red' to 'blue' must not leave 'red bl ue'). Only classes this
-      // binding previously added are candidates for removal — classes from
-      // other sources (a static `class`, `-tosi-data`, etc.) are untouched.
-      const prev = appliedClasses.get(elt)
-      if (prev) for (const c of prev) if (!on.has(c)) elt.classList.remove(c)
+      // A BOUND class diffs against what it applied last time, so it
+      // REPLACES rather than accumulates (a change from 'red' to 'blue' must
+      // not leave 'red blue'). Only classes it added are candidates for
+      // removal: a static `class`, `-tosi-data` and the rest are untouched,
+      // and a static class is never recorded (it was, so the first bound
+      // update stripped it, #5442).
+      if (bound) {
+        const prev = appliedClasses.get(elt)
+        if (prev) for (const c of prev) if (!on.has(c)) elt.classList.remove(c)
+        appliedClasses.set(elt, on)
+      }
       for (const c of off) elt.classList.remove(c)
       for (const c of on) elt.classList.add(c)
-      appliedClasses.set(elt, on)
-    } else if (
-      (elt as { [key: string]: any })[attr] !== undefined &&
-      hasWritableProperty(elt, attr)
-    ) {
-      ;(elt as StringMap)[attr] = value
-    } else if (typeof value === 'boolean') {
-      if (value) {
-        elt.setAttribute(attr, '')
-      } else {
-        elt.removeAttribute(attr)
-      }
     } else {
-      elt.setAttribute(attr, value)
+      // (an `elt[attr]` property branch stood here: attr is key when key has
+      // no capital, which the branch above asked, and kebab-case otherwise,
+      // which names no property)
+      setAttr(elt, attr, value)
     }
   }
 }
 
-const propBindingCache: Record<string, TosiBinding> = {}
+// null prototype: `constructor` found Object, and bound nothing (#5450)
+const propBindingCache: Record<string, TosiBinding> = Object.create(null)
 // reverse lookup: which element prop does this (cached) prop binding drive?
 // used by the agent surface to name bindings in describe() output
 export const propBindingKey = (binding: TosiBinding): string | undefined => {
@@ -624,7 +633,7 @@ const elementPropBinding = (key: string): TosiBinding => {
   if (!propBindingCache[key]) {
     propBindingCache[key] = {
       toDOM(element, value) {
-        elementProp(element as HTMLElement, key, value)
+        elementProp(element as HTMLElement, key, value, true)
       },
     }
   }

@@ -45,8 +45,9 @@ export function xinProxy<T extends object>(
       'xinProxy-boxed',
       'xinProxy(..., true) is deprecated; use tosi(...) instead'
     )
+    // tosi(), not boxedProxy(), which warned a second time (#5450)
     // @ts-expect-error deprecated
-    return boxedProxy(obj)
+    return tosi(obj)
   }
   Object.keys(obj).forEach((key: string) => {
     xin[key] = (obj as { [key: string]: any })[key]

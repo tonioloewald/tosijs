@@ -279,6 +279,33 @@ describe('exerciseComponent — the component is its own test fixture', () => {
     el.remove()
   })
 
+  test('an expected { a: undefined } is not met by { b: undefined } (#5450)', async () => {
+    // same() compared key counts, then each of a's keys by value, and
+    // b.a reads undefined whether or not b has the key
+    class SameHolder extends Component {
+      static preferredTagName = 'same-holder'
+      value: any = null
+      content = null
+    }
+    const el = SameHolder.elementCreator()() as any
+    document.body.append(el)
+    await updates()
+    const report = await exerciseComponent(el, {
+      tests: [
+        {
+          name: 'keys differ',
+          steps: [
+            { set: { value: { b: undefined } } },
+            { expect: { value: { a: undefined } } },
+          ],
+        },
+      ],
+    })
+    const trial = report.trials.find((t) => t.claim === 'test "keys differ"')
+    expect(trial?.passed).toBe(false)
+    el.remove()
+  })
+
   test('describe() harvests a wired custom element self-declaration (own static only)', async () => {
     const { counterApp } = tosi({ counterApp: { n: 5 } })
     const el = honestCounter() as HonestCounter
@@ -679,6 +706,35 @@ describe('inline element contracts', () => {
     expect(agent.read('inlineGate.level')).toBe(7) // refused = not written
     const refusal = agent.log().find((e) => e.note?.includes('write rejected'))
     expect(refusal?.path).toBe('inlineGate.level')
+    el.remove()
+  })
+
+  test('on an element with two bindings, write() gates the path describe() names (#5447)', async () => {
+    // describe() gives the contract to the two-way binding; write() asked
+    // "is this path any of the element's bindings", so the one-way label was
+    // gated by a contract nothing advertised for it
+    const { elements } = await import('./elements')
+    tosi({ inlineMulti: { label: 'hello', count: 3 } })
+    const el = elements.input({
+      bindText: 'inlineMulti.label',
+      bindValue: 'inlineMulti.count',
+      contract: { type: 'number' },
+    })
+    document.body.append(el)
+    await updates()
+
+    const agent = (current = enableAgentInterface({
+      global: false,
+      expose: 'all',
+    }))
+    const d = agent.describe()
+    expect(d.contract?.['inlineMulti.count']).toEqual({ type: 'number' })
+    expect(d.contract?.['inlineMulti.label']).toBeUndefined()
+    agent.write('inlineMulti.label', 'world')
+    expect(agent.read('inlineMulti.label')).toBe('world')
+    expect(() => agent.write('inlineMulti.count', 'seven')).toThrow(
+      /inline contract violation/
+    )
     el.remove()
   })
 
@@ -1550,8 +1606,12 @@ test('an empty field clears the violation latch, and so does null', async () => 
   bind(el, 'emptyRecoverApp.n', { toDOM: setValue })
   await updates()
 
+  // the console channel too: the empty branch cleared only the empty value's
+  // own reason, so a bad value with another reason, re-entered after an
+  // empty field, fired the event and said nothing on the console (#5449)
+  const errors: string[] = []
   const originalError = console.error
-  console.error = () => {}
+  console.error = (message: string) => errors.push(message)
   try {
     ;(xin as any).emptyRecoverApp.n = 'bad'
     await updates()
@@ -1566,6 +1626,16 @@ test('an empty field clears the violation latch, and so does null', async () => 
     ;(xin as any).emptyRecoverApp.n = 'bad'
     await updates()
     expect(reasons.length).toBe(3)
+    expect(errors.length).toBe(3)
+    // a bad value whose reason is not the empty value's
+    ;(xin as any).emptyRecoverApp.n = true // got boolean
+    await updates()
+    ;(xin as any).emptyRecoverApp.n = '' // cleared only "got string"
+    await updates()
+    ;(xin as any).emptyRecoverApp.n = true
+    await updates()
+    expect(reasons.length).toBe(5)
+    expect(errors.length).toBe(5)
   } finally {
     console.error = originalError
   }

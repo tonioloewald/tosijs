@@ -82,7 +82,10 @@ export const BUNDLES: BundleSpec[] = [
     // 32_750 -> 32_550, 2026-12-05: the contract validator's `final` lock
     // went with the agent-surface strip (#4795, 1.11.0), about 200 gz. The
     // budget follows the saving down.
-    budget: 32_550,
+    // 32_550 -> 32_600, 2026-12-18, owner approved: agy's audit follow-ups
+    // (module.js's entry has the detail) added about 130 gz here, most of it
+    // the new idPath guard's message, leaving 23 B under the 1 kB floor.
+    budget: 32_600,
     probe: 'load',
     stage: 'main',
   },
@@ -186,7 +189,16 @@ export const BUNDLES: BundleSpec[] = [
     // 235 gz back, and about 430 remain, the fixes' own logic. That left
     // main.js about 320 B under the 1 kB floor; this budget stays equal to
     // main.js's. Owner approved the raise (2026-12-17).
-    budget: 50_050,
+    // 50_050 -> 50_200, 2026-12-18: the follow-ups to agy's audit (#5442,
+    // #5447, #5449, #5450) added about 280 gz on main.js. A lean-and-dry pass
+    // over that growth took about 100 back (one setAttr, one inline-contract
+    // rule, one latch clear, one form sync, one describe() walk, the
+    // unreachable `_auto_` idPath deleted). Eleven fixes net about 45; the
+    // rest is a new guard, a list whose idPath holds [ ] or = throws (it
+    // rendered blank), about 120, nearly all message. 1.11.1 left main.js
+    // 24 B over the floor, so the fixes alone crossed it. Owner approved the
+    // raise (2026-12-18); this budget stays equal to main.js's.
+    budget: 50_200,
     probe: 'import',
     stage: 'main',
   },
@@ -258,7 +270,10 @@ export const BUNDLES: BundleSpec[] = [
     // growth took about 235 back (module.js's entry above has the detail).
     // What remains left main.js about 320 B under the 1 kB floor. Owner
     // approved the raise (2026-12-17).
-    budget: 50_050,
+    // 50_050 -> 50_200, 2026-12-18: agy's audit follow-ups, about 180 gz here
+    // after a lean pass took about 100 back; module.js's entry above has the
+    // detail. Owner approved the raise (2026-12-18).
+    budget: 50_200,
     probe: 'require',
     stage: 'main',
   },

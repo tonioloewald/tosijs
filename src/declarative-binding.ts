@@ -169,6 +169,7 @@ test('markup binds, writes back, calls, and refuses an ungranted href', async ()
 import { bind, on, delegationRoot } from './bind'
 import { bindings } from './bindings'
 import { tosiPath } from './metadata'
+import { setAttr } from './elements-types'
 import { extendsPath, overlapsPath } from './path-listener'
 import { getByPath, isUnsafeKey, isContainer } from './by-path'
 import { registry } from './registry'
@@ -250,10 +251,9 @@ const grants = (
 const ancestors = (path: string): string[] =>
   [...path.matchAll(/[.[]/g)].map((m) => path.slice(0, m.index))
 
-const attrBinding = (name: string) => ({
+const attrBinding = (name: string): TosiBinding => ({
   toDOM(element: Element, value: any) {
-    if (value == null || value === false) element.removeAttribute(name)
-    else element.setAttribute(name, value === true ? '' : String(value))
+    setAttr(element, name, value)
   },
 })
 
@@ -269,7 +269,7 @@ const leafValueBinding = (path: string): TosiBinding => ({
       : bindings.value.fromDOM!(element),
 })
 
-const propBinding = (prop: string) => ({
+const propBinding = (prop: string): TosiBinding => ({
   toDOM(element: Element, value: any) {
     ;(element as any)[prop] = value
   },

@@ -202,6 +202,11 @@ Specifying an `idPath` in a list-binding will allow the list to be more efficien
 It's the equivalent of a `key` in React, the difference being that it's optional and
 specifically intended to leverage pre-existing keys where available.
 
+An `idPath` is a key or a dotted path: `id`, `meta.uid`. It cannot hold `[`, `]`
+or `=`, because each row's path (`messages[meta.uid=1234abcd]`) is built from it
+and would not parse. Since 1.11.2 a list given one throws; before, its rows
+rendered blank.
+
 ### When to use idPath
 
 **Always use `idPath` for arrays of objects** unless you have a very simple case.

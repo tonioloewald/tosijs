@@ -171,6 +171,27 @@ test('deleteByPath does nothing for non-existent paths', () => {
   expect(testObj.foo).toBe('bar')
 })
 
+test('a delete removes a key holding null, and builds nothing on the way (#5450)', () => {
+  const held = { a: null, b: 1 } as TosiObject
+  deleteByPath(held, 'a') // refused: it only deleted a value !== null
+  expect(held).toEqual({ b: 1 })
+  // a delete through something missing is a no-op. It created the containers
+  // a write would need, or threw "Cannot convert a symbol to a string" from
+  // the error message, which printed the delete marker
+  const cases: Array<[any, string]> = [
+    [{ b: 1 }, 'x.y.z'],
+    [{ a: null }, 'a.b'],
+    [{ list: [{ id: 1, x: 2 }] }, 'list[id=9].x'],
+    [{ m: {} }, 'm[=k].x'],
+    [{ b: 1 }, 'arr[0].x'],
+  ]
+  for (const [obj, path] of cases) {
+    const before = JSON.stringify(obj)
+    deleteByPath(obj, path)
+    expect([path, JSON.stringify(obj)]).toEqual([path, before])
+  }
+})
+
 test('setByPath returns false when deleting non-existent property', () => {
   const testObj = { foo: 'bar' } as TosiObject
   // Deleting non-existent key returns false

@@ -341,20 +341,19 @@ export declare abstract class Component<T = PartsMap> extends HTMLElement {
      */
     get whenHydrated(): Promise<void>;
     private hydrate;
+    private _syncForm;
     render(): void;
     /**
      * Validates the current value against standard constraints (required, minlength, maxlength, pattern).
-     * Called automatically in render() when value changes. Override to add custom validation.
+     * Called automatically, before render(), when value changes or is committed
+     * with queueRender(true). Override to add custom validation.
      * Call super.validateValue() to include standard validation.
      *
      * See [web-component-validation](/form-validation/) for details.
      */
     validateValue(): void;
 }
-interface SlotParts extends PartsMap {
-    slotty: HTMLSlotElement;
-}
-declare class TosiSlot extends Component<SlotParts> {
+declare class TosiSlot extends Component {
     static preferredTagName: string;
     static initAttributes: {
         name: string;

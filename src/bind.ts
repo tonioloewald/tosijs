@@ -411,18 +411,6 @@ export const touchElement = (element: Element, changedPath?: string): void => {
 }
 
 /**
- * Hydrate every bound element in a subtree that just entered the document.
- *
- * EXPORTED SO IT CAN BE TESTED. It used to be an inline closure inside the
- * MutationObserver callback, and coverage showed the whole block had never
- * executed in ANY of the suite's tests — including the isolation try/catch —
- * while sitting on top of a live defect (below). happy-dom delivers mutation
- * records unreliably enough that a test written against the observer passes
- * and fails by run order, which is the same hazard the throttled-handler note
- * in CLAUDE.md describes: test the function, let the real browser test the
- * wiring (there is a ```test doc fence for that).
- */
-/**
  * Report a binding failure ONCE per (element type, message) pair.
  *
  * The per-element try/catch is the right behaviour — one bad binding must not
@@ -451,6 +439,18 @@ function reportBindingError(
   )
 }
 
+/**
+ * Hydrate every bound element in a subtree that just entered the document.
+ *
+ * EXPORTED SO IT CAN BE TESTED. It used to be an inline closure inside the
+ * MutationObserver callback, and coverage showed the whole block had never
+ * executed in ANY of the suite's tests — including the isolation try/catch —
+ * while sitting on top of a live defect (below). happy-dom delivers mutation
+ * records unreliably enough that a test written against the observer passes
+ * and fails by run order, which is the same hazard the throttled-handler note
+ * in CLAUDE.md describes: test the function, let the real browser test the
+ * wiring (there is a ```test doc fence for that).
+ */
 export function hydrateInsertedSubtree(node: Element): void {
   // getElementsByClassName (class-bucket index) over querySelectorAll
   // (whole-tree walk): same descendant set, measured faster; snapshot to

@@ -24,7 +24,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="../doc-system.css?v=a74cf855e214" data-tosi-doc-system />
+  <link rel="stylesheet" href="../doc-system.css?v=9894a659c4e8" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Web Components — tosijs</title>
   <meta name="description" content="The Component base class for building custom elements with tosijs: light-DOM by default, automatic slot composition, form association. Declare attributes with withAttributes() so they are typed on this — since 1.10.0 Component has no index signature, so an undeclared this.foo is a type error. static initAttributes is not deprecated (withAttributes sets it, and it adds attributes to an existing class); see Migration." />
@@ -36,13 +36,13 @@
   <meta property="og:description" content="The Component base class for building custom elements with tosijs: light-DOM by default, automatic slot composition, form association. Declare attributes with withAttributes() so they are typed on this — since 1.10.0 Component has no index signature, so an undeclared this.foo is a type error. static initAttributes is not deprecated (withAttributes sets it, and it adds attributes to an existing class); see Migration." />
   <meta property="og:url" content="https://tosijs.net/component/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Web Components","description":"The Component base class for building custom elements with tosijs: light-DOM by default, automatic slot composition, form association. Declare attributes with withAttributes() so they are typed on this — since 1.10.0 Component has no index signature, so an undeclared this.foo is a type error. static initAttributes is not deprecated (withAttributes sets it, and it adds attributes to an existing class); see Migration.","url":"https://tosijs.net/component/","inLanguage":"en","dateModified":"2026-12-17T08:56:06+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Web Components","description":"The Component base class for building custom elements with tosijs: light-DOM by default, automatic slot composition, form association. Declare attributes with withAttributes() so they are typed on this — since 1.10.0 Component has no index signature, so an undeclared this.foo is a type error. static initAttributes is not deprecated (withAttributes sets it, and it adds attributes to an existing class); see Migration.","url":"https://tosijs.net/component/","inLanguage":"en","dateModified":"2026-12-18T10:51:38.024Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Building the DOM","item":"https://tosijs.net/building-the-dom/"},{"@type":"ListItem","position":2,"name":"Web Components","item":"https://tosijs.net/component/"}]}</script>
   <link rel="icon" href="../favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="../docs.json?v=9e6af075357a" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="../docs.json?v=0e7d230fd83f" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="component.ts">
 <h1 id="web-components-component">Web Components (Component)</h1>
 <p><strong>tosijs</strong> provides the abstract <code>Component</code> class to make defining
@@ -450,12 +450,13 @@ while <code>this.parts.h1</code> finds an <code>&lt;h1&gt;</code>.</p>
 }
 </code></pre>
 <blockquote>
-<p><strong>Note</strong>: For form-associated components, <code>super.render()</code> syncs the form value
-automatically when the value changes. Always call <code>super.render()</code> if you override
-<code>render()</code> in a form-associated component.</p>
-<p>It is <em>necessary</em> to call <code>super.connectedCallback</code>, <code>super.disconnectedCallback</code>,
-<code>super.render()</code> (for form-associated), and <code>super()</code> in the <code>constructor()</code>
-should you override them.</p>
+<p><strong>Note</strong>: A form-associated component&#39;s value is handed to its form and
+validated before <code>render()</code> runs, whenever the value changes or you call
+<code>queueRender(true)</code>. Before 1.11.2 <code>super.render()</code> did that, so a <code>render()</code>
+that skipped it was never validated. Call <code>super.render()</code> anyway: it costs
+nothing and keeps a later base class&#39;s work.</p>
+<p>It is <em>necessary</em> to call <code>super.connectedCallback</code>, <code>super.disconnectedCallback</code>
+and <code>super()</code> in the <code>constructor()</code> should you override them.</p>
 </blockquote>
 <p>A component&#39;s <code>[part]</code> elements are captured from its content when it hydrates, so
 <code>this.parts.foo</code> always resolves to <strong>your own</strong> part — never a matching <code>[part]</code>
@@ -1060,6 +1061,6 @@ in your application using <a href="https://babylonjs.com/">babylonjs</a></li>
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="../iife.js?v=a74cf855e214"></script>
+  <script src="../iife.js?v=9894a659c4e8"></script>
 </body>
 </html>

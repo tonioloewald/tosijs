@@ -15,7 +15,6 @@ export const id = (): string => now36() + seq()
 
 const _delete_ = Symbol('delete')
 const _newObject_ = Symbol('new-object')
-const _auto_ = Symbol('automatic-index')
 
 type Part = string | string[]
 type PartArray = Part[]
@@ -89,16 +88,12 @@ function buildIdPathValueMap(array: TosiObject[], idPath: string): IdPathMap {
   const map: IdPathMap = Object.create(null)
   idPathMaps.get(array)[idPath] = map
 
-  if (idPath === '_auto_') {
-    array.forEach((item, idx) => {
-      if (item[_auto_] === undefined) item[_auto_] = id()
-      map[(item[_auto_] as string) + ''] = idx
-    })
-  } else {
-    array.forEach((item, idx) => {
-      map[(getByPath(item, idPath) as string) + ''] = idx
-    })
-  }
+  // (an `_auto_` idPath stood here, giving rows ids under a private symbol.
+  // Since 1.0.10 nothing could learn an id to ask for, and keyToIndex checked
+  // its cache by the string key, so every lookup rebuilt the map. #5450)
+  array.forEach((item, idx) => {
+    map[(getByPath(item, idPath) as string) + ''] = idx
+  })
   return map
 }
 
@@ -365,6 +360,11 @@ function walk(
             delete found[key]
           }
           return true
+        } else if (val === _delete_) {
+          // a delete descends only through what is there: it built the
+          // containers a write needs, then deleted nothing (#5450). byKey
+          // with nothing to insert reads an own member and creates nothing
+          found = byKey(found, key)
         } else {
           // descend, creating what is missing: an object when the next
           // segment is a key, an array when it is a bracket
@@ -389,9 +389,12 @@ function walk(
             byIdPath(found, idPath, idValue, val)
             return true
           }
-          // descending: `[=key]` is a key (created if missing); a selector
-          // names an existing row or nothing
-          found = byIdPath(found, idPath, idValue, _newObject_)
+          // descending: `[=key]` is a key (created if missing, except by a
+          // delete); a selector names an existing row or nothing
+          found =
+            at === 0 && val === _delete_
+              ? byKey(found, idValue)
+              : byIdPath(found, idPath, idValue, _newObject_)
         } else {
           // a selector over something that is not a list names nothing (it
           // threw a TypeError from inside the id map, so observe() and when()
@@ -433,7 +436,11 @@ function walk(
       }
     }
   }
-  if (write) throw new Error(`setByPath(${root}, ${path}, ${val}) failed`)
+  // a write stopped short of its last step. A delete has nothing to delete
+  if (write) {
+    if (val === _delete_) return false
+    throw new Error(`setByPath(${root}, ${path}, ${val}) failed`)
+  }
   return found
 }
 
@@ -452,9 +459,7 @@ function setByPath(
 }
 
 function deleteByPath(orig: TosiObject, path: string): void {
-  if (getByPath(orig, path) !== null) {
-    setByPath(orig, path, _delete_)
-  }
+  setByPath(orig, path, _delete_)
 }
 
 export { getByPath, setByPath, deleteByPath, pathParts }

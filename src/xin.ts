@@ -935,7 +935,7 @@ import {
   isContainer,
   byIdSegment,
 } from './by-path'
-import { getBind, getOn } from './registry'
+import { getBind, getOn, registry, setXinProxy } from './registry'
 import { ElementsProxy } from './elements-types'
 import { elements } from './elements'
 import {
@@ -976,8 +976,6 @@ const ARRAY_MUTATIONS = [
   'shift',
   'unshift',
 ]
-
-import { registry, setXinProxy } from './registry'
 
 // in essence this very liberally matches foo ( .bar | [17] | [id=123] ) *
 const validPath =

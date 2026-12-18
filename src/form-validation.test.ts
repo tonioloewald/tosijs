@@ -392,6 +392,53 @@ describe('Component validation methods with mocked internals', () => {
     el.remove()
   })
 
+  test('a value change syncs the form value once and validates, however value and render() are written (#5449)', async () => {
+    // the sync was split: queueRender synced on a commit without validating,
+    // render() synced and validated on a change. So the base setter synced
+    // twice, a render() that skips super.render() never validated, and a
+    // component's own setter (committing with queueRender(true)) never did
+    class NoSuperRender extends Component {
+      static preferredTagName = 'no-super-render'
+      static formAssociated = true
+      value = ''
+      content = null
+      render() {}
+    }
+    class OwnValueSetter extends Component {
+      static preferredTagName = 'own-value-setter'
+      static formAssociated = true
+      private _v = ''
+      // @ts-expect-error an accessor over Component's value property
+      get value() {
+        return this._v
+      }
+      set value(v: any) {
+        this._v = v
+        this.queueRender(true)
+      }
+      content = null
+    }
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+    for (const create of [
+      validatedComponent,
+      NoSuperRender.elementCreator(),
+      OwnValueSetter.elementCreator(),
+    ]) {
+      const el = create() as any
+      document.body.appendChild(el)
+      await frame()
+      const internals = mockInternals()
+      const synced: any[] = []
+      internals.setFormValue = (v: any) => synced.push(v)
+      el.internals = internals
+      el.value = 'x'
+      await frame()
+      expect([el.tagName, synced]).toEqual([el.tagName, ['x']])
+      expect([el.tagName, internals.calls.length]).toEqual([el.tagName, 1])
+      el.remove()
+    }
+  })
+
   test('methods gracefully handle missing internals', () => {
     const el = validatedComponent()
     document.body.appendChild(el)

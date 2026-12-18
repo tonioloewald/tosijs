@@ -8,6 +8,14 @@ export const SVG = 'http://www.w3.org/2000/svg'
 // elements.ts and list-binding.ts each asked this, one with the URIs typed out.
 export const isSvgOrMathML = (elt: Element): boolean =>
   elt.namespaceURI === SVG || elt.namespaceURI === MATH
+
+// An attribute from a value: null, undefined and false remove it, true sets it
+// empty. elements.ts had two copies that wrote "null" and "undefined" as text;
+// declarative-binding.ts had the right one (#5442).
+export const setAttr = (elt: Element, name: string, value: any): void => {
+  if (value == null || value === false) elt.removeAttribute(name)
+  else elt.setAttribute(name, value === true ? '' : String(value))
+}
 export interface ElementsProxy {
   a: ElementCreator<HTMLAnchorElement>
   abbr: ElementCreator

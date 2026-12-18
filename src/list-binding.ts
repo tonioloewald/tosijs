@@ -204,6 +204,11 @@ Specifying an `idPath` in a list-binding will allow the list to be more efficien
 It's the equivalent of a `key` in React, the difference being that it's optional and
 specifically intended to leverage pre-existing keys where available.
 
+An `idPath` is a key or a dotted path: `id`, `meta.uid`. It cannot hold `[`, `]`
+or `=`, because each row's path (`messages[meta.uid=1234abcd]`) is built from it
+and would not parse. Since 1.11.2 a list given one throws; before, its rows
+rendered blank.
+
 ### When to use idPath
 
 **Always use `idPath` for arrays of objects** unless you have a very simple case.
@@ -1311,6 +1316,14 @@ export class ListBinding {
 
     // Register idPath for this array to enable id-path touch synthesis
     if (options.idPath != null) {
+      // a row's path is built from the idPath, and a bracket or = in it does
+      // not parse: every row rendered blank, with nothing said (#5450)
+      if (/[[\]=]/.test(options.idPath))
+        throw new TypeError(
+          `tosijs list binding: idPath "${options.idPath}" holds [, ] or =, ` +
+            'which cannot appear in a row path (list[idPath=value]), so no ' +
+            "row could render. Use a key or a dotted path, such as 'meta.id'."
+        )
       const arrayPath = tosiPath(value)
       if (arrayPath != null) {
         registerArrayIdPath(arrayPath, options.idPath)

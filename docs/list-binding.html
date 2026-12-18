@@ -24,7 +24,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="doc-system.css?v=a74cf855e214" data-tosi-doc-system />
+  <link rel="stylesheet" href="doc-system.css?v=9894a659c4e8" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Array Bindings — tosijs</title>
   <meta name="description" content="List bindings: surgical updates via id-paths, virtualized rendering for million-row lists, sticky headers, filtering, and grids." />
@@ -36,13 +36,13 @@
   <meta property="og:description" content="List bindings: surgical updates via id-paths, virtualized rendering for million-row lists, sticky headers, filtering, and grids." />
   <meta property="og:url" content="https://tosijs.net/list-binding/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Array Bindings","description":"List bindings: surgical updates via id-paths, virtualized rendering for million-row lists, sticky headers, filtering, and grids.","url":"https://tosijs.net/list-binding/","inLanguage":"en","dateModified":"2026-12-17T08:56:06+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Array Bindings","description":"List bindings: surgical updates via id-paths, virtualized rendering for million-row lists, sticky headers, filtering, and grids.","url":"https://tosijs.net/list-binding/","inLanguage":"en","dateModified":"2026-12-18T10:59:43.783Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Binding to the DOM","item":"https://tosijs.net/binding-to-the-dom/"},{"@type":"ListItem","position":2,"name":"Array Bindings","item":"https://tosijs.net/list-binding/"}]}</script>
   <link rel="icon" href="favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="docs.json?v=9e6af075357a" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="docs.json?v=0e7d230fd83f" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="list-binding.ts">
 <h1 id="array-bindings-and-virtual-lists">Array Bindings and Virtual Lists</h1>
 <p>The most likely source of complexity and performance issues in applications is
@@ -225,6 +225,10 @@ as <code>messages[id=1234abcd]</code>, and this will retrieve the item regardles
 <p>Specifying an <code>idPath</code> in a list-binding will allow the list to be more efficiently updated.
 It&#39;s the equivalent of a <code>key</code> in React, the difference being that it&#39;s optional and
 specifically intended to leverage pre-existing keys where available.</p>
+<p>An <code>idPath</code> is a key or a dotted path: <code>id</code>, <code>meta.uid</code>. It cannot hold <code>[</code>, <code>]</code>
+or <code>=</code>, because each row&#39;s path (<code>messages[meta.uid=1234abcd]</code>) is built from it
+and would not parse. Since 1.11.2 a list given one throws; before, its rows
+rendered blank.</p>
 <h3 id="when-to-use-idpath">When to use idPath</h3>
 <p><strong>Always use <code>idPath</code> for arrays of objects</strong> unless you have a very simple case.</p>
 <p>Without <code>idPath</code>:</p>
@@ -1160,6 +1164,6 @@ in a list instance.</p>
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="iife.js?v=a74cf855e214"></script>
+  <script src="iife.js?v=9894a659c4e8"></script>
 </body>
 </html>

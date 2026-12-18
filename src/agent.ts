@@ -1046,9 +1046,10 @@ const isSecretControl = (el: Element): boolean => {
  * named `value`; a customized built-in (no `-` in its tag). Mark those
  * `data-tosi-secret`.
  */
-const withholdsValue = (el: Element): boolean =>
-  isSecretControl(el) ||
-  inMarkedRegion(el) ||
+// `secret` is isSecretControl(el) || inMarkedRegion(el), which describe()
+// has already asked (as record.secret) by the time it asks this
+const withholdsValue = (el: Element, secret: boolean): boolean =>
+  secret ||
   (el.tagName.includes('-') &&
     el.querySelector?.('input[type="password"]') != null) ||
   (el.tagName === 'SELECT' && el.querySelector?.('[data-tosi-secret]') != null)
@@ -1280,10 +1281,31 @@ const describeElement = (el: Element): AgentWiringRecord => {
   return record
 }
 
+// The one path an element's inline contract governs: its two-way binding's
+// (the value a person edits), else its first. describe() and write() both ask
+// this. write() asked "is the path ANY of the element's bindings", so a
+// contract beside bindValue also gated the bindText path, which describe()
+// never showed as contracted (#5447).
+const inlineContractPath = (
+  dataBindings: any[] | undefined,
+  inScope: (path: string) => boolean
+): string | undefined => {
+  let first: string | undefined
+  for (const b of dataBindings ?? []) {
+    if (!inScope(b.path)) continue
+    if (b.binding.fromDOM != null) return b.path
+    first ??= b.path
+  }
+  return first
+}
+
 // resolve the inline contract governing a path, if any element declares one:
 // scanned from the live bound elements at write time — deliberately NOT a
 // path→element index (virtual lists thrash those; the DOM is the registry)
-const inlineSchemaFor = (path: string): Record<string, any> | undefined => {
+const inlineSchemaFor = (
+  path: string,
+  inScope: (path: string) => boolean
+): Record<string, any> | undefined => {
   // the common case, answered without touching the DOM: no element on this
   // page has ever declared an inline contract, so there is nothing to find
   if (!anyInlineContracts()) return undefined
@@ -1295,9 +1317,7 @@ const inlineSchemaFor = (path: string): Record<string, any> | undefined => {
     const schema = elementContract(el)
     if (schema == null) continue
     const { dataBindings } = getElementBindings(el)
-    if (dataBindings?.some((b: any) => b.path === path)) {
-      return schema
-    }
+    if (inlineContractPath(dataBindings, inScope) === path) return schema
   }
   return undefined
 }
@@ -1685,27 +1705,17 @@ export function enableAgentInterface(
           // describe().contract under the element's bound path — declaration
           // is distributed, curation is central
           const inline = elementContract(el)
-          let inlinePath: string | undefined
-          let inlineTwoWay = false
           let wired = false
           // asked lazily: most records carry no value to withhold
           let withheldMemo: boolean | undefined
           const valueWithheld = (): boolean =>
-            (withheldMemo ??= withholdsValue(el))
+            (withheldMemo ??= withholdsValue(el, record.secret === true))
           if (dataBindings != null) {
             for (const b of dataBindings) {
               // an undeclared path is not part of the interface: it never
               // appears in the map
               if (!inScope(b.path)) continue
               wired = true
-              if (inline != null && !inlineTwoWay) {
-                if (b.binding.fromDOM != null) {
-                  inlinePath = b.path // the writable path is the one it gates
-                  inlineTwoWay = true
-                } else {
-                  inlinePath ??= b.path
-                }
-              }
               const idPath = (b.options as any)?.idPath
               if (idPath != null || b.binding === (bindings as any).list) {
                 record.list = idPath
@@ -1782,24 +1792,30 @@ export function enableAgentInterface(
             }
           }
           // static text, when textContent isn't already surfaced as bound
-          if (record.secret === true || record.text === undefined) {
-            harvestText(record, el, 40)
-          }
-          // an UNBOUND form control still holds a live value — harvest it
-          // (no provenance arrow: a plain string means "current, not bound"),
-          // unless it is a value the screen does not show
-          if (
-            record.value === undefined &&
-            record.checked === undefined &&
-            (record.tag === 'input' ||
-              record.tag === 'textarea' ||
-              record.tag === 'select')
-          ) {
+          const harvested = record.secret === true || record.text === undefined
+          if (harvested) harvestText(record, el, 40)
+          // an UNBOUND form control still holds a live value, and an editable
+          // region's live text is its value: harvest it (no provenance arrow:
+          // a plain string means "current, not bound"), unless it is a value
+          // the screen does not show. One branch for both: as two, only the
+          // form control said valueWithheld, and the region read its text
+          // twice (#5447).
+          const live =
+            record.value !== undefined || record.checked !== undefined
+              ? undefined
+              : record.tag === 'input' ||
+                record.tag === 'textarea' ||
+                record.tag === 'select'
+              ? String((el as any).value ?? '')
+              : record.contentEditable === true
+              ? harvested
+                ? record.text ?? ''
+                : visibleText(el, 40).text
+              : undefined
+          if (live !== undefined) {
             if (!valueWithheld()) {
-              const liveValue = stripArrows(
-                String((el as any).value ?? '')
-              ).slice(0, 40)
-              if (liveValue) record.value = liveValue
+              const shown = stripArrows(live).slice(0, 40)
+              if (shown) record.value = shown
             } else if (record.secret !== true) {
               record.valueWithheld = true
             }
@@ -1814,18 +1830,10 @@ export function enableAgentInterface(
           }
           // contenteditable: live text is its value; the region is an
           // affordance in itself, mapped even before bindings attach
-          if (record.contentEditable === true) {
-            if (record.value === undefined && !valueWithheld()) {
-              const liveText = stripArrows(visibleText(el, 40).text).slice(
-                0,
-                40
-              )
-              if (liveText) record.value = liveText
-            }
-            wired = true
-          }
+          if (record.contentEditable === true) wired = true
           if (inline != null) {
             record.contract = inline
+            const inlinePath = inlineContractPath(dataBindings, inScope)
             if (
               inlinePath != null &&
               inlineContracts[inlinePath] === undefined
@@ -1921,23 +1929,26 @@ export function enableAgentInterface(
           const record = recordFor(el)
           if (record) wiring.push(withKey(el, record))
         }
-        for (const el of rootAndBelow(`.${BOUND_CLASS}`)) visit(el)
+        // ONE WALK, so the map is in document order. It was four passes
+        // (bound, then handlers, then editable regions, then links), which
+        // walked the tree four times and ordered the map by pass (#5447).
         for (const el of rootAndBelow('*')) {
-          // handlers wire an element; a custom element may instead be
-          // self-declared (own static contract / post-hoc components map) —
-          // recordFor decides, we just make sure it gets ASKED
-          if (elementToHandlers.has(el) || el.tagName.includes('-')) visit(el)
+          const editable = el.getAttribute('contenteditable')
+          if (
+            el.classList.contains(BOUND_CLASS) ||
+            elementToHandlers.has(el) ||
+            // a custom element may be self-declared (own static contract,
+            // post-hoc components map): recordFor decides, this makes sure
+            // it gets ASKED
+            el.tagName.includes('-') ||
+            // editable regions and links are affordances in themselves,
+            // bindings or not
+            (editable != null && editable !== 'false') ||
+            (el.localName === 'a' && el.hasAttribute('href'))
+          ) {
+            visit(el)
+          }
         }
-        // contenteditable regions are affordances in themselves — enumerated
-        // even before any binding or handler attaches (the walk otherwise
-        // only visits WIRED elements)
-        for (const el of rootAndBelow(
-          '[contenteditable]:not([contenteditable="false"])'
-        )) {
-          visit(el)
-        }
-        // links likewise: navigation is app surface, bindings or not
-        for (const el of rootAndBelow('a[href]')) visit(el)
         // the structural tier (unless structure: false): headings and
         // landmarks — the page's information architecture — plus the
         // custom-element containers wired elements live inside. Structure
@@ -2085,7 +2096,7 @@ export function enableAgentInterface(
       // always wins: an expose.contract root supersedes ("curate away") any
       // inline declarations beneath it.
       if (!supersededByCuration(path)) {
-        const schema = inlineSchemaFor(path)
+        const schema = inlineSchemaFor(path, inScope)
         if (schema != null) {
           const err = contractViolation(value, schema)
           if (err != null) {

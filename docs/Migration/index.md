@@ -13,6 +13,21 @@ should be the module names.
 
 > Please [let me know](https://discord.gg/ramJ9rgky5) if there are any issues.
 
+# Upgrading to the next release (unreleased)
+
+- **`null`, `undefined` and `false` remove an attribute.** Where a prop
+  becomes an attribute (`div({ dataState: x })`, or bound), a `null` or
+  `undefined` used to write the text `"null"` or `"undefined"`. If CSS or
+  code matched that text (`[data-state="null"]`), match the missing
+  attribute instead (`:not([data-state])`), or pass the string you mean.
+- **A list `idPath` with `[`, `]` or `=` throws.** Such a list rendered every
+  row blank. Use a key or a dotted path (`'meta.id'`).
+- **A form-associated component validates on every value change**, before
+  `render()`, whether or not `render()` calls `super.render()`, and whether
+  `value` is the built-in property or your own setter committing with
+  `queueRender(true)`. A component that was never validated before may now
+  report itself invalid; that is its constraints being checked.
+
 # Upgrading to 1.11.1
 
 - **A missing path gives a box at every depth.** `record.seller.for`, where

@@ -485,8 +485,11 @@ export const cloneWithBindings = (element: Node): Node => {
       )
     }
     if (eventHandlers != null) {
-      // @ts-expect-error deepClone returns compatible type
-      elementToHandlers.set(cloned, deepClone(eventHandlers))
+      // a fresh Set per event type, of the same handlers (functions or paths)
+      elementToHandlers.set(
+        cloned,
+        deepClone(eventHandlers as any) as unknown as TosiEventBindings
+      )
     }
     // contracts are declarative and shared — the clone wears the same one
     const schema = elementContracts.get(element as Element)
@@ -514,14 +517,3 @@ export const cloneWithBindings = (element: Node): Node => {
   }
   return cloned
 }
-
-/* --- DEPRECATED `Xin*` SPELLINGS -------------------------------------------
- * The library is tosijs; these names are xinjs-era. The canonical spellings
- * are the `Tosi*` forms above. Kept exported so existing
- * `import { XinStyleSheet } from 'tosijs'` keeps compiling — a type-only
- * alias, so it costs nothing at runtime and nothing in the bundle.
- *
- * SCHEDULED FOR REMOVAL IN 2.0. The blueprint types were renamed this way in
- * 1.7.6 and the remaining 22 were simply missed, untracked, for four
- * releases — so this block states its own end, rather than drifting again.
- * -------------------------------------------------------------------------- */

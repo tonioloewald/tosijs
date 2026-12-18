@@ -879,6 +879,28 @@ describe('describe() — contenteditable surfaces as an input field', () => {
       empty.remove()
     }
   })
+
+  test('a withheld editable value says so, as a form control does (#5447)', async () => {
+    // a component drawing a password field withholds its value without being
+    // secret itself; the form-control branch said valueWithheld, this one
+    // just left value out, which reads as empty
+    const ed = document.createElement('x-ce-editor')
+    ed.id = 'ce-withheld'
+    ed.setAttribute('contenteditable', 'true')
+    ed.append('notes ', elements.input({ type: 'password' }))
+    document.body.append(ed)
+    await updates()
+    const agent = enableAgentInterface({ global: false, expose: 'all' })
+    try {
+      const rec = agent.describe().wiring.find((w) => w.id === 'ce-withheld')!
+      expect(rec.secret).toBeUndefined()
+      expect(rec.value).toBeUndefined()
+      expect(rec.valueWithheld).toBe(true)
+    } finally {
+      agent.disable()
+      ed.remove()
+    }
+  })
 })
 
 describe('describe() — links are affordances (the href field)', () => {

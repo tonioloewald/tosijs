@@ -72,7 +72,8 @@ const same = (a: any, b: any): boolean => {
   const aKeys = Object.keys(a)
   const bKeys = Object.keys(b)
   if (aKeys.length !== bKeys.length) return false
-  return aKeys.every((key) => same(a[key], b[key]))
+  // b must HAVE each key: b.a reads undefined whether or not it does (#5450)
+  return aKeys.every((key) => Object.hasOwn(b, key) && same(a[key], b[key]))
 }
 
 /**

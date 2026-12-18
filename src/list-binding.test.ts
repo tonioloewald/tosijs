@@ -1342,3 +1342,20 @@ describe('a long list must virtualize or say why (NON_VIRTUAL_WARN_THRESHOLD)', 
     expect(warnings[0]).toContain('nonVirtualReason')
   })
 })
+
+test('a bracketed idPath throws: its rows could never render (#5450)', () => {
+  // the row path list[keys[0]=a] does not parse, so every row rendered blank
+  // with nothing said
+  tosi({ badIdPath: { rows: [{ keys: ['a'], label: 'A' }] } })
+  const proxiedArray = xin['badIdPath.rows'] as any[]
+  const { div, template } = elements
+  const list = () => div(template(div({ bindText: '^.label' })))
+  for (const idPath of ['keys[0]', 'a]b', 'k=v']) {
+    expect(() => new ListBinding(list(), proxiedArray, { idPath })).toThrow(
+      `idPath "${idPath}" holds [, ] or =`
+    )
+  }
+  expect(
+    () => new ListBinding(list(), proxiedArray, { idPath: 'meta.id' })
+  ).not.toThrow()
+})

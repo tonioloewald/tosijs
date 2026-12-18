@@ -407,13 +407,14 @@ while `this.parts.h1` finds an `<h1>`.
       }
     }
 
-> **Note**: For form-associated components, `super.render()` syncs the form value
-> automatically when the value changes. Always call `super.render()` if you override
-> `render()` in a form-associated component.
+> **Note**: A form-associated component's value is handed to its form and
+> validated before `render()` runs, whenever the value changes or you call
+> `queueRender(true)`. Before 1.11.2 `super.render()` did that, so a `render()`
+> that skipped it was never validated. Call `super.render()` anyway: it costs
+> nothing and keeps a later base class's work.
 >
-> It is *necessary* to call `super.connectedCallback`, `super.disconnectedCallback`,
-> `super.render()` (for form-associated), and `super()` in the `constructor()`
-> should you override them.
+> It is *necessary* to call `super.connectedCallback`, `super.disconnectedCallback`
+> and `super()` in the `constructor()` should you override them.
 
 A component's `[part]` elements are captured from its content when it hydrates, so
 `this.parts.foo` always resolves to **your own** part — never a matching `[part]`
