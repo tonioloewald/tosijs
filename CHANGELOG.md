@@ -9,8 +9,8 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
 ## [Unreleased]
 
 Follow-ups to an outside audit of the 1.11.1 code (#5442, #5447, #5449,
-#5450). Three change what you get, towards what the docs promise (marked
-Breaking); Migration.md has what to check.
+#5450) and to 1.11.1's own review. Four change what you get, towards what
+the docs promise (marked Breaking); Migration.md has what to check.
 
 ### Fixed
 
@@ -30,6 +30,10 @@ Breaking); Migration.md has what to check.
   `queueRender(true)`) was synced and never validated; one whose `render()`
   skipped `super.render()` likewise; and the built-in setter synced twice
   (#5449).
+- **Breaking: a contract `type` list naming no type refuses every value.**
+  `type: []` and `type: [1]` dropped their non-string entries and then
+  checked nothing, so they accepted everything; a misspelt string type
+  (`['strnig']`) already refused everything (#5491).
 - **A static class survives a bound class on the same element**, such as a
   component's host class beside a `class` bound through its creator. The
   first bound update removed it (#5442).

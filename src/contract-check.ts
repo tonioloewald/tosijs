@@ -213,7 +213,7 @@ export const contractViolation = (value: any, schema: any): string | null => {
   if (Array.isArray(schema.enum) && !schema.enum.includes(value)) {
     return `expected one of ${JSON.stringify(schema.enum)}`
   }
-  const matchesType = (t: string): boolean =>
+  const matchesType = (t: unknown): boolean =>
     t === 'array'
       ? Array.isArray(value)
       : t === 'null'
@@ -242,11 +242,14 @@ export const contractViolation = (value: any, schema: any): string | null => {
       return `expected type ${schema.type}, got ${actualType()}`
     }
   } else if (Array.isArray(schema.type)) {
-    const types = schema.type.filter(
-      (t: unknown): t is string => typeof t === 'string'
-    )
-    if (types.length > 0 && !types.some(matchesType)) {
-      return `expected type ${types.join(' | ')}, got ${actualType()}`
+    // every entry is asked, and a list naming no type refuses everything, as
+    // a misspelt type always did. It dropped the non-strings, then checked
+    // nothing when none were left: `type: []` and `type: [1]` enforced no
+    // type (#5491)
+    if (!schema.type.some(matchesType)) {
+      return `expected type ${
+        schema.type.join(' | ') || '(none)'
+      }, got ${actualType()}`
     }
   }
   if (contractValidator != null) {

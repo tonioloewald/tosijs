@@ -79,6 +79,16 @@ const PARENTS = [
   `${ROOT}.empty`,
   `${ROOT}.zeroLength`,
   `${ROOT}.blank`,
+  // a box at every depth under a missing or null value (#5320, 1.11.1): the
+  // boxed-scalar branches hand out boxes here, where there used to be
+  // undefined (#5491). Checked 2026-12-18: these find nothing with either
+  // guard removed, because there is nothing under them to walk into, so they
+  // pin that the new boxes stay inert. The HELD boxes below reach the trap's
+  // guard: with it removed, both hand out a prototype.
+  `${ROOT}.missing`,
+  `${ROOT}.missing.deeper`,
+  `${ROOT}.nothing`,
+  `${ROOT}.nothing.deeper`,
 ]
 const PROTO_SEGMENTS = ['.__proto__', '[__proto__]', '[=__proto__]']
 const TAILS = [
@@ -185,6 +195,7 @@ describe('no read returns a built-in prototype', () => {
         empty: [],
         zeroLength: { length: 0 },
         blank: '',
+        nothing: null,
       },
     })
     await updates()
@@ -215,6 +226,33 @@ describe('no read returns a built-in prototype', () => {
           asked++
           try {
             record(`getByPath('${path}')`, getByPath(registry, path))
+          } catch (e) {
+            if (e instanceof UnsafePathError) refused++
+          }
+        }
+      }
+    }
+
+    // A BOX HELD WHILE ITS PATH WAS MISSING, asked after the path fills in
+    // with a container: the box now stands for an object or an array (#5491)
+    const heldObject = (boxed as any)[ROOT].later.obj
+    const heldArray = (boxed as any)[ROOT].later.arr
+    ;(xin as any)[`${ROOT}.later`] = { obj: { k: 1 }, arr: [1] }
+    await updates()
+    for (const [name, held] of [
+      ['held object box', heldObject],
+      ['held array box', heldArray],
+    ]) {
+      for (const segment of ['__proto__', '[=__proto__]']) {
+        for (const tail of ['', 'value', 'constructor', 'push']) {
+          asked++
+          try {
+            const got = tail === '' ? held[segment] : held[segment]?.[tail]
+            for (const [label, extract] of EXTRACTIONS)
+              record(
+                `${name}['${segment}']['${tail}'] → ${label}`,
+                extract(got)
+              )
           } catch (e) {
             if (e instanceof UnsafePathError) refused++
           }

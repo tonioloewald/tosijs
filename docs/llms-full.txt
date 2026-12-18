@@ -11449,6 +11449,9 @@ should be the module names.
   attribute instead (`:not([data-state])`), or pass the string you mean.
 - **A list `idPath` with `[`, `]` or `=` throws.** Such a list rendered every
   row blank. Use a key or a dotted path (`'meta.id'`).
+- **A contract `type` list must name a type.** `type: []`, or a list of
+  non-strings, used to accept every value and now refuses every value. Name
+  the types (`['string', 'null']`), or leave `type` out.
 - **A form-associated component validates on every value change**, before
   `render()`, whether or not `render()` calls `super.render()`, and whether
   `value` is the built-in property or your own setter committing with

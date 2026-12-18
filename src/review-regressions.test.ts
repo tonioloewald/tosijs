@@ -293,6 +293,17 @@ describe('review regressions', () => {
     expect(contractViolation(123, { type: ['string', 'null'] })).toContain(
       'string | null'
     )
+    // a type list naming no type refuses, as a misspelt type always did: it
+    // dropped the non-strings and then checked nothing (#5491)
+    expect(contractViolation(123, { type: [] })).toBe(
+      'expected type (none), got number'
+    )
+    expect(contractViolation('x', { type: [1] })).toBe(
+      'expected type 1, got string'
+    )
+    expect(contractViolation('x', { type: ['strnig'] })).toBe(
+      'expected type strnig, got string'
+    )
     // the message names NaN and Infinity, which typeof calls numbers
     expect(contractViolation(NaN, { type: 'number' })).toBe(
       'expected type number, got NaN'
