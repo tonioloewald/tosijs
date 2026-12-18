@@ -6,12 +6,20 @@ on:
   pull_request:
     branches: [main]
 
+# Read-only token: CI checks code and never writes to the repo. The repo's
+# default token is write, so without this every step and action here could
+# push (#5489, 1.11.1 review). upload-artifact uses its own runtime token.
+permissions:
+  contents: read
+
 jobs:
   # Fast happy-dom unit suite.
   unit:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false # nothing here pushes
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -37,6 +45,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false # nothing here pushes
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
