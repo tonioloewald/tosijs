@@ -225,13 +225,16 @@ function byIdPath(
     return byKey(array as TosiObject, idValue, {})
   let idx = idSegmentIndex(array, idPath, idValue)
   if (valueToInsert === _delete_) {
-    // splice(undefined, 1) coerces to splice(0, 1) — deleting a nonexistent
-    // id must be a no-op, not the silent removal of the first item
-    if (idx !== undefined) {
-      array.splice(idx as number, 1)
-      idPathMaps.delete(array)
+    // true if something was deleted. A `[=key]` deletes its key (it called
+    // splice on an object, and threw). A selector removes its row, and one
+    // that names nothing removes nothing: splice(undefined, 1) is splice(0, 1)
+    if (idx === undefined) return false
+    if (idPath === '') {
+      return Object.hasOwn(array, idx) && delete (array as TosiObject)[idx]
     }
-    return Symbol('deleted')
+    ;(array as any[]).splice(idx, 1)
+    idPathMaps.delete(array)
+    return true
   } else if (valueToInsert === _newObject_) {
     // descending through [idPath=value]: an existing item or nothing
   } else if (valueToInsert !== undefined) {
@@ -386,8 +389,8 @@ function walk(
           if (at === 0) expectObject(found)
           else expectArray(found)
           if (last) {
-            byIdPath(found, idPath, idValue, val)
-            return true
+            const deleted = byIdPath(found, idPath, idValue, val)
+            return val !== _delete_ || deleted
           }
           // descending: `[=key]` is a key (created if missing, except by a
           // delete); a selector names an existing row or nothing
@@ -423,12 +426,9 @@ function walk(
             )
           }
           if (last) {
-            if (val !== _delete_) {
-              if (found[idx] === val) return false
-              found[idx] = val
-            } else {
-              found.splice(idx, 1)
-            }
+            if (val === _delete_) return found.splice(idx, 1).length > 0
+            if (found[idx] === val) return false
+            found[idx] = val
             return true
           }
         }
@@ -458,8 +458,12 @@ function setByPath(
   return walk(orig, path, true, val)
 }
 
-function deleteByPath(orig: TosiObject, path: string): void {
-  setByPath(orig, path, _delete_)
+/**
+ * delete a path; true if anything was there. An index or a `[field=value]`
+ * row is removed from its list (a splice, not a hole); a key is deleted
+ */
+function deleteByPath(orig: TosiObject | TosiArray, path: string): boolean {
+  return setByPath(orig, path, _delete_)
 }
 
 export { getByPath, setByPath, deleteByPath, pathParts }

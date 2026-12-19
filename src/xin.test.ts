@@ -2397,3 +2397,100 @@ test('indexing a proxy with __proto__ refuses instead of handing out a prototype
   })
   expect((protoDict.words as any).constructor.value).toBe('builder')
 })
+
+describe('delete through a proxy notifies like a write (#5508)', () => {
+  const rows = (el: Element) =>
+    [...el.querySelectorAll('span')].map((s) => s.textContent).join(',')
+
+  test('a deleted key clears what is bound to it', async () => {
+    const { delKey } = tosi({ delKey: { user: { name: 'Ada' }, n: 1 } })
+    await updates()
+    const shown = elements.span({ bindText: delKey.user.name })
+    document.body.append(shown)
+    await updates()
+    expect(shown.textContent).toBe('Ada')
+    const seen: string[] = []
+    const listener = observe(/^delKey/, (path) => {
+      seen.push(path)
+    })
+    const held = delKey.user
+    // JavaScript deleted the key and told no one: the span kept 'Ada'
+    expect(delete (delKey as any).user).toBe(true)
+    await updates()
+    expect(delKey.value).toEqual({ n: 1 })
+    expect(seen).toEqual(['delKey.user'])
+    expect(shown.textContent).toBe('')
+    // a box holds a path, not the object, so one kept from before reads nothing
+    expect(held.name.value).toBe(undefined)
+    unobserve(listener)
+    shown.remove()
+  })
+
+  test('.value names the box, a string names a path, nothing there notifies no one', async () => {
+    const { delSpell } = tosi({
+      delSpell: { a: { b: 1, c: 2 }, d: { e: 3 }, f: 4 },
+    })
+    await updates()
+    const seen: string[] = []
+    const listener = observe(/^delSpell/, (path) => {
+      seen.push(path)
+    })
+    // the same rule as `delSpell.d.value = x`, which writes delSpell.d
+    delete (delSpell.d as any).value
+    // the path form reads and writes accept (it deleted a key literally
+    // named 'delSpell.a.b' from the root, which had none)
+    delete (xin as any)['delSpell.a.b']
+    await updates()
+    expect(delSpell.value).toEqual({ a: { c: 2 }, f: 4 })
+    expect(seen).toEqual(['delSpell.d', 'delSpell.a.b'])
+    seen.length = 0
+    delete (delSpell as any).missing
+    const mark = Symbol('mark')
+    ;(delSpell as any)[mark] = 1
+    expect(delete (delSpell as any)[mark]).toBe(true)
+    expect((delSpell as any)[mark]).toBe(undefined)
+    await updates()
+    expect(seen).toEqual([])
+    unobserve(listener)
+  })
+
+  test('deleting a row removes it, and the list redraws', async () => {
+    const { delRows } = tosi({
+      delRows: {
+        keyed: [
+          { id: 1, n: 'a' },
+          { id: 2, n: 'b' },
+          { id: 3, n: 'c' },
+        ],
+        plain: [{ n: 'a' }, { n: 'b' }, { n: 'c' }],
+      },
+    })
+    await updates()
+    const { div, template, span } = elements
+    const keyed = div(
+      { bindList: { value: delRows.keyed, idPath: 'id' } },
+      template(span({ bindText: '^.n' }))
+    )
+    const plain = div(
+      { bindList: { value: delRows.plain } },
+      template(span({ bindText: '^.n' }))
+    )
+    document.body.append(keyed, plain)
+    await updates()
+    expect(rows(keyed)).toBe('a,b,c')
+    // a splice, not a hole, so the rows after it move up. Touching only the
+    // row updated that one row, and the list showed a,c,c
+    delete (delRows.keyed as any)[0]
+    delete (delRows.plain as any)[1]
+    await updates()
+    expect(delRows.keyed.value.map((row) => row.id)).toEqual([2, 3])
+    expect(rows(keyed)).toBe('b,c')
+    // the plain list has the right number of rows; what they show is #5620
+    expect(plain.querySelectorAll('span').length).toBe(2)
+    delete (xin as any)['delRows.keyed[id=3]']
+    await updates()
+    expect(rows(keyed)).toBe('b')
+    keyed.remove()
+    plain.remove()
+  })
+})

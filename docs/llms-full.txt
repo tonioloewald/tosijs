@@ -1945,6 +1945,13 @@ Then it will trigger any observers looking for relevant changes. And each change
 and tell it the `path` that was changed. E.g. an observer watching `luhrman` will be fired if `luhrman`
 or one of `luhrman`'s properties is changed.
 
+**Deleting is a change too** (since 1.11.2). `delete luhrman.job` removes the
+key and notifies `foo.luhrman.job`, so anything bound to it clears, and
+`delete luhrman.value` deletes `foo.luhrman`, as `luhrman.value = x` writes it.
+Deleting a row of a list (`delete app.items[1]`) removes it, as `splice` does,
+rather than leaving a hole, and the list redraws. Before 1.11.2 a `delete`
+changed the data and told no one, so the page kept showing what was gone.
+
 ## Scalars are boxed
 
 Strings, numbers and booleans cannot carry a path, so the proxy **boxes** them:
@@ -11509,6 +11516,12 @@ should be the module names.
   `value` is the built-in property or your own setter committing with
   `queueRender(true)`. A component that was never validated before may now
   report itself invalid; that is its constraints being checked.
+- **`delete` through a proxy notifies, and `delete list[i]` removes the
+  row.** A delete used to change the data and tell no one, so bound
+  elements kept showing what was gone; now they update. If you deleted an
+  array entry to leave a hole and keep the length, write `undefined`
+  instead (`app.items[3] = undefined`). `delete app.items[3]` now removes
+  the row, as `splice` does.
 
 # Upgrading to 1.11.1
 

@@ -9,7 +9,7 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
 ## [Unreleased]
 
 Follow-ups to an outside audit of the 1.11.1 code (#5442, #5447, #5449,
-#5450) and to 1.11.1's own review. Four change what you get, towards what
+#5450) and to 1.11.1's own review. Five change what you get, towards what
 the docs promise (marked Breaking); the
 [Migration guide](https://tosijs.net/Migration/) has what to check.
 
@@ -35,6 +35,13 @@ the docs promise (marked Breaking); the
   `type: []` and `type: [1]` dropped their non-string entries and then
   checked nothing, so they accepted everything; a misspelt string type
   (`['strnig']`) already refused everything (#5491).
+- **Breaking: `delete` through a proxy notifies, and deleting a list row
+  removes it.** `delete app.user.name` deleted the key and told no one, so
+  bound elements kept showing it. It now notifies like a write.
+  `delete box.value` deletes what the box names, and a path in one string
+  (`delete xin['app.user.name']`) means what it means to a read or a write,
+  where it deleted nothing. `delete app.items[1]` removes the row, as
+  `splice` does, where it left a hole (#5508).
 - **TypeScript agrees that a missing path is a box at every depth.** Since
   1.11.1 the runtime gives a box under a missing or `null` record (#5320),
   but `BoxedProxy` distributed over `| undefined` and kept the `?`, so
@@ -77,11 +84,11 @@ the docs promise (marked Breaking); the
 
 ### Size
 
-module.js and main.js budgets 50_050 -> 50_200, index.js 32_550 -> 32_600
-(owner-approved; the reasons are in
+module.js and main.js budgets 50_050 -> 50_300, index.js 32_550 -> 32_700,
+core.js 29_950 -> 30_050 (owner-approved; the reasons are in
 [bin/bundles.ts](https://github.com/tonioloewald/tosijs/blob/main/bin/bundles.ts)). About 45 B gz is the fixes after a
 lean-and-dry pass over them took about 100 back; about 120 is the idPath
-guard, nearly all its message.
+guard, nearly all its message; about 87 is `delete` notifying.
 
 ## [1.11.1] - 2026-12-17
 

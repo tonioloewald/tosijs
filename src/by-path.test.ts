@@ -192,6 +192,30 @@ test('a delete removes a key holding null, and builds nothing on the way (#5450)
   }
 })
 
+test('a delete says whether anything was there, for every segment syntax (#5508)', () => {
+  // the proxy's delete trap notifies only on true, so deleting nothing must
+  // say false. A `[=key]` as the last segment called splice on an object
+  const cases: Array<[any, string, boolean, any]> = [
+    [{ a: { b: 1, c: 2 } }, 'a.b', true, { a: { c: 2 } }],
+    [{ a: { b: 1 } }, 'a.x', false, { a: { b: 1 } }],
+    [{ list: [10, 20, 30] }, 'list[1]', true, { list: [10, 30] }],
+    [{ list: [10, 20] }, 'list[5]', false, { list: [10, 20] }],
+    [
+      { list: [{ id: 1 }, { id: 2 }] },
+      'list[id=2]',
+      true,
+      { list: [{ id: 1 }] },
+    ],
+    [{ list: [{ id: 1 }] }, 'list[id=9]', false, { list: [{ id: 1 }] }],
+    [{ map: { k: 1, j: 2 } }, 'map[=k]', true, { map: { j: 2 } }],
+    [{ map: { k: 1 } }, 'map[=x]', false, { map: { k: 1 } }],
+    [{ map: {} }, 'map[=toString]', false, { map: {} }],
+  ]
+  for (const [obj, path, deleted, after] of cases) {
+    expect([path, deleteByPath(obj, path), obj]).toEqual([path, deleted, after])
+  }
+})
+
 test('setByPath returns false when deleting non-existent property', () => {
   const testObj = { foo: 'bar' } as TosiObject
   // Deleting non-existent key returns false

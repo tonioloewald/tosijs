@@ -85,7 +85,9 @@ export const BUNDLES: BundleSpec[] = [
     // 32_550 -> 32_600, 2026-12-18, owner approved: agy's audit follow-ups
     // (module.js's entry has the detail) added about 130 gz here, most of it
     // the new idPath guard's message, leaving 23 B under the 1 kB floor.
-    budget: 32_600,
+    // 32_600 -> 32_700, 2026-12-20, owner approved: wiring up delete (#5508),
+    // about 100 gz here; module.js's entry has the detail.
+    budget: 32_700,
     probe: 'load',
     stage: 'main',
   },
@@ -198,7 +200,16 @@ export const BUNDLES: BundleSpec[] = [
     // rendered blank), about 120, nearly all message. 1.11.1 left main.js
     // 24 B over the floor, so the fixes alone crossed it. Owner approved the
     // raise (2026-12-18); this budget stays equal to main.js's.
-    budget: 50_200,
+    // 50_200 -> 50_300, 2026-12-20: wiring up delete (#5508), about 87 gz on
+    // main.js. `delete app.x` told no one; a deleteProperty trap now sends it
+    // through the path engine's delete, which nothing called, and notifies
+    // (about 48 for the trap, 17 to notify the list when a row goes, 22 for
+    // the engine's deletes to say whether they removed anything and for
+    // `[=key]`, which threw). The lean pass found nothing to take back:
+    // folding the traps' shared symbol check into one helper cost 20 more.
+    // Owner approved the raise (2026-12-20); this budget stays equal to
+    // main.js's.
+    budget: 50_300,
     probe: 'import',
     stage: 'main',
   },
@@ -273,7 +284,9 @@ export const BUNDLES: BundleSpec[] = [
     // 50_050 -> 50_200, 2026-12-18: agy's audit follow-ups, about 180 gz here
     // after a lean pass took about 100 back; module.js's entry above has the
     // detail. Owner approved the raise (2026-12-18).
-    budget: 50_200,
+    // 50_200 -> 50_300, 2026-12-20: wiring up delete (#5508), about 87 gz;
+    // module.js's entry above has the detail. Owner approved (2026-12-20).
+    budget: 50_300,
     probe: 'require',
     stage: 'main',
   },
@@ -297,7 +310,9 @@ export const BUNDLES: BundleSpec[] = [
     // (#4405), +105 gz; back to ~1.6 kB spare.
     // 30_150 -> 29_950, 2026-12-05: the contract validator's `final` lock
     // went with the agent-surface strip (#4795, 1.11.0), about 200 gz.
-    budget: 29_950,
+    // 29_950 -> 30_050, 2026-12-20, owner approved: wiring up delete (#5508),
+    // about 90 gz; module.js's entry has the detail.
+    budget: 30_050,
     probe: 'import',
     stage: 'alt',
   },

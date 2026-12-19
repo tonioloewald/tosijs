@@ -30,6 +30,12 @@ should be the module names.
   `value` is the built-in property or your own setter committing with
   `queueRender(true)`. A component that was never validated before may now
   report itself invalid; that is its constraints being checked.
+- **`delete` through a proxy notifies, and `delete list[i]` removes the
+  row.** A delete used to change the data and tell no one, so bound
+  elements kept showing what was gone; now they update. If you deleted an
+  array entry to leave a hole and keep the length, write `undefined`
+  instead (`app.items[3] = undefined`). `delete app.items[3]` now removes
+  the row, as `splice` does.
 
 # Upgrading to 1.11.1
 

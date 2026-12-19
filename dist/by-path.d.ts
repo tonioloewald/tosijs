@@ -51,5 +51,9 @@ export declare function byIdSegment(array: any[] | TosiObject, segment: string):
 declare function getByPath(obj: TosiObject | TosiArray, path: string): any;
 /** write a path; true if anything changed. Throws on a path it cannot write */
 declare function setByPath(orig: TosiObject | TosiArray, path: string, val: any): boolean;
-declare function deleteByPath(orig: TosiObject, path: string): void;
+/**
+ * delete a path; true if anything was there. An index or a `[field=value]`
+ * row is removed from its list (a splice, not a hole); a key is deleted
+ */
+declare function deleteByPath(orig: TosiObject | TosiArray, path: string): boolean;
 export { getByPath, setByPath, deleteByPath, pathParts };

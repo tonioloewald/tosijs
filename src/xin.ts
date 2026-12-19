@@ -347,6 +347,13 @@ Then it will trigger any observers looking for relevant changes. And each change
 and tell it the `path` that was changed. E.g. an observer watching `luhrman` will be fired if `luhrman`
 or one of `luhrman`'s properties is changed.
 
+**Deleting is a change too** (since 1.11.2). `delete luhrman.job` removes the
+key and notifies `foo.luhrman.job`, so anything bound to it clears, and
+`delete luhrman.value` deletes `foo.luhrman`, as `luhrman.value = x` writes it.
+Deleting a row of a list (`delete app.items[1]`) removes it, as `splice` does,
+rather than leaving a hole, and the list redraws. Before 1.11.2 a `delete`
+changed the data and told no one, so the page kept showing what was gone.
+
 ## Scalars are boxed
 
 Strings, numbers and booleans cannot carry a path, so the proxy **boxes** them:
@@ -937,6 +944,7 @@ import {
 import {
   getByPath,
   setByPath,
+  deleteByPath,
   assertSafeLeafKey,
   isContainer,
   byIdSegment,
@@ -1576,30 +1584,54 @@ const regHandler = (
         }
       }
     }
-    // Treat 'value' as a path setter for boxed scalars AND for boxed objects/arrays
-    // (when boxScalars is true, .value should always set the underlying value) —
-    // UNLESS the target has a real 'value' member, mirroring the get side's
-    // shadowing rule: with { slider: { value: 5, … } }, boxed.slider.value
-    // reads 5, so assigning it must write slider.value — not replace the
-    // whole slider object with the scalar. The symbol key (XIN_VALUE) remains
-    // the unshadowable escape hatch for the boxed-value write.
-    const isValueProp =
-      prop === XIN_VALUE ||
-      prop === 'xinValue' ||
-      prop === 'tosiValue' ||
-      (prop === 'value' &&
-        (isBoxedScalar(target) || (boxScalars && !('value' in target))))
-    const fullPath = isValueProp ? path : extendPath(path, prop as string)
-    if (!isValidPath(fullPath)) {
-      throw new Error(`setting invalid path ${fullPath}`)
-    }
+    const fullPath = writePath(path, boxScalars, target, prop)
     const existing = tosiValue(xin[fullPath])
     if (existing !== value && setByPath(registry, fullPath, value)) {
       touch(fullPath)
     }
     return true
   },
+  // `delete app.user.name` notifies like a write (#5508). Without this trap
+  // JavaScript deleted the key from the stored object and told no one, so
+  // bound elements kept showing it. A symbol key is not a path (see set).
+  // Deleting `list[1]` or `list[id=7]` removes the row (deleteByPath), which
+  // moves every row after it, so the LIST changed: touching only the row
+  // made a bound list update that one row and show `a,c,c`
+  deleteProperty(target, prop: string | symbol) {
+    if (typeof prop === 'symbol' && prop !== XIN_VALUE) {
+      return delete (target as any)[prop]
+    }
+    const fullPath = writePath(path, boxScalars, target, prop)
+    if (deleteByPath(registry, fullPath)) {
+      touch(fullPath.replace(/\[(?!=)[^\]]*\]$/, ''))
+    }
+    return true
+  },
 })
+
+// The path a write or a delete through a proxy names. `.value` names the
+// box's own path, for boxed scalars AND boxed objects/arrays — UNLESS the
+// target has a real 'value' member, mirroring the get side's shadowing rule:
+// with { slider: { value: 5, … } }, boxed.slider.value reads 5, so assigning
+// it must write slider.value, not replace the whole slider with the scalar.
+// The symbol key (XIN_VALUE) remains the unshadowable escape hatch.
+const writePath = (
+  path: string,
+  boxScalars: boolean,
+  target: any,
+  prop: string | symbol
+): string => {
+  const fullPath =
+    prop === XIN_VALUE ||
+    prop === 'xinValue' ||
+    prop === 'tosiValue' ||
+    (prop === 'value' &&
+      (isBoxedScalar(target) || (boxScalars && !('value' in target))))
+      ? path
+      : extendPath(path, prop as string)
+  if (!isValidPath(fullPath)) throw new Error(`invalid path ${fullPath}`)
+  return fullPath
+}
 
 const observe = (
   test: string | RegExp | PathTestFunction,
