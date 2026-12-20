@@ -164,6 +164,12 @@ export function assertSafeLeafKey(key: string): void {
   if (key === '__proto__') throw new UnsafePathError(key)
 }
 
+// whether the last setByPath built a missing container on its way down: a
+// write through a missing record, which the proxy warns about (owner,
+// 2026-12-20). A write through null throws instead (#5480)
+let built = false
+export const builtOnWrite = (): boolean => built
+
 function byKey(obj: TosiObject, key: string, valueToInsert?: any): any {
   assertSafeKey(key)
   // TWO different things are "not a container here", and only one of them is
@@ -183,6 +189,7 @@ function byKey(obj: TosiObject, key: string, valueToInsert?: any): any {
   const own = Object.prototype.hasOwnProperty.call(obj, key)
   if ((!own || obj[key] === undefined) && valueToInsert !== undefined) {
     obj[key] = valueToInsert
+    built = true
   }
   return Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : undefined
 }
@@ -455,6 +462,7 @@ function setByPath(
   path: string,
   val: any
 ): boolean {
+  built = false
   return walk(orig, path, true, val)
 }
 

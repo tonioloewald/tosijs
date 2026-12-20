@@ -36,6 +36,9 @@ should be the module names.
   array entry to leave a hole and keep the length, write `undefined`
   instead (`app.items[3] = undefined`). `delete app.items[3]` now removes
   the row, as `splice` does.
+- **A write through a missing record logs a warning** (once per path). It
+  still works. If a form builds a record field by field, start the record
+  as `{}` to keep it quiet, or set `settings.quiet`.
 
 # Upgrading to 1.11.1
 

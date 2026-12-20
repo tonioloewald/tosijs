@@ -12,6 +12,7 @@ export interface TosiSettings {
      *   `virtual` nor `nonVirtualReason`)
      * - the agent surface's posture notices
      * - the slim entry's "this page has blueprint markup I cannot hydrate" check
+     * - the notice that a write through a proxy created a missing record
      *
      * What it deliberately does **not** silence, and will not: anything
      * reporting that something is WRONG. A binding that threw, a contract

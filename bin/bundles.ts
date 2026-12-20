@@ -90,7 +90,9 @@ export const BUNDLES: BundleSpec[] = [
     // 32_700 -> 32_800, 2026-12-20, owner approved: rows of a list with no
     // idPath follow their item (#5620), about 70 gz; module.js's entry has
     // the detail.
-    budget: 32_800,
+    // 32_800 -> 32_900, 2026-12-20, owner approved: a write through a missing
+    // record warns, about 135 gz; module.js's entry has the detail.
+    budget: 32_900,
     probe: 'load',
     stage: 'main',
   },
@@ -220,7 +222,15 @@ export const BUNDLES: BundleSpec[] = [
     // array instead of a Map built every redraw) and 1 more (bind.ts's `^`
     // resolution uses the new repoint()). Owner approved (2026-12-20); this
     // budget stays equal to main.js's.
-    budget: 50_400,
+    // 50_400 -> 50_500, 2026-12-20: a write through a missing record still
+    // creates it and now warns once per path (owner's call), about 135 gz on
+    // main.js: 68 the message (one sentence and a link), 66 the code (the
+    // path engine notes a container built on the way; the proxy warns unless
+    // settings.quiet). The lean pass routed the `.tosi.value =` accessor
+    // through the root proxy's write instead of its own copy (one write
+    // path, and it now unwraps proxied children), which cost 6. Owner
+    // approved (2026-12-20); this budget stays equal to main.js's.
+    budget: 50_500,
     probe: 'import',
     stage: 'main',
   },
@@ -300,7 +310,10 @@ export const BUNDLES: BundleSpec[] = [
     // 50_300 -> 50_400, 2026-12-20: rows of a list with no idPath follow
     // their item (#5620), about 70 gz; module.js's entry above has the
     // detail. Owner approved (2026-12-20).
-    budget: 50_400,
+    // 50_400 -> 50_500, 2026-12-20: a write through a missing record warns,
+    // about 135 gz; module.js's entry above has the detail. Owner approved
+    // (2026-12-20).
+    budget: 50_500,
     probe: 'require',
     stage: 'main',
   },
@@ -326,7 +339,9 @@ export const BUNDLES: BundleSpec[] = [
     // went with the agent-surface strip (#4795, 1.11.0), about 200 gz.
     // 29_950 -> 30_050, 2026-12-20, owner approved: wiring up delete (#5508),
     // about 90 gz; module.js's entry has the detail.
-    budget: 30_050,
+    // 30_050 -> 30_200, 2026-12-20, owner approved: a write through a missing
+    // record warns, about 145 gz here; module.js's entry has the detail.
+    budget: 30_200,
     probe: 'import',
     stage: 'alt',
   },
@@ -342,7 +357,11 @@ export const BUNDLES: BundleSpec[] = [
     // 20_000 -> 20_550, 2026-11-29, owner approved: WCAG `contrasting()`
     // (#4405), +102 gz (`Color` is part of the DOM-free layer); back to
     // ~1.6 kB spare.
-    budget: 20_550,
+    // 20_550 -> 20_700, 2026-12-20, owner approved: wiring up delete (#5508)
+    // and a write through a missing record warning, about 230 gz together
+    // (both live in the proxy and the path engine, which this bundle is);
+    // module.js's entry has the detail.
+    budget: 20_700,
     probe: 'import',
     stage: 'alt',
   },

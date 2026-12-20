@@ -353,6 +353,14 @@ A missing path still gives you a proxy, and a proxy is always truthy, so ask
 whether the data is there with `.value`: `request.seller.value == null`, not
 `!request.seller`.
 
+Writing works the same way, with a warning. A write through a missing record
+(`request.seller.name.value = 'Ada'`, or typing into an input bound to it)
+creates the record, and logs a `console.warn` once per path, because the
+data you meant to edit may not have arrived yet. A write through a `null`
+record throws: `null` says there is deliberately no record. If a form builds
+a new record field by field, start it as `{}` and its writes are quiet.
+`settings.quiet` silences the warning.
+
 ### `observe()` is for side effects, not rendering
 
 In React you'd use `useEffect` for everything. In tosijs, DOM rendering

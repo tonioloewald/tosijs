@@ -83,6 +83,15 @@ the docs promise (marked Breaking); the
   expected `{ a: undefined }` was met by `{ b: undefined }` (#5450).
 - **`xinProxy(obj, true)` warns once**, not twice (#5450).
 
+### Changed
+
+- **A write through a missing record warns.** It still creates the record
+  (`request.seller.name.value = 'Ada'` with no `seller`, or an input bound
+  to it), and now says so with a `console.warn` once per path, because the
+  data it was meant for may not have arrived. A write through `null` still
+  throws. Proxy writes only (share and sync deltas are quiet), and
+  `settings.quiet` silences it.
+
 ### Removed
 
 - **The `_auto_` idPath.** It gave rows ids under a private symbol, so since
@@ -91,12 +100,14 @@ the docs promise (marked Breaking); the
 
 ### Size
 
-module.js and main.js budgets 50_050 -> 50_400, index.js 32_550 -> 32_800,
-core.js 29_950 -> 30_050 (owner-approved; the reasons are in
+module.js and main.js budgets 50_050 -> 50_500, index.js 32_550 -> 32_900,
+core.js 29_950 -> 30_200, state.js 20_550 -> 20_700 (owner-approved; the
+reasons are in
 [bin/bundles.ts](https://github.com/tonioloewald/tosijs/blob/main/bin/bundles.ts)). About 45 B gz is the fixes after a
 lean-and-dry pass over them took about 100 back; about 120 is the idPath
 guard, nearly all its message; about 87 is `delete` notifying, and about
-70 is rows of a list with no `idPath` following their item.
+70 is rows of a list with no `idPath` following their item; about 135 is
+the missing-record warning, half of it the message.
 
 ## [1.11.1] - 2026-12-17
 

@@ -38,6 +38,7 @@ export declare function assertSafeKey(key: string): void;
  * own-property check).
  */
 export declare function assertSafeLeafKey(key: string): void;
+export declare const builtOnWrite: () => boolean;
 /**
  * The row an id segment (`idPath=value`) names, for a READ, for the proxy's
  * get trap. It and `getByPath` both find the row through `idSegmentIndex`, so

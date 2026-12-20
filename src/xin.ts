@@ -945,6 +945,7 @@ import {
   getByPath,
   setByPath,
   deleteByPath,
+  builtOnWrite,
   assertSafeLeafKey,
   isContainer,
   byIdSegment,
@@ -1221,11 +1222,10 @@ const accessorHandler = (path: string, target: any): ProxyHandler<any> => ({
   },
   set(_t, prop, v) {
     if (prop === 'value') {
-      v = tosiValue(v)
-      const existing = tosiValue(xin[path])
-      if (existing !== v && setByPath(registry, path, v)) {
-        touch(path)
-      }
+      // the root proxy's write, so the accessor's `.value =` is the same
+      // write as every other (it had its own copy, which skipped unwrapping
+      // proxied children)
+      xin[path] = v
       return true
     }
     return false
@@ -1587,6 +1587,7 @@ const regHandler = (
     const fullPath = writePath(path, boxScalars, target, prop)
     const existing = tosiValue(xin[fullPath])
     if (existing !== value && setByPath(registry, fullPath, value)) {
+      if (builtOnWrite()) warnMissingRecord(fullPath)
       touch(fullPath)
     }
     return true
@@ -1608,6 +1609,23 @@ const regHandler = (
     return true
   },
 })
+
+// A write through a missing record creates it, and says so once per path
+// (owner, 2026-12-20): the data it was meant for may not have arrived. A
+// write through null throws instead (#5480). Advice, so settings.quiet
+// silences it, and the reasons are on the page it links (#4285). Only proxy
+// writes reach it: share and sync deltas go to setByPath directly
+const missingRecordWarned = new Set<string>()
+const warnMissingRecord = (path: string): void => {
+  if (settings.quiet !== true && !missingRecordWarned.has(path)) {
+    missingRecordWarned.add(path)
+    console.warn(
+      `tosijs: writing ${path} created the missing record above it; ` +
+        'the data may not have arrived yet. ' +
+        'https://tosijs.net/Building-Apps/#deeply-async-by-default'
+    )
+  }
+}
 
 // The path a write or a delete through a proxy names. `.value` names the
 // box's own path, for boxed scalars AND boxed objects/arrays — UNLESS the

@@ -16,6 +16,7 @@ import {
 } from './xin'
 import { tosi } from './xin-proxy'
 import { elements } from './elements'
+import { settings } from './settings'
 import {
   XIN_VALUE,
   XIN_PATH,
@@ -2492,5 +2493,63 @@ describe('delete through a proxy notifies like a write (#5508)', () => {
     expect(rows(keyed)).toBe('b')
     keyed.remove()
     plain.remove()
+  })
+})
+
+describe('a write through a missing record creates it and warns (owner, 2026-12-20)', () => {
+  const capture = async (fn: () => void | Promise<void>): Promise<string[]> => {
+    const warnings: string[] = []
+    const origWarn = console.warn
+    console.warn = (...args: any[]) => warnings.push(args.join(' '))
+    try {
+      await fn()
+    } finally {
+      console.warn = origWarn
+    }
+    return warnings
+  }
+
+  test('once per path, through every proxy write, and not for a record that is there', async () => {
+    const { missRec } = tosi({
+      missRec: {
+        order: { seller: undefined as any, buyer: { name: 'Bo' } },
+        draft: {} as any,
+        gone: null as any,
+      },
+    })
+    await updates()
+    const warnings = await capture(async () => {
+      missRec.order.seller.name.value = 'Ada'
+      missRec.order.seller.name.value = 'Grace' // the record is there now
+      missRec.order.buyer.name.value = 'Cy' // always was
+      missRec.draft.title.value = 'x' // a new key on a record that is there
+      ;(missRec as any).draft.meta.tags.tosi.value = ['a'] // the accessor's write
+      delete (missRec.order as any).seller
+      missRec.order.seller.name.value = 'Ada' // built again: said once already
+    })
+    expect(missRec.order.seller.value).toEqual({ name: 'Ada' })
+    expect(missRec.draft.value).toEqual({ title: 'x', meta: { tags: ['a'] } })
+    expect(warnings).toHaveLength(2)
+    expect(warnings[0]).toContain('missRec.order.seller.name')
+    expect(warnings[0]).toContain(
+      'https://tosijs.net/Building-Apps/#deeply-async-by-default'
+    )
+    expect(warnings[1]).toContain('missRec.draft.meta.tags')
+    // a write through null still throws (#5480)
+    expect(() => {
+      missRec.gone.name.value = 'x'
+    }).toThrow('not a container')
+  })
+
+  test('advice, so settings.quiet silences it', async () => {
+    const { quietRec } = tosi({ quietRec: { seller: undefined as any } })
+    await updates()
+    settings.quiet = true
+    const warnings = await capture(() => {
+      quietRec.seller.name.value = 'Ada'
+    })
+    settings.quiet = false
+    expect(warnings).toEqual([])
+    expect(quietRec.seller.value).toEqual({ name: 'Ada' })
   })
 })
