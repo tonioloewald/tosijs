@@ -1359,3 +1359,99 @@ test('a bracketed idPath throws: its rows could never render (#5450)', () => {
     () => new ListBinding(list(), proxiedArray, { idPath: 'meta.id' })
   ).not.toThrow()
 })
+
+describe('a list of objects with no idPath follows its rows when they move (#5620)', () => {
+  // each row's bindings were resolved once, to the index it was created at
+  // (list[2].n), and a row kept for its item never heard it had moved, so
+  // removing b from a,b,c rendered "a," whichever way it was removed
+  const shown = (el: Element) =>
+    [...el.querySelectorAll('span')].map((s) => s.textContent).join(',')
+  const fresh = () => [{ n: 'a' }, { n: 'b' }, { n: 'c' }]
+
+  test('removed through the proxy, by listRemove, or raw and then touched', async () => {
+    const { moved } = tosi({
+      moved: { spliced: fresh(), removed: fresh(), raw: fresh() },
+    })
+    await updates()
+    const { div, template, span } = elements
+    const make = (list: any) => {
+      const el = div(
+        { bindList: { value: list } },
+        template(span({ bindText: '^.n' }))
+      )
+      document.body.append(el)
+      return el
+    }
+    const spliced = make(moved.spliced)
+    const removed = make(moved.removed)
+    const raw = make(moved.raw)
+    await updates()
+    moved.spliced.splice(1, 1)
+    moved.removed.tosi.listRemove((item) => item.n, 'b')
+    moved.raw.value.splice(1, 1) // the raw array: no proxy, no touch
+    moved.raw.tosi.touch()
+    await updates()
+    expect([shown(spliced), shown(removed), shown(raw)]).toEqual([
+      'a,c',
+      'a,c',
+      'a,c',
+    ])
+    // and a write to the moved row reaches it at its new index
+    moved.spliced[1].n.value = 'C'
+    await updates()
+    expect(shown(spliced)).toBe('a,C')
+    for (const el of [spliced, removed, raw]) el.remove()
+  })
+
+  test('a filtered list binds each row to its item in the list, not the slice', async () => {
+    const { filtered } = tosi({
+      filtered: {
+        rows: [
+          { n: 'a', hide: true },
+          { n: 'b' },
+          { n: 'c', hide: true },
+          { n: 'd' },
+        ],
+      },
+    })
+    await updates()
+    const { div, template, span } = elements
+    const el = div(
+      { bindList: { value: filtered.rows, hiddenProp: 'hide' } },
+      template(span({ bindText: '^.n' }))
+    )
+    document.body.append(el)
+    await updates()
+    // the rows bound the filtered index, so hiding a and c showed "a,b"
+    expect(shown(el)).toBe('b,d')
+    filtered.rows[3].n.value = 'D'
+    // a row's hide flag re-filters when the list is touched, as with an idPath
+    filtered.rows[0].hide.value = false
+    filtered.rows.tosi.touch()
+    await updates()
+    expect(shown(el)).toBe('a,b,D')
+    el.remove()
+  })
+
+  test('a row added above the others, and a sort', async () => {
+    const { shifted } = tosi({ shifted: { rows: fresh() } })
+    await updates()
+    const { div, template, span } = elements
+    const el = div(
+      { bindList: { value: shifted.rows } },
+      template(span({ bindText: '^.n' }))
+    )
+    document.body.append(el)
+    await updates()
+    shifted.rows.unshift({ n: 'z' })
+    await updates()
+    expect(shown(el)).toBe('z,a,b,c')
+    shifted.rows.sort((x: any, y: any) => (x.n < y.n ? 1 : -1))
+    await updates()
+    expect(shown(el)).toBe('z,c,b,a')
+    shifted.rows[3].n.value = 'A'
+    await updates()
+    expect(shown(el)).toBe('z,c,b,A')
+    el.remove()
+  })
+})

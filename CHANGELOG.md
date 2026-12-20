@@ -51,6 +51,13 @@ the docs promise (marked Breaking); the
   `null`, so `request.seller.name.value` is `string | undefined`. A string
   box under an optional record no longer offers `String` methods, which
   would throw on `undefined`; read `.value` first (#5481).
+- **A list of objects with no `idPath` shows the right rows after they
+  move.** Each row bound the index it was created at, so removing `b` from
+  `a,b,c` showed `a,` (by `splice`, `listRemove`, `delete`, or a raw change
+  and a touch), a row added at the top showed `z,z,a,b`, and a filtered
+  list was wrong from the start (hiding `a` and `c` of `a,b,c,d` showed
+  `a,b`). A row kept for its item now follows it to its index in the list
+  (#5620).
 - **A static class survives a bound class on the same element**, such as a
   component's host class beside a `class` bound through its creator. The
   first bound update removed it (#5442).
@@ -84,11 +91,12 @@ the docs promise (marked Breaking); the
 
 ### Size
 
-module.js and main.js budgets 50_050 -> 50_300, index.js 32_550 -> 32_700,
+module.js and main.js budgets 50_050 -> 50_400, index.js 32_550 -> 32_800,
 core.js 29_950 -> 30_050 (owner-approved; the reasons are in
 [bin/bundles.ts](https://github.com/tonioloewald/tosijs/blob/main/bin/bundles.ts)). About 45 B gz is the fixes after a
 lean-and-dry pass over them took about 100 back; about 120 is the idPath
-guard, nearly all its message; about 87 is `delete` notifying.
+guard, nearly all its message; about 87 is `delete` notifying, and about
+70 is rows of a list with no `idPath` following their item.
 
 ## [1.11.1] - 2026-12-17
 

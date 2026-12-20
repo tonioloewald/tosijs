@@ -205,7 +205,8 @@ costs.
 
 **Always specify `idPath` for arrays of objects.** This enables surgical
 updates — changing one property on one item updates one DOM element.
-Without it, the list falls back to index-based paths that break on reorder.
+Without it, rows are matched to items by object identity, so an item
+replaced by a new object (fresh data from a fetch) gets a new row.
 
 > **Id values must not contain `]` characters.** Paths are encoded as
 > `list[id=value]`, so a `]` in the value breaks the parser. Characters

@@ -87,7 +87,10 @@ export const BUNDLES: BundleSpec[] = [
     // the new idPath guard's message, leaving 23 B under the 1 kB floor.
     // 32_600 -> 32_700, 2026-12-20, owner approved: wiring up delete (#5508),
     // about 100 gz here; module.js's entry has the detail.
-    budget: 32_700,
+    // 32_700 -> 32_800, 2026-12-20, owner approved: rows of a list with no
+    // idPath follow their item (#5620), about 70 gz; module.js's entry has
+    // the detail.
+    budget: 32_800,
     probe: 'load',
     stage: 'main',
   },
@@ -209,7 +212,15 @@ export const BUNDLES: BundleSpec[] = [
     // folding the traps' shared symbol check into one helper cost 20 more.
     // Owner approved the raise (2026-12-20); this budget stays equal to
     // main.js's.
-    budget: 50_300,
+    // 50_300 -> 50_400, 2026-12-20: a list of objects with no idPath showed
+    // the wrong rows after one moved, and a filtered one from the start
+    // (#5620): each row bound the index it was created at. About 57 gz for a
+    // kept row to follow its item, 12 for its index in the list rather than
+    // the filtered slice. The lean pass took 43 back (indexOf on the raw
+    // array instead of a Map built every redraw) and 1 more (bind.ts's `^`
+    // resolution uses the new repoint()). Owner approved (2026-12-20); this
+    // budget stays equal to main.js's.
+    budget: 50_400,
     probe: 'import',
     stage: 'main',
   },
@@ -286,7 +297,10 @@ export const BUNDLES: BundleSpec[] = [
     // detail. Owner approved the raise (2026-12-18).
     // 50_200 -> 50_300, 2026-12-20: wiring up delete (#5508), about 87 gz;
     // module.js's entry above has the detail. Owner approved (2026-12-20).
-    budget: 50_300,
+    // 50_300 -> 50_400, 2026-12-20: rows of a list with no idPath follow
+    // their item (#5620), about 70 gz; module.js's entry above has the
+    // detail. Owner approved (2026-12-20).
+    budget: 50_400,
     probe: 'require',
     stage: 'main',
   },

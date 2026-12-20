@@ -126,7 +126,13 @@ export interface DataBinding<T extends Element = Element> {
 }
 export type DataBindings = DataBinding[];
 /** rewrite a take's relative paths against a list row's path — idempotent */
-export declare const resolveTakePaths: (dataBinding: DataBinding, itemPath: string) => void;
+/**
+ * `path` with the prefix `from` swapped for `to`: `^.name` resolved against a
+ * row, or a row's `list[2].name` moved to `list[1]` (#5620). A `from` ending
+ * in `]` cannot match a longer index (`list[2]` is not a prefix of `list[20]`)
+ */
+export declare const repoint: (path: string, from: string, to: string) => string;
+export declare const resolveTakePaths: (dataBinding: DataBinding, itemPath: string, from?: string) => void;
 /**
  * Apply one data binding to an element: plain bindings get the value at
  * `path`; take bindings read ALL their input paths, memo them per element,

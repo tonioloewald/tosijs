@@ -212,15 +212,19 @@ rendered blank.
 **Always use `idPath` for arrays of objects** unless you have a very simple case.
 
 Without `idPath`:
-- Bindings use index-based paths like `list[0].name`
-- If items are reordered (sort, splice, etc.), bindings point to wrong items
-- Fine-grained property updates may not reach the correct DOM elements
-- The list binding will work, but inefficiently - often recreating elements
+- Rows bind index paths like `list[0].name`, and each row is matched to its
+  item by object identity. Since 1.11.2 a row follows its item when rows are
+  removed, inserted, sorted or filtered out; before, it kept reading the index
+  it was created at, and showed another item or nothing.
+- An item replaced by a new object (fresh data from a fetch) gets a new row,
+  because nothing says it is the same item. With an `idPath` its row is kept.
+- `deleteListItem()` needs an `idPath`.
 
 Skipping `idPath` is fine when:
 - The array is simple scalars (`['apple', 'banana', 'cherry']`)
-- The list is static and never reorders
-- You always replace items wholesale, never updating properties
+- Items keep their identity: you change them in place, rather than replace
+  them with new objects
+- You replace the whole list and don't mind its rows being rebuilt
 
 > **Id values must not contain `]` characters.** Id-paths are encoded as
 > `list[id=value]` in path strings, so a `]` in the value will break the

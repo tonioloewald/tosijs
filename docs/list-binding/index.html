@@ -24,7 +24,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="../doc-system.css?v=8be12dd86134" data-tosi-doc-system />
+  <link rel="stylesheet" href="../doc-system.css?v=e79ed621155a" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Array Bindings — tosijs</title>
   <meta name="description" content="List bindings: surgical updates via id-paths, virtualized rendering for million-row lists, sticky headers, filtering, and grids." />
@@ -36,13 +36,13 @@
   <meta property="og:description" content="List bindings: surgical updates via id-paths, virtualized rendering for million-row lists, sticky headers, filtering, and grids." />
   <meta property="og:url" content="https://tosijs.net/list-binding/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Array Bindings","description":"List bindings: surgical updates via id-paths, virtualized rendering for million-row lists, sticky headers, filtering, and grids.","url":"https://tosijs.net/list-binding/","inLanguage":"en","dateModified":"2026-12-18T13:04:12+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Array Bindings","description":"List bindings: surgical updates via id-paths, virtualized rendering for million-row lists, sticky headers, filtering, and grids.","url":"https://tosijs.net/list-binding/","inLanguage":"en","dateModified":"2026-12-20T07:37:10.029Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Binding to the DOM","item":"https://tosijs.net/binding-to-the-dom/"},{"@type":"ListItem","position":2,"name":"Array Bindings","item":"https://tosijs.net/list-binding/"}]}</script>
   <link rel="icon" href="../favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="../docs.json?v=a22cebbf26f4" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="../docs.json?v=979128780e55" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="list-binding.ts">
 <h1 id="array-bindings-and-virtual-lists">Array Bindings and Virtual Lists</h1>
 <p>The most likely source of complexity and performance issues in applications is
@@ -233,16 +233,20 @@ rendered blank.</p>
 <p><strong>Always use <code>idPath</code> for arrays of objects</strong> unless you have a very simple case.</p>
 <p>Without <code>idPath</code>:</p>
 <ul>
-<li>Bindings use index-based paths like <code>list[0].name</code></li>
-<li>If items are reordered (sort, splice, etc.), bindings point to wrong items</li>
-<li>Fine-grained property updates may not reach the correct DOM elements</li>
-<li>The list binding will work, but inefficiently - often recreating elements</li>
+<li>Rows bind index paths like <code>list[0].name</code>, and each row is matched to its
+item by object identity. Since 1.11.2 a row follows its item when rows are
+removed, inserted, sorted or filtered out; before, it kept reading the index
+it was created at, and showed another item or nothing.</li>
+<li>An item replaced by a new object (fresh data from a fetch) gets a new row,
+because nothing says it is the same item. With an <code>idPath</code> its row is kept.</li>
+<li><code>deleteListItem()</code> needs an <code>idPath</code>.</li>
 </ul>
 <p>Skipping <code>idPath</code> is fine when:</p>
 <ul>
 <li>The array is simple scalars (<code>[&#39;apple&#39;, &#39;banana&#39;, &#39;cherry&#39;]</code>)</li>
-<li>The list is static and never reorders</li>
-<li>You always replace items wholesale, never updating properties</li>
+<li>Items keep their identity: you change them in place, rather than replace
+them with new objects</li>
+<li>You replace the whole list and don&#39;t mind its rows being rebuilt</li>
 </ul>
 <blockquote>
 <p><strong>Id values must not contain <code>]</code> characters.</strong> Id-paths are encoded as
@@ -1164,6 +1168,6 @@ in a list instance.</p>
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="../iife.js?v=8be12dd86134"></script>
+  <script src="../iife.js?v=e79ed621155a"></script>
 </body>
 </html>

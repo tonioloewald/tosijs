@@ -2485,8 +2485,8 @@ describe('delete through a proxy notifies like a write (#5508)', () => {
     await updates()
     expect(delRows.keyed.value.map((row) => row.id)).toEqual([2, 3])
     expect(rows(keyed)).toBe('b,c')
-    // the plain list has the right number of rows; what they show is #5620
-    expect(plain.querySelectorAll('span').length).toBe(2)
+    // with no idPath too: the row kept for c follows it to index 1 (#5620)
+    expect(rows(plain)).toBe('a,c')
     delete (xin as any)['delRows.keyed[id=3]']
     await updates()
     expect(rows(keyed)).toBe('b')

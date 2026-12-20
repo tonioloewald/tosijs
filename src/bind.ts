@@ -358,6 +358,7 @@ import {
   isTake,
   applyDataBinding,
   resolveTakePaths,
+  repoint,
   tosiPath,
 } from './metadata'
 import {
@@ -389,7 +390,7 @@ export const touchElement = (element: Element, changedPath?: string): void => {
         const dataSource = getListItem(element)
         if (dataSource != null && (dataSource as TosiProps)[XIN_PATH] != null) {
           const itemPath = (dataSource as TosiProps)[XIN_PATH] as string
-          path = dataBinding.path = `${itemPath}${path.substring(1)}`
+          path = dataBinding.path = repoint(path, '^', itemPath)
           // a take()'s input paths resolve against the same row
           resolveTakePaths(dataBinding, itemPath)
         } else {

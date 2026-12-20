@@ -214,15 +214,19 @@ rendered blank.
 **Always use `idPath` for arrays of objects** unless you have a very simple case.
 
 Without `idPath`:
-- Bindings use index-based paths like `list[0].name`
-- If items are reordered (sort, splice, etc.), bindings point to wrong items
-- Fine-grained property updates may not reach the correct DOM elements
-- The list binding will work, but inefficiently - often recreating elements
+- Rows bind index paths like `list[0].name`, and each row is matched to its
+  item by object identity. Since 1.11.2 a row follows its item when rows are
+  removed, inserted, sorted or filtered out; before, it kept reading the index
+  it was created at, and showed another item or nothing.
+- An item replaced by a new object (fresh data from a fetch) gets a new row,
+  because nothing says it is the same item. With an `idPath` its row is kept.
+- `deleteListItem()` needs an `idPath`.
 
 Skipping `idPath` is fine when:
 - The array is simple scalars (`['apple', 'banana', 'cherry']`)
-- The list is static and never reorders
-- You always replace items wholesale, never updating properties
+- Items keep their identity: you change them in place, rather than replace
+  them with new objects
+- You replace the whole list and don't mind its rows being rebuilt
 
 > **Id values must not contain `]` characters.** Id-paths are encoded as
 > `list[id=value]` in path strings, so a `]` in the value will break the
@@ -1140,6 +1144,7 @@ import {
   registerArrayIdPath,
   applyDataBinding,
   resolveTakePaths,
+  repoint,
   getListInstance,
 } from './metadata'
 import { TosiObject, ListBindingOptions } from './xin-types'
@@ -1200,7 +1205,16 @@ interface LayoutAnchor {
   offset: number // its top relative to the built rows' top
 }
 
-function updateRelativeBindings(element: Element, path: string): void {
+// the item path each row of a list with no idPath was last pointed at
+const rowPaths = new WeakMap<Element[], string>()
+
+// point a row's relative bindings (`^.name`) at its item, or move them from
+// the item path they were given (`from`) to where the item is now
+function updateRelativeBindings(
+  element: Element,
+  path: string,
+  from = '^'
+): void {
   const boundElements = Array.from(element.getElementsByClassName(BOUND_CLASS))
   // getElementsByClassName covers descendants only — prepend the element itself
   // if it too is bound (classList.contains, not matches(): no selector to parse)
@@ -1210,11 +1224,9 @@ function updateRelativeBindings(element: Element, path: string): void {
   for (const boundElement of boundElements) {
     const bindings = elementToBindings.get(boundElement) as DataBinding[]
     for (const binding of bindings) {
-      if (binding.path.startsWith('^')) {
-        binding.path = `${path}${binding.path.substring(1)}`
-      }
+      binding.path = repoint(binding.path, from, path)
       // a take()'s input paths resolve against the same row as `path`
-      resolveTakePaths(binding, path)
+      resolveTakePaths(binding, path, from)
       // applyDataBinding passes the binding's stored options through (a
       // nested list binding constructed without them silently loses
       // idPath/virtual/filter, and getListBinding caches the instance so
@@ -1837,9 +1849,22 @@ export class ListBinding {
           const itemPath = `${arrayPath}[${idPath}=${idValue}]`
           for (const el of group) updateRelativeBindings(el, itemPath)
           this.idToElement.set(String(idValue), group)
-        } else {
-          const itemPath = `${arrayPath}[${i}]`
-          for (const el of group) updateRelativeBindings(el, itemPath)
+        }
+      }
+      // With no idPath a row's bindings name its INDEX (`list[2].n`), and a
+      // row kept for its item moves when one above it goes or comes, so it
+      // follows the item: it kept reading its old index, and removing b from
+      // a,b,c rendered "a," however it was removed or touched (#5620). The
+      // index is in the LIST: a filtered slice's `i` showed "a,b" for a,b,c,d
+      // with a and c hidden. (indexOf runs on the raw array, and only for a
+      // filtered list's built rows: a long list is virtual)
+      if (idPath == null) {
+        const at = slice.items === array ? i : array.indexOf(rawItem)
+        const itemPath = `${arrayPath}[${at}]`
+        const was = rowPaths.get(group) ?? '^'
+        if (was !== itemPath) {
+          for (const el of group) updateRelativeBindings(el, itemPath, was)
+          rowPaths.set(group, itemPath)
         }
       }
       // Update ARIA attributes for virtual lists
