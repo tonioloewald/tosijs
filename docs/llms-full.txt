@@ -104,7 +104,7 @@ What the principles buy you:
   the same ESM bundle built with and without it — including the schematic
   renderer, the accessibility audit and the contract harnesses. (The gap
   between `tosijs` and `tosijs/core` is a larger
-  <!--agentgz-->~19.5 kB<!--/agentgz-->, because `core` also drops blueprints,
+  <!--agentgz-->~19.6 kB<!--/agentgz-->, because `core` also drops blueprints,
   share/sync and hotReload.) Both figures are measured by the build.
   [Entry points](#entry-points) has the detail.
 
@@ -7466,7 +7466,8 @@ item will be) to `height` (a typical item). Items then render at their
 - An item that changes height (say, a row that expands) pushes the rows below
   it down; the rows above stay put.
 - The list sets `overflow-anchor: none` on its container, because the
-  browser's own scroll anchoring would fight it.
+  browser's own scroll anchoring would fight it (see **Scroll Anchoring**
+  below).
 
     ...myArray.tosi.listBinding(({ div }, item) => div(item.name), {
       idPath: 'id',
@@ -7888,6 +7889,20 @@ This is ideal for:
 **Important**: The list element should not be inside a separately scrollable container
 when using window scroll. The element can be positioned anywhere on the page - the
 virtualization will correctly account for content above the list.
+
+## Scroll Anchoring
+
+When something above the reader's place changes height, scroll anchoring
+adjusts the scroll so that what they are reading stays put. Browsers with
+`overflow-anchor` do it themselves; on iOS, a page has to do it in script.
+
+A virtual list moves its own rows and padding, so anchoring that picks one of
+its rows as the thing to hold still will fight it. Every virtual list
+therefore has `data-anchor="none"` on its container (since 1.11.2), whichever
+way it scrolls. If you write your own anchoring, treat an element with that
+attribute as a whole and don't look inside it. It is an attribute because a
+browser without `overflow-anchor` drops the style, leaving nothing to read. If
+you set `data-anchor` yourself, the list leaves it alone.
 
 ## Templates and Namespaced Elements
 

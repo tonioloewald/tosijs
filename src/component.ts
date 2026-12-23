@@ -1017,7 +1017,7 @@ import {
   resizeObserver,
   isBindingWrite,
 } from './dom'
-import { ElementsProxy, setAttr } from './elements-types'
+import { ElementsProxy, defaultAttr, setAttr } from './elements-types'
 import {
   elements,
   elementSet,
@@ -2743,17 +2743,10 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
         this.setAttribute('aria-description', description)
       }
       const declaredRole = contract?.role
-      if (
-        typeof declaredRole === 'string' &&
-        declaredRole !== '' &&
-        // getAttribute, not hasAttribute: the light-DOM convention above
-        // stamps role="" when a component declares no role, and an empty
-        // role is the same as none
-        !this.getAttribute('role')
-      ) {
+      if (typeof declaredRole === 'string' && declaredRole !== '') {
         // a declared role fixes the audit's `missing-role` finding in the
         // same declaration that feeds the map, the types and the tests
-        this.setAttribute('role', declaredRole)
+        defaultAttr(this, 'role', declaredRole)
       }
     }
     // Form-associated components must be focusable for validation to work

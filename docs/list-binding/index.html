@@ -24,7 +24,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="../doc-system.css?v=69ad67bed455" data-tosi-doc-system />
+  <link rel="stylesheet" href="../doc-system.css?v=65b3a1d750df" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Array Bindings — tosijs</title>
   <meta name="description" content="List bindings: surgical updates via id-paths, virtualized rendering for million-row lists, sticky headers, filtering, and grids." />
@@ -36,13 +36,13 @@
   <meta property="og:description" content="List bindings: surgical updates via id-paths, virtualized rendering for million-row lists, sticky headers, filtering, and grids." />
   <meta property="og:url" content="https://tosijs.net/list-binding/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Array Bindings","description":"List bindings: surgical updates via id-paths, virtualized rendering for million-row lists, sticky headers, filtering, and grids.","url":"https://tosijs.net/list-binding/","inLanguage":"en","dateModified":"2026-12-20T11:26:48+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Array Bindings","description":"List bindings: surgical updates via id-paths, virtualized rendering for million-row lists, sticky headers, filtering, and grids.","url":"https://tosijs.net/list-binding/","inLanguage":"en","dateModified":"2026-12-23T22:23:31.073Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Binding to the DOM","item":"https://tosijs.net/binding-to-the-dom/"},{"@type":"ListItem","position":2,"name":"Array Bindings","item":"https://tosijs.net/list-binding/"}]}</script>
   <link rel="icon" href="../favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="../docs.json?v=feca9fba62b7" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="../docs.json?v=8d8035e07dd4" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="list-binding.ts">
 <h1 id="array-bindings-and-virtual-lists">Array Bindings and Virtual Lists</h1>
 <p>The most likely source of complexity and performance issues in applications is
@@ -670,7 +670,8 @@ arrives flush with the top.</p>
 it down; the rows above stay put.</p>
 </li>
 <li><p>The list sets <code>overflow-anchor: none</code> on its container, because the
-browser&#39;s own scroll anchoring would fight it.</p>
+browser&#39;s own scroll anchoring would fight it (see <strong>Scroll Anchoring</strong>
+below).</p>
 <p>  ...myArray.tosi.listBinding(({ div }, item) =&gt; div(item.name), {
 idPath: &#39;id&#39;,
 virtual: {
@@ -1069,6 +1070,17 @@ calculates which items are visible by comparing the element&#39;s position (via
 <p><strong>Important</strong>: The list element should not be inside a separately scrollable container
 when using window scroll. The element can be positioned anywhere on the page - the
 virtualization will correctly account for content above the list.</p>
+<h2 id="scroll-anchoring">Scroll Anchoring</h2>
+<p>When something above the reader&#39;s place changes height, scroll anchoring
+adjusts the scroll so that what they are reading stays put. Browsers with
+<code>overflow-anchor</code> do it themselves; on iOS, a page has to do it in script.</p>
+<p>A virtual list moves its own rows and padding, so anchoring that picks one of
+its rows as the thing to hold still will fight it. Every virtual list
+therefore has <code>data-anchor=&quot;none&quot;</code> on its container (since 1.11.2), whichever
+way it scrolls. If you write your own anchoring, treat an element with that
+attribute as a whole and don&#39;t look inside it. It is an attribute because a
+browser without <code>overflow-anchor</code> drops the style, leaving nothing to read. If
+you set <code>data-anchor</code> yourself, the list leaves it alone.</p>
 <h2 id="templates-and-namespaced-elements">Templates and Namespaced Elements</h2>
 <p>List bindings use a <strong>template</strong> — the first child of the bound container — to stamp out
 repeated items. The template can be either:</p>
@@ -1168,6 +1180,6 @@ in a list instance.</p>
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="../iife.js?v=69ad67bed455"></script>
+  <script src="../iife.js?v=65b3a1d750df"></script>
 </body>
 </html>

@@ -13,6 +13,14 @@ Follow-ups to an outside audit of the 1.11.1 code (#5442, #5447, #5449,
 the docs promise (marked Breaking); the
 [Migration guide](https://tosijs.net/Migration/) has what to check.
 
+### Added
+
+- **A virtual list has `data-anchor="none"` on its container**, so a page
+  that does its own scroll anchoring can tell not to pick one of its rows.
+  iOS's WebKit has no `overflow-anchor` and drops the style, which left
+  nothing to read there. A `data-anchor` you set yourself is left alone
+  (#4685).
+
 ### Fixed
 
 - **Breaking: `null`, `undefined` and `false` remove an attribute.** An

@@ -1,7 +1,7 @@
 import { test, expect, describe } from 'bun:test'
 import { xin, updates } from './xin'
 import { tosi } from './xin-proxy'
-import { elements } from './elements'
+import { elements, svgElements } from './elements'
 import {
   ListBinding,
   getListBinding,
@@ -711,6 +711,136 @@ describe('virtual list aria attributes', () => {
     )
     expect(rendered[0].getAttribute('aria-rowindex')).toBeNull()
     expect(rendered[0].getAttribute('role')).toBeNull()
+  })
+})
+
+describe('a virtual list opts out of scroll anchoring by attribute (#4685)', () => {
+  // WebKit without `overflow-anchor` (iOS) drops the style, so an attribute is
+  // the only opt-out a page doing its own anchoring can read there.
+  const anchorAttribute = (
+    name: string,
+    options: Record<string, any>,
+    attributes: Record<string, string> = {}
+  ): string | null => {
+    tosi({ [name]: { items: [{ id: 1 }, { id: 2 }] } })
+    const items = xin[`${name}.items`] as any[]
+    const { div, template } = elements
+    const container = div(attributes, template(div({ bindText: '^.id' })))
+    mockDimensions(container, 400, 300)
+    document.body.append(container)
+    new ListBinding(container, items, { idPath: 'id', ...options }).update(
+      items
+    )
+    container.remove()
+    return container.getAttribute('data-anchor')
+  }
+
+  test('however it scrolls and whatever its row heights', () => {
+    const virtuals: Record<string, any> = {
+      fixed: { height: 30 },
+      variable: { height: 30, minHeight: 20 },
+      // inside a scrolling ancestor, which is where another anchoring runs
+      fixedInPage: { height: 30, scrollContainer: 'window' },
+      variableInPage: { height: 30, minHeight: 20, scrollContainer: 'window' },
+    }
+    const found = Object.entries(virtuals).map(([name, virtual]) => [
+      name,
+      anchorAttribute(`anchor_${name}`, { virtual }),
+    ])
+    expect(found).toEqual(Object.keys(virtuals).map((name) => [name, 'none']))
+  })
+
+  test('a list that is not virtual says nothing', () => {
+    expect(anchorAttribute('anchor_plain', {})).toBeNull()
+  })
+
+  test("the author's own value stands", () => {
+    expect(
+      anchorAttribute(
+        'anchor_own',
+        { virtual: { height: 30 } },
+        { dataAnchor: 'auto' }
+      )
+    ).toBe('auto')
+  })
+})
+
+describe('a virtual list listens where it scrolls', () => {
+  // Which of its own element and the window a binding listens to, by event.
+  // Recorded rather than fired: the handler is throttled, which Happy DOM
+  // does not time reliably.
+  const listeners = (
+    name: string,
+    container: Element,
+    virtual: Record<string, any>
+  ): string[] => {
+    tosi({ [name]: { items: [{ id: 1 }, { id: 2 }] } })
+    const heard: string[] = []
+    const targets: [string, EventTarget][] = [
+      ['list', container],
+      ['window', window],
+    ]
+    // the global window owns its addEventListener, an element inherits it
+    const restore = targets.map(([, target]) => {
+      const own = Object.getOwnPropertyDescriptor(target, 'addEventListener')
+      return () => {
+        if (own) Object.defineProperty(target, 'addEventListener', own)
+        else delete (target as any).addEventListener
+      }
+    })
+    for (const [label, target] of targets) {
+      const add = target.addEventListener
+      target.addEventListener = function (this: any, ...args: any[]) {
+        heard.push(`${label} ${args[0]}`)
+        return (add as any).apply(target, args)
+      } as any
+    }
+    try {
+      new ListBinding(
+        container,
+        xin[`${name}.items`] as any[],
+        {
+          idPath: 'id',
+          virtual,
+        } as any
+      )
+    } finally {
+      restore.forEach((undo) => undo())
+    }
+    return heard.sort()
+  }
+  const { div, template } = elements
+  const list = () => div(template(div({ bindText: '^.id' })))
+
+  test('on itself, by default', () => {
+    expect(listeners('listen_self', list(), { height: 30 })).toEqual([
+      'list resize',
+      'list scroll',
+    ])
+  })
+
+  test("on the window, with scrollContainer: 'window'", () => {
+    expect(
+      listeners('listen_window', list(), {
+        height: 30,
+        scrollContainer: 'window',
+      })
+    ).toEqual(['list resize', 'window resize', 'window scroll'])
+  })
+
+  test('nowhere in SVG, where virtual is refused with a warning', () => {
+    const { g, circle } = svgElements
+    const group = g(circle())
+    const warn = console.warn
+    const said: string[] = []
+    console.warn = (message: string) => said.push(message)
+    try {
+      expect(listeners('listen_svg', group, { height: 30 })).toEqual([])
+    } finally {
+      console.warn = warn
+    }
+    expect(said.join()).toContain('not supported in SVG/MathML')
+    expect(group.hasAttribute('data-anchor')).toBe(false)
   })
 })
 

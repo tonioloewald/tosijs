@@ -16,6 +16,16 @@ export const setAttr = (elt: Element, name: string, value: any): void => {
   if (value == null || value === false) elt.removeAttribute(name)
   else elt.setAttribute(name, value === true ? '' : String(value))
 }
+
+// Sets an attribute the author did not. An empty one is the same as none: a
+// light-DOM component that declares no role is stamped role=""
+export const defaultAttr = (
+  elt: Element,
+  name: string,
+  value: string
+): void => {
+  if (!elt.getAttribute(name)) elt.setAttribute(name, value)
+}
 export interface ElementsProxy {
   a: ElementCreator<HTMLAnchorElement>
   abbr: ElementCreator

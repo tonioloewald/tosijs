@@ -680,7 +680,8 @@ item will be) to `height` (a typical item). Items then render at their
 - An item that changes height (say, a row that expands) pushes the rows below
   it down; the rows above stay put.
 - The list sets `overflow-anchor: none` on its container, because the
-  browser's own scroll anchoring would fight it.
+  browser's own scroll anchoring would fight it (see **Scroll Anchoring**
+  below).
 
     ...myArray.tosi.listBinding(({ div }, item) => div(item.name), {
       idPath: 'id',
@@ -1103,6 +1104,20 @@ This is ideal for:
 when using window scroll. The element can be positioned anywhere on the page - the
 virtualization will correctly account for content above the list.
 
+## Scroll Anchoring
+
+When something above the reader's place changes height, scroll anchoring
+adjusts the scroll so that what they are reading stays put. Browsers with
+`overflow-anchor` do it themselves; on iOS, a page has to do it in script.
+
+A virtual list moves its own rows and padding, so anchoring that picks one of
+its rows as the thing to hold still will fight it. Every virtual list
+therefore has `data-anchor="none"` on its container (since 1.11.2), whichever
+way it scrolls. If you write your own anchoring, treat an element with that
+attribute as a whole and don't look inside it. It is an attribute because a
+browser without `overflow-anchor` drops the style, leaving nothing to read. If
+you set `data-anchor` yourself, the list leaves it alone.
+
 ## Templates and Namespaced Elements
 
 List bindings use a **template** — the first child of the bound container — to stamp out
@@ -1148,7 +1163,7 @@ import {
   getListInstance,
 } from './metadata'
 import { TosiObject, ListBindingOptions } from './xin-types'
-import { isSvgOrMathML } from './elements-types'
+import { defaultAttr, isSvgOrMathML } from './elements-types'
 
 const SLICE_INTERVAL_MS = 16 // 60fps
 const FILTER_INTERVAL_MS = 100 // 10fps
@@ -1412,43 +1427,46 @@ export class ListBinding {
         this.listBottom.style.gridColumn = `1 / -1`
       }
     }
-    // Set default ARIA role for virtual lists if not already specified
-    if (options.virtual != null && !this.boundElement.getAttribute('role')) {
-      this.boundElement.setAttribute('role', itemsPerRow > 1 ? 'grid' : 'list')
-    }
     // @ts-expect-error storing binding ref on element
-    this.boundElement[LIST_BINDING_REF] = this
-    if (this.isNamespaced && options.virtual != null) {
+    boundElement[LIST_BINDING_REF] = this
+    const { virtual } = options
+    if (virtual == null) return
+
+    defaultAttr(boundElement, 'role', itemsPerRow > 1 ? 'grid' : 'list')
+    if (this.isNamespaced) {
       console.warn(
         'ListBinding: virtual scrolling is not supported in SVG/MathML containers, ignoring virtual option'
       )
+      return
     }
-    if (!this.isNamespaced && options.virtual != null) {
-      // A variable-height list keeps its own rows in place; the browser's
-      // scroll anchoring (Chromium, Firefox) would move scrollTop as well
-      // when the top spacer changes, and the two fight.
-      const style = (this.boundElement as HTMLElement).style
-      if (
-        options.virtual.minHeight != null &&
-        options.virtual.scrollContainer !== 'window' &&
-        style != null &&
-        !style.overflowAnchor
-      ) {
-        style.overflowAnchor = 'none'
-      }
-      resizeObserver.observe(this.boundElement)
-      this._update = throttle(() => {
-        this.update(this.array, true)
-      }, SLICE_INTERVAL_MS)
-      // Always listen to element resize (from ResizeObserver)
-      this.boundElement.addEventListener('resize', this._update)
-      if (options.virtual.scrollContainer === 'window') {
-        window.addEventListener('scroll', this._update)
-        window.addEventListener('resize', this._update)
-      } else {
-        this.boundElement.addEventListener('scroll', this._update)
-      }
+    const windowScrolls = virtual.scrollContainer === 'window'
+    // A variable-height list keeps its own rows in place; the browser's
+    // scroll anchoring (Chromium, Firefox) would move scrollTop as well
+    // when the top spacer changes, and the two fight.
+    const style = (boundElement as HTMLElement).style
+    if (
+      virtual.minHeight != null &&
+      !windowScrolls &&
+      style != null &&
+      !style.overflowAnchor
+    ) {
+      style.overflowAnchor = 'none'
     }
+    // Any virtual list moves its own rows and spacers, so a page around it
+    // that does its own anchoring should take it as a whole. WebKit without
+    // overflow-anchor (iOS) drops the style, so this says it there (#4685).
+    defaultAttr(boundElement, 'data-anchor', 'none')
+    resizeObserver.observe(boundElement)
+    this._update = throttle(() => {
+      this.update(this.array, true)
+    }, SLICE_INTERVAL_MS)
+    // Always listen to element resize (from ResizeObserver)
+    boundElement.addEventListener('resize', this._update)
+    if (windowScrolls) window.addEventListener('resize', this._update)
+    ;(windowScrolls ? window : boundElement).addEventListener(
+      'scroll',
+      this._update
+    )
   }
 
   filteredArray(): any[] {
