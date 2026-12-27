@@ -132,6 +132,21 @@ A `sideEffects` array shipped bundles whose exports had been shaken away, caught
 only by executing the built bundle. Opt-in weight is split by entry point
 (`tosijs/core`, `tosijs/state`) instead. Archive § "Bundle diet".
 
+## tosijs stays in TypeScript; 2.0 is not a tjs port
+
+Owner, 2026-12-27 (board #5962; the port card, #1730, is closed as superseded).
+Agents write most of the code now and already know TypeScript and JavaScript's
+quirks, and a transpiler can't fix the boundary it was meant to: the DOM and
+other people's code decide what a box means there (`input.disabled = box` is
+`true` for a box over `false`, in every engine). So tosijs adopts the tjs
+project's TypeScript pipeline when it ships (inline tests, runnable doc
+examples), and tjs continues beside it as an experiment.
+
+What the port was for and what it found is in
+[`reviews/TJS-PORT-DX-2026-08.md`](reviews/TJS-PORT-DX-2026-08.md). Open since
+this decision: whether 2.0 is still boxed-only, which leaned on tjs making
+boxes painless. Until the owner decides, `xinProxy(obj)` is not removed (#4329).
+
 ## Breaking changes wait for 2.0
 
 Maintainer policy (2026-09-01): the great purge is 2.0; until then, don't break
