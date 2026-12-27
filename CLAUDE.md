@@ -308,6 +308,11 @@ tests-typecheck ratchet must exclude this class deliberately.
 
 Both are created in `xin.ts` via `regHandler(path, boxScalars)`. The `boxScalars` flag controls whether primitives are wrapped. **`tosi()` assigns and returns from `boxed`; `xinProxy()` assigns and returns from `xin`** — they are NOT the same, and an `xinProxy` result serves no `.value` / `.path` / `.tosi`.
 
+**2.0 is boxed-only** (owner, 2026-12-27; `DECISIONS.md`, #4329): `xin` and
+`xinProxy()` stop being exported and stay internal. Don't use them in new docs,
+examples or consumer code. In 1.x they work as they always have, with no
+warning.
+
 ### Accessor API (`.tosi` / `TOSI_ACCESSOR`)
 
 Boxed proxies expose a `.tosi` accessor that provides the full reactive API (`value`, `path`, `touch`, `observe`, `bind`, `on`, `binding`, `listBinding`, `listFind`, `listUpdate`, `listRemove`) without risk of name collisions. The direct properties (`.value`, `.path`, etc.) delegate through the same accessor implementation but can theoretically be shadowed by target properties.

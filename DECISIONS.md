@@ -143,9 +143,27 @@ project's TypeScript pipeline when it ships (inline tests, runnable doc
 examples), and tjs continues beside it as an experiment.
 
 What the port was for and what it found is in
-[`reviews/TJS-PORT-DX-2026-08.md`](reviews/TJS-PORT-DX-2026-08.md). Open since
-this decision: whether 2.0 is still boxed-only, which leaned on tjs making
-boxes painless. Until the owner decides, `xinProxy(obj)` is not removed (#4329).
+[`reviews/TJS-PORT-DX-2026-08.md`](reviews/TJS-PORT-DX-2026-08.md).
+
+## 2.0 is boxed-only: `xin` and `xinProxy()` stop being exported
+
+Owner, 2026-12-27 (board #4329). `tosi()` and `boxed` are the only proxies 2.0
+hands out; the raw one stays inside the library. The plan predates the end of
+the tjs port and was looked at again after it, because tjs was meant to make
+boxes painless. It stands, because each proxy has a trap and only one of them
+can be caught:
+
+- **Boxed:** `if (app.flag)` is always true. The lint rule
+  `@typescript-eslint/no-unnecessary-condition` reports it.
+- **Unboxed:** `div({ textContent: app.name })` never updates. The value is an
+  ordinary string by the time the element sees it, so no type, lint rule or
+  runtime warning can tell.
+
+Two things ship first: types for list rows, which say `any` or the raw row where
+the value is a box (#5965), and the lint rule (#5973). An adapter that has to
+give another framework a live object with plain values (ngx-tosijs, bindinator's
+port) builds it over `boxed`; #4329 has one that was tried. Nothing changes in
+1.x.
 
 ## Breaking changes wait for 2.0
 
