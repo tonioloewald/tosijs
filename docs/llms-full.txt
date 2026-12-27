@@ -1025,6 +1025,18 @@ Mutations inside these are invisible to tosijs.
     })
     touch(app.items)  // manual touch needed after raw mutations
 
+The rest of the array splits the same way. `app.items[0]`, spreading and
+destructuring give proxied items, and so do `find`, `findLast` and `at` when the
+item is an object. Every other method returns raw items. Items you pass in can be
+either: `app.items.push({ score: 1 })` and `app.items.includes(app.items[0])` both
+work, and what is stored is always raw.
+
+**`app.items.length` is a box too.** Bound, it stays live:
+`span({ textContent: app.items.length })`. Tested, it is always truthy and never
+`=== 0`, so read its value:
+
+    if (app.items.length.value === 0) showEmptyState()
+
 ### `this` in proxied methods
 
 Methods on proxied objects receive the proxy as `this`, which means
@@ -2131,6 +2143,9 @@ returns `true`. This is a language-level behavior, not a tosijs limitation
     // ✅ Correct
     if (proxy.flag.value) ...
     if (proxy.flag.valueOf()) ...
+
+An array's `length` is a boxed number, so the same goes for it:
+`if (proxy.items.length.value)`, not `if (proxy.items.length)`.
 
 Arrays also have:
 - `.tosi.listFind(selector, value)` finds an item by field and returns it proxied
@@ -11571,6 +11586,20 @@ should be the module names.
 
   `item as unknown as Row`, and casts of `listBinding` itself, still compile,
   and you no longer need them.
+- **TypeScript: a boxed array is typed as what it does.** Its methods work on
+  raw items and its `length` is a box, as they always have at runtime. This may
+  stop compiling:
+  - `.value` on an item in a callback, or on what `filter`, `slice` or `pop`
+    returned. It was a bug: the item is raw, so `app.rows.filter((r) =>
+    r.done.value)` matched nothing. Drop the `.value`.
+  - `app.rows.length` used as a number. `=== 0` was never true and
+    `if (app.rows.length)` always was (the second still compiles). `> 0`
+    worked. Write `app.rows.length.value` for all three.
+  - a boxed array where a plain array is wanted, such as a field declared
+    `any[]`, or a cast, `app.rows as any[]`. Use `app.rows.value`, or declare
+    the field `BoxedProxy<Row[]>`.
+
+  `app.rows.push(row as any)` still compiles, and you no longer need the cast.
 - **A write through a missing record logs a warning** (once per path). It
   still works. If a form builds a record field by field, start the record
   as `{}` to keep it quiet, or set `settings.quiet`.

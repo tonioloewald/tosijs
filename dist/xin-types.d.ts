@@ -93,7 +93,7 @@ export interface TosiProps<T = any> {
     xinBind: ProxyBindFunc;
     tosiBind: ProxyBindFunc;
 }
-type RowOf<T> = [Exclude<T, undefined | null>] extends [ReadonlyArray<infer U>] ? [U] extends [never] ? any : U : any;
+type RowOf<T> = 0 extends 1 & T ? any : [Exclude<T, undefined | null>] extends [ReadonlyArray<infer U>] ? [U] extends [never] ? any : U : any;
 type ListTemplateBuilder<U = any> = (elements: ElementsProxy, item: BoxedProxy<U>, columnIndex?: number) => Element;
 type ListBinding = [ElementProps, HTMLTemplateElement];
 type ListFieldSelector<U> = (item: BoxedProxy<U>) => BoxedScalar<any>;
@@ -109,6 +109,28 @@ interface ListMethods<U> {
 export interface BoxedArrayProps<U = any> extends ListMethods<U> {
     tosiListBinding: ListMethods<U>['listBinding'];
 }
+interface BoxedRows<U> {
+    [index: number]: BoxedProxy<U>;
+    [Symbol.iterator]: () => IterableIterator<BoxedProxy<U>>;
+    length: BoxedScalar<number>;
+    find: FindRow<U>;
+    findLast: FindRow<U>;
+    at: (index: number) => FoundRow<U> | undefined;
+    concat: (...items: (RowArg<U> | readonly U[] | BoxedProxy<U[]>)[]) => U[];
+    includes: (item: RowArg<U>, fromIndex?: number) => boolean;
+    indexOf: (item: RowArg<U>, fromIndex?: number) => number;
+    lastIndexOf: (item: RowArg<U>, fromIndex?: number) => number;
+}
+export interface BoxedReadonlyArray<U> extends BoxedRows<U>, Omit<readonly U[], keyof BoxedRows<U>> {
+}
+export interface BoxedArray<U> extends BoxedRows<U>, Omit<U[], keyof BoxedRows<U> | 'push' | 'unshift' | 'splice'> {
+    push: (...items: RowArg<U>[]) => number;
+    unshift: (...items: RowArg<U>[]) => number;
+    splice: (start: number, deleteCount?: number, ...items: RowArg<U>[]) => U[];
+}
+type RowArg<U> = U | BoxedProxy<U>;
+type FoundRow<U> = U extends AnyFunction ? U : U extends object ? BoxedProxy<U> : U;
+type FindRow<U> = (predicate: (item: U, index: number, array: U[]) => unknown, thisArg?: any) => FoundRow<U> | undefined;
 /**
  * BoxedScalarAPI is the observer API surface for boxed primitives.
  */
@@ -173,7 +195,7 @@ export type BoxedScalar<T> = BoxedScalarAPI<T> & (T extends string ? Omit<String
  * `string | number` is two scalar boxes, as before.
  */
 export type BoxedProxy<T = any> = [Exclude<T, undefined | null>] extends [never] ? BoxedScalar<T> : BoxOf<Exclude<T, undefined | null>, Extract<T, undefined | null>>;
-type BoxOf<T, N> = T extends Array<infer U> ? Array<BoxedProxy<U>> & TosiProps<T | N> & BoxedArrayProps<RowOf<T>> : T extends Function ? T & TosiProps<Function> : T extends object ? {
+type BoxOf<T, N> = T extends any[] ? BoxedArray<RowOf<T>> & TosiProps<T | N> & BoxedArrayProps<RowOf<T>> : T extends readonly any[] ? BoxedReadonlyArray<RowOf<T>> & TosiProps<T | N> & BoxedArrayProps<RowOf<T>> : T extends Function ? T & TosiProps<Function> : T extends object ? {
     [K in keyof T]-?: BoxedProxy<T[K] | N>;
 } & TosiProps<T | N> : T extends string ? BoxedScalar<string | N> : T extends number ? BoxedScalar<number | N> : T extends boolean ? BoxedScalar<boolean | N> : T;
 export type Unboxed<T = any> = T extends BoxedScalar<infer U> ? U : T extends String ? string : T extends Number ? number : T extends Boolean ? boolean : T;

@@ -10,7 +10,7 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
 
 Follow-ups to an outside audit of the 1.11.1 code (#5442, #5447, #5449,
 #5450) and to 1.11.1's own review. Five change what you get, towards what
-the docs promise (marked Breaking), and one changes what TypeScript accepts; the
+the docs promise (marked Breaking), and two change what TypeScript accepts; the
 [Migration guide](https://tosijs.net/Migration/) has what to check.
 
 ### Added
@@ -68,6 +68,20 @@ the docs promise (marked Breaking), and one changes what TypeScript accepts; the
   `.tosi.listFind`, `.listUpdate` and `.listRemove`. A template may return any
   `Element`: an `article` or SVG row worked and didn't compile. Nothing
   changes at runtime (#5965).
+- **Breaking for TypeScript only: a boxed array is typed as what it does.** It
+  was typed as an array of boxes with a plain `length`. Its methods have always
+  passed your callback raw items and returned raw items, apart from `find`,
+  `findLast` and `at`, which box an object they return, and its `length` is a
+  box. So `app.rows.push(row)` and `app.rows.find((r) => r.id === 'a')`
+  didn't compile, and these did:
+  `app.rows.filter((r) => r.done.value)`, which matches nothing, and
+  `app.rows.length === 0`, which is never true. Now it is the other way round.
+  `app.rows.length > 0` works and no longer compiles, like any other boxed
+  number; write `app.rows.length.value > 0`. Nothing changes at runtime
+  (#5989).
+- **State exported from a module that imports `tosijs/state` can have its
+  declarations emitted.** `tsc --declaration` failed with TS2742, because the
+  entry didn't export the types a box is made of (#5989).
 - **A list of objects with no `idPath` shows the right rows after they
   move.** Each row bound the index it was created at, so removing `b` from
   `a,b,c` showed `a,` (by `splice`, `listRemove`, `delete`, or a raw change

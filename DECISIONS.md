@@ -159,8 +159,9 @@ can be caught:
   ordinary string by the time the element sees it, so no type, lint rule or
   runtime warning can tell.
 
-Two things ship first: types for list rows, which say `any` or the raw row where
-the value is a box (#5965), and the lint rule (#5973). An adapter that has to
+Two things ship first: types that say what is a box and what is raw, for a list
+template's row (#5965) and for a boxed array (#5989), and the lint rule (#5973).
+An adapter that has to
 give another framework a live object with plain values (ngx-tosijs, bindinator's
 port) builds it over `boxed`; #4329 has one that was tried. Nothing changes in
 1.x.

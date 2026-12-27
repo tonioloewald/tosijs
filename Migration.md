@@ -47,6 +47,20 @@ should be the module names.
 
   `item as unknown as Row`, and casts of `listBinding` itself, still compile,
   and you no longer need them.
+- **TypeScript: a boxed array is typed as what it does.** Its methods work on
+  raw items and its `length` is a box, as they always have at runtime. This may
+  stop compiling:
+  - `.value` on an item in a callback, or on what `filter`, `slice` or `pop`
+    returned. It was a bug: the item is raw, so `app.rows.filter((r) =>
+    r.done.value)` matched nothing. Drop the `.value`.
+  - `app.rows.length` used as a number. `=== 0` was never true and
+    `if (app.rows.length)` always was (the second still compiles). `> 0`
+    worked. Write `app.rows.length.value` for all three.
+  - a boxed array where a plain array is wanted, such as a field declared
+    `any[]`, or a cast, `app.rows as any[]`. Use `app.rows.value`, or declare
+    the field `BoxedProxy<Row[]>`.
+
+  `app.rows.push(row as any)` still compiles, and you no longer need the cast.
 - **A write through a missing record logs a warning** (once per path). It
   still works. If a form builds a record field by field, start the record
   as `{}` to keep it quiet, or set `settings.quiet`.

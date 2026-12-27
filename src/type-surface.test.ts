@@ -327,6 +327,232 @@ s.rows.tosi.listBinding(({ li }, item: Row) => li(item.artwork))
   60_000
 )
 
+// ONE LINE PER FILE. tsc's answer depends on what it compared earlier in the
+// same file: after a `listBinding` call it accepts these even when a list is
+// not a `TosiProps<any>`, so in the probe above they could not fail.
+test.skipIf(!existsSync('dist/index.d.ts'))(
+  'a typed list goes where any proxy does',
+  async () => {
+    const uses = [
+      'elements.div(app.rows)',
+      'const proxy: TosiProps<any> = app.rows',
+      'const path: AgentPathRef = app.rows',
+    ]
+    for (const [i, use] of uses.entries()) {
+      const probe = `
+import { tosi, elements, type AgentPathRef, type TosiProps } from '${process.cwd()}/dist/index'
+const { app } = tosi({ app: { rows: [] as { id: string }[] } })
+${use}
+`
+      const path = `${process.cwd()}/dist/.type-any-proxy-probe-${i}.ts`
+      expect({ use, ...(await typecheck(path, probe)) }).toEqual({
+        use,
+        ...CLEAN,
+      })
+    }
+  },
+  60_000
+)
+
+/*
+ * WHAT A BOXED ARRAY IS TYPED AS IS WHAT IT DOES (#5989). It was typed as an
+ * array of boxes: `rows.push(row)` didn't compile, and
+ * `rows.filter((r) => r.done.value)` did, and matched nothing. So the lines
+ * below are compiled against the built types AND run against the source.
+ */
+const boxedArrayProbe = (from: string) => `
+import { tosi } from '${from}'
+interface Row { id: string; done: boolean; tags: string[]; kids?: Row[] }
+const row = (id: string, done = false): Row => ({ id, done, tags: [id] })
+const { boxedArray: s } = tosi({ boxedArray: {
+  rows: [row('a', true), row('b')],
+  more: [row('m')],
+  names: ['x', 'y'],
+  fixed: [row('f', true)] as readonly Row[],
+  gaps: [null, row('g')] as (Row | null)[],
+  pair: [1, 2] as [number, number],
+  grid: [[1], [2, 3]],
+  tasks: [() => 'ran'],
+  empty: [],
+  loose: [] as any[],
+} })
+const ids = (rows: readonly Row[]): string => rows.map((r) => r.id).join('')
+const text = (x: string): string => x
+const each: string[] = []
+s.rows.forEach((r) => each.push(text(r.id)))
+
+// a method is the stored array's own: raw rows in, raw rows out
+export const raw = {
+  forEach: each.join(''),
+  filter: ids(s.rows.filter((r) => r.done && r.tags.length === 1)),
+  guard: s.rows.filter((r): r is Row & { done: true } => r.done)[0].done,
+  map: s.rows.map((r) => text(r.id)).join(''),
+  flatMap: s.rows.flatMap((r) => r.tags).join(''),
+  some: s.rows.some((r) => r.id === 'b'),
+  every: s.rows.every((r) => r.done),
+  findIndex: s.rows.findIndex((r) => r.id === 'b'),
+  reduce: s.rows.reduce((n, r) => n + (r.done ? 1 : 0), 0),
+  third: s.rows.map((_r, _i, all) => all.length === 2).join(),
+  slice: ids(s.rows.slice(1)),
+  concat: ids(s.rows.concat([row('z')], s.more, s.rows[0])),
+  values: [...s.rows.values()].map((r) => text(r.id)).join(''),
+  names: s.names.map((n) => n.toUpperCase()).join(''),
+  fixed: ids(s.fixed.filter((r) => r.done)),
+  gaps: s.gaps.filter((r) => r !== null).length,
+  pair: s.pair.map((n) => n + 1).join(''),
+  grid: s.grid.map((g) => g.length).join(''),
+  empty: s.empty.filter((r) => r.anything).length,
+  loose: s.loose.filter((r) => r.anything).length,
+}
+
+// a row read through the box is a box, and so is one that is found
+const [first] = s.rows
+const looped: string[] = []
+for (const r of s.rows) looped.push(r.id.path)
+export const boxes = {
+  index: s.rows[1].id.path,
+  destructured: first.id.path,
+  spread: [...s.rows][1].id.path,
+  looped,
+  find: s.rows.find((r) => r.id === 'b')?.id.path,
+  findLast: s.rows.findLast((r) => r.id === 'a')?.id.path,
+  at: s.rows.at(-1)?.id.path,
+  readonly: s.fixed.find((r) => r.done)?.id.path,
+  gap: s.gaps.find((r) => r !== null)?.id.path,
+  length: s.rows.length.path,
+  nested: s.rows[0].tags.length.path,
+}
+// a scalar or a function is found as it is
+export const found = {
+  name: s.names.find((n) => n === 'y')?.toUpperCase() === 'Y',
+  at: s.names.at(0) === 'x',
+  task: s.tasks.find(() => true)?.() === 'ran',
+}
+export const lengths = [s.rows.length.value === 2, s.empty.length.value === 0]
+
+// rows go in raw or boxed, and are stored raw
+export const writes = {
+  includes: [s.rows.includes(s.rows[1]), s.names.includes('y'), s.names.includes(s.names[0])],
+  indexOf: [s.rows.indexOf(s.rows[1]), s.names.lastIndexOf('y')],
+  push: s.rows.push(row('c'), s.more[0]),
+  unshift: s.rows.unshift(row('d')),
+  splice: ids(s.rows.splice(0, 1, row('e'), row('h'))),
+  pop: text(s.rows.pop()!.id),
+  shift: text(s.rows.shift()!.id),
+  sort: ids(s.rows.sort((a, b) => b.id.localeCompare(a.id))),
+  scalar: s.names.push('z', s.names[0]),
+  bare: s.empty.push({ anything: 1 }),
+  stored: ids(s.rows.value),
+}
+
+// None of these does what it says: a raw row has no .value, a box is never
+// === 0, and a readonly list has no push
+export const wrong = () => [
+  // @ts-expect-error
+  s.rows.filter((r) => r.done.value),
+  // @ts-expect-error
+  s.rows.find((r) => r.id.value === 'a'),
+  // @ts-expect-error
+  s.rows.forEach((r) => r.tosi.touch()),
+  // @ts-expect-error
+  s.rows.sort((a, b) => a.id.value.localeCompare(b.id.value)),
+  // @ts-expect-error
+  s.rows.pop()!.id.value,
+  // @ts-expect-error
+  s.rows.slice(1)[0].id.value,
+  // @ts-expect-error
+  s.names.find((n) => n === 'x')?.value,
+  // @ts-expect-error
+  s.tasks.find(() => true)?.tosi,
+  // @ts-expect-error
+  s.rows.length === 0,
+  // @ts-expect-error
+  text(s.rows[0].id),
+  // @ts-expect-error
+  s.fixed.push(row('x')),
+  // @ts-expect-error
+  s.fixed.filter((r) => r.done.value),
+  // @ts-expect-error
+  s.rows.push({ id: 1 }),
+  // @ts-expect-error
+  s.rows.fliter(() => true),
+]
+`
+
+test('a boxed array does what its types say', async () => {
+  const { mkdtempSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const dir = mkdtempSync(`${tmpdir()}/tosijs-boxed-array-`)
+  try {
+    const path = `${dir}/probe.ts`
+    await Bun.write(path, boxedArrayProbe(`${process.cwd()}/src/index`))
+    const { raw, boxes, found, lengths, writes } = await import(path)
+    expect(raw).toEqual({
+      forEach: 'ab',
+      filter: 'a',
+      guard: true,
+      map: 'ab',
+      flatMap: 'ab',
+      some: true,
+      every: false,
+      findIndex: 1,
+      reduce: 1,
+      third: 'true,true',
+      slice: 'b',
+      concat: 'abzma',
+      values: 'ab',
+      names: 'XY',
+      fixed: 'f',
+      gaps: 1,
+      pair: '23',
+      grid: '12',
+      empty: 0,
+      loose: 0,
+    })
+    const at = (rest: string) => `boxedArray.${rest}`
+    expect(boxes).toEqual({
+      index: at('rows[1].id'),
+      destructured: at('rows[0].id'),
+      spread: at('rows[1].id'),
+      looped: [at('rows[0].id'), at('rows[1].id')],
+      find: at('rows[1].id'),
+      findLast: at('rows[0].id'),
+      at: at('rows[1].id'),
+      readonly: at('fixed[0].id'),
+      gap: at('gaps[1].id'),
+      length: at('rows.length'),
+      nested: at('rows[0].tags.length'),
+    })
+    expect(found).toEqual({ name: true, at: true, task: true })
+    expect(lengths).toEqual([true, true])
+    expect(writes).toEqual({
+      includes: [true, true, true],
+      indexOf: [1, 1],
+      push: 4,
+      unshift: 5,
+      splice: 'd',
+      pop: 'm',
+      shift: 'e',
+      sort: 'hcba',
+      scalar: 4,
+      bare: 1,
+      stored: 'hcba',
+    })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test.skipIf(!existsSync('dist/index.d.ts'))(
+  'and its types say what it does',
+  async () => {
+    const source = boxedArrayProbe(`${process.cwd()}/dist/index`)
+    const path = `${process.cwd()}/dist/.type-boxed-array-probe.ts`
+    expect(await typecheck(path, source)).toEqual(CLEAN)
+  },
+  60_000
+)
+
 test.skipIf(!existsSync('dist/index.d.ts'))(
   'every type the public API names can be imported from the built package',
   async () => {
@@ -371,6 +597,8 @@ test.skipIf(!existsSync('dist/index.d.ts'))(
       // state + binding
       'BoxedProxy',
       'BoxedScalar',
+      'BoxedArray',
+      'BoxedReadonlyArray',
       'TosiBinding',
       'TosiObject',
       'ElementProps',
@@ -418,20 +646,31 @@ test.skipIf(!existsSync('dist/index.d.ts'))(
  * `tosijs` by package name through node_modules — because a file inside the
  * package can name `./component` directly and never reproduces it.
  */
+const emitDeclarations = async (source: string) => {
+  const { mkdtempSync, mkdirSync, symlinkSync, rmSync } = await import(
+    'node:fs'
+  )
+  const { tmpdir } = await import('node:os')
+  const dir = mkdtempSync(`${tmpdir()}/tosijs-decl-`)
+  try {
+    mkdirSync(`${dir}/node_modules`)
+    symlinkSync(process.cwd(), `${dir}/node_modules/tosijs`, 'dir')
+    return await typecheck(
+      `${dir}/probe.ts`,
+      source,
+      ['--declaration', '--emitDeclarationOnly', '--outDir', `${dir}/out`],
+      dir
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 test.skipIf(!existsSync('dist/index.d.ts'))(
   'a consumer can emit declarations for components built with withAttributes and computed()',
   async () => {
-    const { mkdtempSync, mkdirSync, symlinkSync, rmSync } = await import(
-      'node:fs'
-    )
-    const { tmpdir } = await import('node:os')
-    const dir = mkdtempSync(`${tmpdir()}/tosijs-decl-`)
-    try {
-      mkdirSync(`${dir}/node_modules`)
-      symlinkSync(process.cwd(), `${dir}/node_modules/tosijs`, 'dir')
-      const result = await typecheck(
-        `${dir}/probe.ts`,
-        `import { Component, withAttributes } from 'tosijs'
+    const result = await emitDeclarations(`
+import { Component, withAttributes } from 'tosijs'
 export class Mixed extends withAttributes({
   position: Component.computed(''),
   inside: Component.computed(false),
@@ -448,14 +687,28 @@ export class Static extends Component {
   get position(): string { return '' }
   set position(_v: string) {}
 }
-`,
-        ['--declaration', '--emitDeclarationOnly', '--outDir', `${dir}/out`],
-        dir
-      )
-      expect(result).toEqual(CLEAN)
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
+`)
+    expect(result).toEqual(CLEAN)
   },
   60_000
 )
+
+for (const entry of ['tosijs', 'tosijs/state']) {
+  test.skipIf(!existsSync('dist/index.d.ts'))(
+    `a consumer can emit declarations for state it exports from ${entry}`,
+    async () => {
+      const result = await emitDeclarations(`
+import { tosi } from '${entry}'
+export interface Row { id: string; done: boolean }
+export const { app } = tosi({ app: {
+  rows: [] as Row[], fixed: [] as readonly Row[], user: { name: '' },
+} })
+export const { rows, fixed, user } = app
+export const count = app.rows.length
+export const { push, find } = app.rows
+`)
+      expect(result).toEqual(CLEAN)
+    },
+    60_000
+  )
+}

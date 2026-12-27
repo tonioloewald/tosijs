@@ -374,6 +374,8 @@ rounds of narrowing, because every probe reproduces it. Verified 2026-09-01.
 - Does NOT support `:scope >` CSS selector — use manual child iteration instead
 - Elements return `0` for `offsetWidth`/`offsetHeight` — mock with `Object.defineProperty(el, 'offsetHeight', { value: 300, configurable: true })`
 - `ListBinding` tests require proxied arrays from `xin['path.to.array']`, not raw arrays (raw arrays lack the `XIN_PATH` metadata)
+- `el.textContent = 0` leaves an EMPTY string on any element, so a bound count
+  of 0 looks blank in a unit test. A browser shows `0` (Chromium, 2026-12-27).
 - Throttled event handlers are unreliable in tests; call methods like `lb.update()` directly
 - **`getBoundingClientRect()` returns zero geometry**, and the agent surface's
   structural tier drops any element measuring 0×0 — so a structural assertion

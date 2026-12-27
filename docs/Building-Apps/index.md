@@ -258,6 +258,18 @@ Mutations inside these are invisible to tosijs.
     })
     touch(app.items)  // manual touch needed after raw mutations
 
+The rest of the array splits the same way. `app.items[0]`, spreading and
+destructuring give proxied items, and so do `find`, `findLast` and `at` when the
+item is an object. Every other method returns raw items. Items you pass in can be
+either: `app.items.push({ score: 1 })` and `app.items.includes(app.items[0])` both
+work, and what is stored is always raw.
+
+**`app.items.length` is a box too.** Bound, it stays live:
+`span({ textContent: app.items.length })`. Tested, it is always truthy and never
+`=== 0`, so read its value:
+
+    if (app.items.length.value === 0) showEmptyState()
+
 ### `this` in proxied methods
 
 Methods on proxied objects receive the proxy as `this`, which means

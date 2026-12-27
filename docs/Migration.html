@@ -24,7 +24,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="doc-system.css?v=b655ee6edbc0" data-tosi-doc-system />
+  <link rel="stylesheet" href="doc-system.css?v=65b3a1d750df" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Upgrading and Migration — tosijs</title>
   <meta name="description" content="Upgrading tosijs: the 1.11.1 fixes (a missing path gives a box at every depth; array contract types; element-creator props), the 1.11.0 agent-surface change (read() returns exposed state as it is; the map shows the screen), the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component&#39;s own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." />
@@ -36,12 +36,12 @@
   <meta property="og:description" content="Upgrading tosijs: the 1.11.1 fixes (a missing path gives a box at every depth; array contract types; element-creator props), the 1.11.0 agent-surface change (read() returns exposed state as it is; the map shows the screen), the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component&#39;s own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." />
   <meta property="og:url" content="https://tosijs.net/Migration/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Upgrading and Migration","description":"Upgrading tosijs: the 1.11.1 fixes (a missing path gives a box at every depth; array contract types; element-creator props), the 1.11.0 agent-surface change (read() returns exposed state as it is; the map shows the screen), the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component's own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename.","url":"https://tosijs.net/Migration/","inLanguage":"en","dateModified":"2026-12-27T20:49:26+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Upgrading and Migration","description":"Upgrading tosijs: the 1.11.1 fixes (a missing path gives a box at every depth; array contract types; element-creator props), the 1.11.0 agent-surface change (read() returns exposed state as it is; the map shows the screen), the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component's own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename.","url":"https://tosijs.net/Migration/","inLanguage":"en","dateModified":"2026-12-27T22:10:15.928Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <link rel="icon" href="favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="docs.json?v=4c864edecdae" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="docs.json?v=1af2ddbfd0cb" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="Migration.md">
 <h1 id="upgrading-and-migration">Upgrading and Migration</h1>
 <!--{ "pin": "bottom", "description": "Upgrading tosijs: the 1.11.1 fixes (a missing path gives a box at every depth; array contract types; element-creator props), the 1.11.0 agent-surface change (read() returns exposed state as it is; the map shows the screen), the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component's own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." }-->
@@ -97,6 +97,21 @@ was typed wrongly. Remove the annotation.</li>
 </ul>
 <p><code>item as unknown as Row</code>, and casts of <code>listBinding</code> itself, still compile,
 and you no longer need them.</p>
+</li>
+<li><p><strong>TypeScript: a boxed array is typed as what it does.</strong> Its methods work on
+raw items and its <code>length</code> is a box, as they always have at runtime. This may
+stop compiling:</p>
+<ul>
+<li><code>.value</code> on an item in a callback, or on what <code>filter</code>, <code>slice</code> or <code>pop</code>
+returned. It was a bug: the item is raw, so <code>app.rows.filter((r) =&gt; r.done.value)</code> matched nothing. Drop the <code>.value</code>.</li>
+<li><code>app.rows.length</code> used as a number. <code>=== 0</code> was never true and
+<code>if (app.rows.length)</code> always was (the second still compiles). <code>&gt; 0</code>
+worked. Write <code>app.rows.length.value</code> for all three.</li>
+<li>a boxed array where a plain array is wanted, such as a field declared
+<code>any[]</code>, or a cast, <code>app.rows as any[]</code>. Use <code>app.rows.value</code>, or declare
+the field <code>BoxedProxy&lt;Row[]&gt;</code>.</li>
+</ul>
+<p><code>app.rows.push(row as any)</code> still compiles, and you no longer need the cast.</p>
 </li>
 <li><p><strong>A write through a missing record logs a warning</strong> (once per path). It
 still works. If a form builds a record field by field, start the record
@@ -690,6 +705,6 @@ never operated there — bind the component by its <code>value</code> instead).<
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="iife.js?v=b655ee6edbc0"></script>
+  <script src="iife.js?v=65b3a1d750df"></script>
 </body>
 </html>

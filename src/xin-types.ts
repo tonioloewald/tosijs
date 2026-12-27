@@ -125,10 +125,13 @@ export interface TosiProps<T = any> {
   tosiBind: ProxyBindFunc
 }
 
-// What one item of the array T is. `any` where that can't be known: T is not an
-// array (every proxy serves the list methods), or it is a bare `[]`, which
+// What one item of the array T is. `any` where that can't be known: T is `any`
+// (which would infer `unknown`, and then no typed list is a `TosiProps<any>`),
+// or not an array (every proxy serves the list methods), or a bare `[]`, which
 // TypeScript infers as `never[]`.
-type RowOf<T> = [Exclude<T, undefined | null>] extends [ReadonlyArray<infer U>]
+type RowOf<T> = 0 extends 1 & T
+  ? any
+  : [Exclude<T, undefined | null>] extends [ReadonlyArray<infer U>]
   ? [U] extends [never] ? any : U
   : any
 
@@ -156,6 +159,38 @@ export interface BoxedArrayProps<U = any> extends ListMethods<U> {
   // Legacy API
   tosiListBinding: ListMethods<U>['listBinding']
 }
+
+// A BOXED ARRAY HAS TWO SIDES (#5989). Reading a row through it (`rows[0]`,
+// `for...of`, spread) gives a box, and so does `length`. Its methods are the
+// stored array's own: callbacks get raw rows and results are raw, except that
+// find, findLast and at box the row they return. It was typed as an array of
+// boxes, which refused `rows.push(row)` and accepted
+// `rows.filter((r) => r.done.value)`, which matches nothing.
+// Exported because a consumer's own .d.ts has to name them (TS4023).
+interface BoxedRows<U> {
+  [index: number]: BoxedProxy<U>
+  [Symbol.iterator]: () => IterableIterator<BoxedProxy<U>>
+  length: BoxedScalar<number>
+  find: FindRow<U>
+  findLast: FindRow<U>
+  at: (index: number) => FoundRow<U> | undefined
+  concat: (...items: (RowArg<U> | readonly U[] | BoxedProxy<U[]>)[]) => U[]
+  includes: (item: RowArg<U>, fromIndex?: number) => boolean
+  indexOf: (item: RowArg<U>, fromIndex?: number) => number
+  lastIndexOf: (item: RowArg<U>, fromIndex?: number) => number
+}
+export interface BoxedReadonlyArray<U> extends BoxedRows<U>, Omit<readonly U[], keyof BoxedRows<U>> {}
+export interface BoxedArray<U> extends BoxedRows<U>, Omit<U[], keyof BoxedRows<U> | 'push' | 'unshift' | 'splice'> {
+  push: (...items: RowArg<U>[]) => number
+  unshift: (...items: RowArg<U>[]) => number
+  splice: (start: number, deleteCount?: number, ...items: RowArg<U>[]) => U[]
+}
+
+// A row passed in may be a box: it is unwrapped, so a box is never stored
+type RowArg<U> = U | BoxedProxy<U>
+// A scalar or a function is found as it is
+type FoundRow<U> = U extends AnyFunction ? U : U extends object ? BoxedProxy<U> : U
+type FindRow<U> = (predicate: (item: U, index: number, array: U[]) => unknown, thisArg?: any) => FoundRow<U> | undefined
 
 /**
  * BoxedScalarAPI is the observer API surface for boxed primitives.
@@ -231,8 +266,10 @@ export type BoxedProxy<T = any> = [Exclude<T, undefined | null>] extends [never]
   : BoxOf<Exclude<T, undefined | null>, Extract<T, undefined | null>>
 
 // T is the non-nullish part (distributed over); N is the nullish part
-type BoxOf<T, N> = T extends Array<infer U>
-  ? Array<BoxedProxy<U>> & TosiProps<T | N> & BoxedArrayProps<RowOf<T>>
+type BoxOf<T, N> = T extends any[]
+  ? BoxedArray<RowOf<T>> & TosiProps<T | N> & BoxedArrayProps<RowOf<T>>
+  : T extends readonly any[]
+  ? BoxedReadonlyArray<RowOf<T>> & TosiProps<T | N> & BoxedArrayProps<RowOf<T>>
   : T extends Function
   ? T & TosiProps<Function>
   : T extends object

@@ -67,6 +67,12 @@ export type {
   TosiProxy,
   BoxedProxy,
   BoxedScalar,
+  // what a box's inferred type is made of: a consumer that exports state has
+  // to name them in its own .d.ts (TS2742 without them)
+  BoxedArray,
+  BoxedReadonlyArray,
+  BoxedArrayProps,
+  TosiProps,
   TosiTouchableType,
   TosiBinding,
   ListBindingOptions,

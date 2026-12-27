@@ -24,7 +24,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="doc-system.css?v=b655ee6edbc0" data-tosi-doc-system />
+  <link rel="stylesheet" href="doc-system.css?v=65b3a1d750df" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Building Apps — tosijs</title>
   <meta name="description" content="How to think about building applications with tosijs: state in a proxy, UI built with live bindings, list bindings for collections. The full guide; new readers should take the ten-minute Start Here tutorial first." />
@@ -36,12 +36,12 @@
   <meta property="og:description" content="How to think about building applications with tosijs: state in a proxy, UI built with live bindings, list bindings for collections. The full guide; new readers should take the ten-minute Start Here tutorial first." />
   <meta property="og:url" content="https://tosijs.net/Building-Apps/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Building Apps","description":"How to think about building applications with tosijs: state in a proxy, UI built with live bindings, list bindings for collections. The full guide; new readers should take the ten-minute Start Here tutorial first.","url":"https://tosijs.net/Building-Apps/","inLanguage":"en","dateModified":"2026-12-20T18:54:35+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Building Apps","description":"How to think about building applications with tosijs: state in a proxy, UI built with live bindings, list bindings for collections. The full guide; new readers should take the ten-minute Start Here tutorial first.","url":"https://tosijs.net/Building-Apps/","inLanguage":"en","dateModified":"2026-12-27T22:07:46.160Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <link rel="icon" href="favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="docs.json?v=4c864edecdae" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="docs.json?v=1af2ddbfd0cb" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="Building-Apps.md">
 <h1 id="building-apps">Building Apps</h1>
 <!--{ "pin": "top", "order": 2, "description": "How to think about building applications with tosijs: state in a proxy, UI built with live bindings, list bindings for collections. The full guide; new readers should take the ten-minute Start Here tutorial first." }-->
@@ -265,6 +265,16 @@ app.items.forEach(item =&gt; {
   item.score = 100  // no observer fires
 })
 touch(app.items)  // manual touch needed after raw mutations
+</code></pre>
+<p>The rest of the array splits the same way. <code>app.items[0]</code>, spreading and
+destructuring give proxied items, and so do <code>find</code>, <code>findLast</code> and <code>at</code> when the
+item is an object. Every other method returns raw items. Items you pass in can be
+either: <code>app.items.push({ score: 1 })</code> and <code>app.items.includes(app.items[0])</code> both
+work, and what is stored is always raw.</p>
+<p><strong><code>app.items.length</code> is a box too.</strong> Bound, it stays live:
+<code>span({ textContent: app.items.length })</code>. Tested, it is always truthy and never
+<code>=== 0</code>, so read its value:</p>
+<pre><code>if (app.items.length.value === 0) showEmptyState()
 </code></pre>
 <h3 id="this-in-proxied-methods"><code>this</code> in proxied methods</h3>
 <p>Methods on proxied objects receive the proxy as <code>this</code>, which means
@@ -817,6 +827,6 @@ React is O(tree size). tosijs is O(bindings on the changed path).</p>
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="iife.js?v=b655ee6edbc0"></script>
+  <script src="iife.js?v=65b3a1d750df"></script>
 </body>
 </html>

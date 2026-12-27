@@ -525,6 +525,9 @@ returns `true`. This is a language-level behavior, not a tosijs limitation
     if (proxy.flag.value) ...
     if (proxy.flag.valueOf()) ...
 
+An array's `length` is a boxed number, so the same goes for it:
+`if (proxy.items.length.value)`, not `if (proxy.items.length)`.
+
 Arrays also have:
 - `.tosi.listFind(selector, value)` finds an item by field and returns it proxied
 - `.tosi.listFind(element)` finds the array item bound to a DOM element
