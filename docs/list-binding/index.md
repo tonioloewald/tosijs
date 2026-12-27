@@ -125,12 +125,22 @@ preview.append(
 
 ### listBinding(templateBuilder, options?) => [ElementProps, HTMLTemplateElement]
 
-    type ListTemplateBuilder<U = any> = (elements: ElementsProxy, item: U) => HTMLElement
+    type ListTemplateBuilder<U = any> =
+      (elements: ElementsProxy, item: BoxedProxy<U>, columnIndex?: number) => Element
 
-The template builder receives two arguments: the `elements` proxy (destructure
-the tags you need) and a placeholder proxy for the array item. Property access
-on the placeholder creates relative bindings (`^.name`, `^.score`, etc.)
-automatically.
+The template builder receives the `elements` proxy (destructure the tags you
+need), a placeholder proxy for the array item and, in a grid, the column being
+built. Property access on the placeholder creates relative bindings (`^.name`,
+`^.score`, etc.) automatically.
+
+The template is built once, before there is a row, so **`item` is a box and never
+the row itself**. Bind its fields, and use `.tosi.as()` where you need a value
+worked out from one:
+
+    img({ src: item.artwork.tosi.as(url) })  // url() gets each row's string
+    img({ src: url(item.artwork) })          // wrong: url() runs once, on a box
+
+TypeScript reports the second form.
 
 Spread the result into a container element — it returns an `[ElementProps, HTMLTemplateElement]`
 tuple. The props (containing `bindList`) are applied to the container and the

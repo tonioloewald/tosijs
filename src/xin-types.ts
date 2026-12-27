@@ -50,7 +50,7 @@ export interface TakeDescriptor {
  * Unlike the direct properties (path, value, observe, etc.) which can be
  * shadowed by actual object properties, `.tosi` is always available.
  */
-export interface TosiAccessor<T = any> {
+export interface TosiAccessor<T = any> extends ListMethods<RowOf<T>> {
   value: T
   readonly path: string
   touch: () => void
@@ -64,13 +64,6 @@ export interface TosiAccessor<T = any> {
   // matching legacy pair: it is undefined on scalars and resolves to a phantom
   // nested proxy on objects, so it is deliberately absent here.)
   tosiBinding: (binding: TosiBinding) => { bind: { value: string; binding: TosiBinding } }
-  listBinding: (templateBuilder: ListTemplateBuilder, options?: ListBindingOptions) => ListBinding
-  listFind: {
-    (selector: (item: any) => any, value: any): BoxedProxy | undefined
-    (element: Element): BoxedProxy | undefined
-  }
-  listUpdate: (selector: (item: any) => any, newValue: any) => BoxedProxy
-  listRemove: (selector: (item: any) => any, value: any) => boolean
   as: (...args: [...sources: any[], transform: (...values: any[]) => any]) => TakeDescriptor
   /** @deprecated renamed `as` */
   take: (...args: [...sources: any[], transform: (...values: any[]) => any]) => TakeDescriptor
@@ -132,24 +125,36 @@ export interface TosiProps<T = any> {
   tosiBind: ProxyBindFunc
 }
 
-type ListTemplateBuilder<U = any> = (elements: ElementsProxy, item: U, columnIndex?: number) => HTMLElement
+// What one item of the array T is. `any` where that can't be known: T is not an
+// array (every proxy serves the list methods), or it is a bare `[]`, which
+// TypeScript infers as `never[]`.
+type RowOf<T> = [Exclude<T, undefined | null>] extends [ReadonlyArray<infer U>]
+  ? [U] extends [never] ? any : U
+  : any
+
+// `item` is a BOX for the row, not the row: it was typed `any` on `.tosi` and as
+// the raw row on the array, so passing one where a string was wanted compiled
+// and the box was used as the value (#5965). It returns any Element: `article`
+// and SVG rows work, and our own creators for them don't return an HTMLElement.
+type ListTemplateBuilder<U = any> = (elements: ElementsProxy, item: BoxedProxy<U>, columnIndex?: number) => Element
 type ListBinding = [ElementProps, HTMLTemplateElement]
 
 type ListFieldSelector<U> = (item: BoxedProxy<U>) => BoxedScalar<any>
 
-export interface BoxedArrayProps<U = any> {
-  // Primary API
+// The list methods, once: an array has them directly and on `.tosi`.
+interface ListMethods<U> {
   listBinding: (templateBuilder: ListTemplateBuilder<U>, options?: ListBindingOptions) => ListBinding
-  // Legacy API
-  tosiListBinding: (templateBuilder: ListTemplateBuilder<U>, options?: ListBindingOptions) => ListBinding
-
-  // List operations
   listFind: {
     (selector: ListFieldSelector<U>, value: any): BoxedProxy<U> | undefined
     (element: Element): BoxedProxy<U> | undefined
   }
   listUpdate: (selector: ListFieldSelector<U>, newValue: U) => BoxedProxy<U>
   listRemove: (selector: ListFieldSelector<U>, value: any) => boolean
+}
+
+export interface BoxedArrayProps<U = any> extends ListMethods<U> {
+  // Legacy API
+  tosiListBinding: ListMethods<U>['listBinding']
 }
 
 /**
@@ -174,7 +179,7 @@ interface BoxedScalarAPI<T> {
   as: (...args: [...sources: any[], transform: (...values: any[]) => any]) => TakeDescriptor
   /** @deprecated renamed `as` */
   take: (...args: [...sources: any[], transform: (...values: any[]) => any]) => TakeDescriptor
-  listBinding: (templateBuilder: ListTemplateBuilder<T>, options?: ListBindingOptions) => ListBinding
+  listBinding: ListMethods<RowOf<T>>['listBinding']
 
   // Type coercion methods
   valueOf: () => T
@@ -227,7 +232,7 @@ export type BoxedProxy<T = any> = [Exclude<T, undefined | null>] extends [never]
 
 // T is the non-nullish part (distributed over); N is the nullish part
 type BoxOf<T, N> = T extends Array<infer U>
-  ? Array<BoxedProxy<U>> & TosiProps<T | N> & BoxedArrayProps<U>
+  ? Array<BoxedProxy<U>> & TosiProps<T | N> & BoxedArrayProps<RowOf<T>>
   : T extends Function
   ? T & TosiProps<Function>
   : T extends object

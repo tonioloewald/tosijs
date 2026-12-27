@@ -7,6 +7,37 @@ import { existsSync } from 'node:fs'
 // "always-auth"` — three compile-clean gates failed on an npm config notice.
 const TSC = `${process.cwd()}/node_modules/.bin/tsc`
 
+const CLEAN = { errors: '', exitCode: 0 }
+
+// Writes a probe, compiles it as a strict consumer would, removes it, and says
+// what the compiler said.
+const typecheck = async (
+  path: string,
+  source: string,
+  args = ['--noEmit'],
+  cwd = process.cwd()
+): Promise<{ errors: string; exitCode: number }> => {
+  await Bun.write(path, source)
+  const { stdout, stderr, exitCode } = Bun.spawnSync(
+    [
+      TSC,
+      ...args,
+      '--strict',
+      '--target',
+      'es2022',
+      '--module',
+      'esnext',
+      '--moduleResolution',
+      'bundler',
+      '--skipLibCheck',
+      path,
+    ],
+    { cwd, stdout: 'pipe', stderr: 'pipe' }
+  )
+  await Bun.file(path).unlink()
+  return { errors: (stdout.toString() + stderr.toString()).trim(), exitCode }
+}
+
 /*
  * THE PUBLIC TYPE SURFACE MUST BE IMPORTABLE — CHECKED BY THE COMPILER,
  * AGAINST THE BUILT ARTIFACT.
@@ -70,33 +101,10 @@ const _fn = elements.div(() => {})
 export { _notAny, _notAnyPath, _notAnyObserve, _btn, _fn }
 `
   const probePath = `${process.cwd()}/dist/.type-negative-probe.ts`
-  await Bun.write(probePath, probe)
-  const result = Bun.spawnSync(
-    [
-      TSC,
-      '--noEmit',
-      '--strict',
-      '--target',
-      'es2022',
-      '--module',
-      'esnext',
-      '--moduleResolution',
-      'bundler',
-      '--skipLibCheck',
-      probePath,
-    ],
-    { stdout: 'pipe', stderr: 'pipe' }
-  )
-  const output = result.stdout.toString() + result.stderr.toString()
-  await Bun.file(probePath)
-    .unlink?.()
-    .catch(() => {})
+  const result = await typecheck(probePath, probe)
   // an UNUSED @ts-expect-error is itself an error, so this fails in BOTH
   // directions: if the rejections stop happening, and if they start over-firing
-  expect({ errors: output.trim(), exitCode: result.exitCode }).toEqual({
-    errors: '',
-    exitCode: 0,
-  })
+  expect(result).toEqual(CLEAN)
 }, 60_000)
 
 /*
@@ -151,28 +159,8 @@ const _s: [MissingFromScalar] extends [never] ? true : MissingFromScalar = true
 export { _a, _d, _s }
 `
   const probePath = `${process.cwd()}/src/.accessor-surface-probe.ts`
-  await Bun.write(probePath, probe)
-  const result = Bun.spawnSync(
-    [
-      TSC,
-      '--noEmit',
-      '--strict',
-      '--target',
-      'es2022',
-      '--module',
-      'esnext',
-      '--moduleResolution',
-      'bundler',
-      '--skipLibCheck',
-      probePath,
-    ],
-    { stdout: 'pipe', stderr: 'pipe' }
-  )
-  const output = result.stdout.toString() + result.stderr.toString()
-  await Bun.file(probePath)
-    .unlink?.()
-    .catch(() => {})
-  expect(output.trim()).toBe('')
+  const result = await typecheck(probePath, probe)
+  expect(result).toEqual(CLEAN)
 }, 60_000)
 
 /*
@@ -264,31 +252,77 @@ export { a, b, off, off2, off3, bindings, Probe, ProbeSingle }
 export { sellerName, who, id, sellerInput, tooSure }
 `
     const probePath = `${process.cwd()}/dist/.type-usage-probe.ts`
-    await Bun.write(probePath, probe)
-    const result = Bun.spawnSync(
-      [
-        TSC,
-        '--noEmit',
-        '--strict',
-        '--target',
-        'es2022',
-        '--module',
-        'esnext',
-        '--moduleResolution',
-        'bundler',
-        '--skipLibCheck',
-        probePath,
-      ],
-      { stdout: 'pipe', stderr: 'pipe' }
-    )
-    const output = result.stdout.toString() + result.stderr.toString()
-    await Bun.file(probePath)
-      .unlink?.()
-      .catch(() => {})
-    expect({ errors: output.trim(), exitCode: result.exitCode }).toEqual({
-      errors: '',
-      exitCode: 0,
-    })
+    const result = await typecheck(probePath, probe)
+    expect(result).toEqual(CLEAN)
+  },
+  60_000
+)
+
+/*
+ * A LIST ROW IS A BOX, AND THE TYPE SAYS SO (#5965).
+ *
+ * A template's `item` was `any` on `.tosi.listBinding` and the raw row on the
+ * array's own `.listBinding`. So `url(item.artwork)`, which hands a function a
+ * box where it wants a string, compiled either way, and the right spelling
+ * (`item.artwork.tosi.as(url)`) was an error on one of them.
+ *
+ * Every wrong form is an expect-error, which is itself an error when nothing is
+ * wrong, so this fails if `item` ever goes back to `any`.
+ */
+test.skipIf(!existsSync('dist/index.d.ts'))(
+  'a list row is a box in the types, for both spellings',
+  async () => {
+    const probe = `
+import { tosi, svgElements } from '${process.cwd()}/dist/index'
+interface Row { id: number; artwork: string; done: boolean; tags: string[]; who: { name: string } | null }
+const url = (remote: string): string => remote
+const { s } = tosi({ s: {
+  rows: [] as Row[],
+  maybe: null as Row[] | null,
+  fixed: [] as readonly Row[],
+  names: ['a'],
+  empty: [],
+} })
+
+// right, by both spellings: a box as a prop, a child, a two-way binding or a
+// transform; a field under a record that may be null; a list in a row
+s.rows.tosi.listBinding(({ img }, item) => img({ src: item.artwork.tosi.as(url) }))
+s.rows.listBinding(({ img }, item) => img({ src: item.artwork.tosi.as(url) }))
+s.rows.tosi.listBinding(({ li, input, span }, item, column) =>
+  li(item.id, span({ title: item.artwork }), input({ bindValue: item.done }), item.who.name, String(column)))
+s.rows.tosi.listBinding(({ ul }, item) =>
+  ul(...item.tags.tosi.listBinding(({ li }, tag) => li(tag))))
+s.maybe.tosi.listBinding(({ li }, item) => li(item.artwork))
+s.names.tosi.listBinding(({ li }, item) => li(item))
+s.rows.tosi.listFind((item) => item.who.name, 'Ada')?.artwork.value
+// a row may be any element, not only an HTMLElement
+s.rows.tosi.listBinding(({ article }, item) => article(item.artwork))
+s.rows.tosi.listBinding((_, item) => svgElements.g({ id: item.artwork }))
+// a bare [] says nothing about its rows, so nothing is checked
+s.empty.tosi.listBinding(({ li }, item) => li(item.anything))
+s.empty.listBinding(({ li }, item) => li(item.anything))
+
+// @ts-expect-error a box is not a string
+s.rows.tosi.listBinding(({ img }, item) => img({ src: url(item.artwork) }))
+// @ts-expect-error a box is not a string
+s.rows.listBinding(({ img }, item) => img({ src: url(item.artwork) }))
+// @ts-expect-error a box is not a string, in a list that may be null
+s.maybe.tosi.listBinding(({ img }, item) => img({ src: url(item.artwork) }))
+// @ts-expect-error a box is not a string, in a readonly list
+s.fixed.tosi.listBinding(({ img }, item) => img({ src: url(item.artwork) }))
+// @ts-expect-error the row itself is a box
+s.names.tosi.listBinding(({ img }, item) => img({ src: url(item) }))
+// @ts-expect-error a typo
+s.rows.tosi.listBinding(({ img }, item) => img({ src: item.artwrok }))
+// @ts-expect-error a typo
+s.rows.listBinding(({ img }, item) => img({ src: item.artwrok }))
+// @ts-expect-error a typo
+s.rows.tosi.listFind((item) => item.artwrok, 'x')
+// @ts-expect-error the row is a box, not a Row
+s.rows.tosi.listBinding(({ li }, item: Row) => li(item.artwork))
+`
+    const probePath = `${process.cwd()}/dist/.type-list-row-probe.ts`
+    expect(await typecheck(probePath, probe)).toEqual(CLEAN)
   },
   60_000
 )
@@ -353,37 +387,16 @@ test.skipIf(!existsSync('dist/index.d.ts'))(
       `import type {\n${PUBLIC_TYPES.join(',\n')}\n} from ` +
       `'${process.cwd()}/dist/index'\nexport {}\n`
     const probePath = `${process.cwd()}/dist/.type-surface-probe.ts`
-    await Bun.write(probePath, probe)
-
-    const result = Bun.spawnSync(
-      [
-        TSC,
-        '--noEmit',
-        '--strict',
-        '--target',
-        'es2022',
-        '--module',
-        'esnext',
-        '--moduleResolution',
-        'bundler',
-        '--skipLibCheck',
-        probePath,
-      ],
-      { stdout: 'pipe', stderr: 'pipe' }
-    )
-    const output = result.stdout.toString() + result.stderr.toString()
-    await Bun.file(probePath)
-      .unlink?.()
-      .catch(() => {})
+    const { errors, exitCode } = await typecheck(probePath, probe)
 
     // TS2305 is "module has no exported member X" — the failure this exists
     // for. Report the NAMES, so the message says what to add where.
     const missing = [
-      ...output.matchAll(/no exported member (?:named )?'(\w+)'/g),
+      ...errors.matchAll(/no exported member (?:named )?'(\w+)'/g),
     ]
       .map((m) => m[1])
       .sort()
-    expect({ missing, exitCode: result.exitCode }).toEqual({
+    expect({ missing, exitCode }).toEqual({
       missing: [],
       exitCode: 0,
     })
@@ -416,7 +429,7 @@ test.skipIf(!existsSync('dist/index.d.ts'))(
     try {
       mkdirSync(`${dir}/node_modules`)
       symlinkSync(process.cwd(), `${dir}/node_modules/tosijs`, 'dir')
-      await Bun.write(
+      const result = await typecheck(
         `${dir}/probe.ts`,
         `import { Component, withAttributes } from 'tosijs'
 export class Mixed extends withAttributes({
@@ -435,32 +448,11 @@ export class Static extends Component {
   get position(): string { return '' }
   set position(_v: string) {}
 }
-`
+`,
+        ['--declaration', '--emitDeclarationOnly', '--outDir', `${dir}/out`],
+        dir
       )
-      const result = Bun.spawnSync(
-        [
-          TSC,
-          '--declaration',
-          '--emitDeclarationOnly',
-          '--strict',
-          '--target',
-          'es2022',
-          '--module',
-          'esnext',
-          '--moduleResolution',
-          'bundler',
-          '--skipLibCheck',
-          '--outDir',
-          `${dir}/out`,
-          `${dir}/probe.ts`,
-        ],
-        { cwd: dir, stdout: 'pipe', stderr: 'pipe' }
-      )
-      const output = result.stdout.toString() + result.stderr.toString()
-      expect({ errors: output.trim(), exitCode: result.exitCode }).toEqual({
-        errors: '',
-        exitCode: 0,
-      })
+      expect(result).toEqual(CLEAN)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

@@ -36,6 +36,17 @@ should be the module names.
   array entry to leave a hole and keep the length, write `undefined`
   instead (`app.items[3] = undefined`). `delete app.items[3]` now removes
   the row, as `splice` does.
+- **TypeScript: a list template's `item` is a box.** It was typed `any`, or as
+  the raw row, and has always been a box at runtime. This may stop compiling:
+  - `url(item.artwork)`, which was a bug: `url` ran once, on a box. Write
+    `item.artwork.tosi.as(url)`.
+  - a misspelt field, which bound nothing.
+  - a parameter annotated as the row, `(elements, item: Row) =>` or
+    `listUpdate((item: { id: string }) => item.id, row)`. It ran correctly and
+    was typed wrongly. Remove the annotation.
+
+  `item as unknown as Row`, and casts of `listBinding` itself, still compile,
+  and you no longer need them.
 - **A write through a missing record logs a warning** (once per path). It
   still works. If a form builds a record field by field, start the record
   as `{}` to keep it quiet, or set `settings.quiet`.

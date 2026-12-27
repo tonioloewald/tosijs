@@ -1170,7 +1170,7 @@ const accessorHandler = (path: string, target: any): ProxyHandler<any> => ({
             e: ElementsProxy,
             obj: BoxedProxy,
             columnIndex?: number
-          ) => HTMLElement = ({ span }) =>
+          ) => Element = ({ span }) =>
             // NOT `{ textContent: '^' }` — that sets the LITERAL string. A
             // path only binds through the inline `bind` form; `textContent`
             // binds a proxy, not a path.

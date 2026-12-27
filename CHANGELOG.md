@@ -10,7 +10,7 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
 
 Follow-ups to an outside audit of the 1.11.1 code (#5442, #5447, #5449,
 #5450) and to 1.11.1's own review. Five change what you get, towards what
-the docs promise (marked Breaking); the
+the docs promise (marked Breaking), and one changes what TypeScript accepts; the
 [Migration guide](https://tosijs.net/Migration/) has what to check.
 
 ### Added
@@ -59,6 +59,15 @@ the docs promise (marked Breaking); the
   `null`, so `request.seller.name.value` is `string | undefined`. A string
   box under an optional record no longer offers `String` methods, which
   would throw on `undefined`; read `.value` first (#5481).
+- **Breaking for TypeScript only: a list template's `item` is typed as the box
+  it is.** It was `any` on `.tosi.listBinding()` and the raw row on the
+  array's own `.listBinding()`, so `url(item.artwork)`, which hands `url` a box
+  and not a string, compiled both ways, and so did a misspelt field on the
+  first. Both are errors now, and `item.artwork.tosi.as(url)`, which works,
+  compiles by either spelling. The same goes for the selectors of
+  `.tosi.listFind`, `.listUpdate` and `.listRemove`. A template may return any
+  `Element`: an `article` or SVG row worked and didn't compile. Nothing
+  changes at runtime (#5965).
 - **A list of objects with no `idPath` shows the right rows after they
   move.** Each row bound the index it was created at, so removing `b` from
   `a,b,c` showed `a,` (by `splice`, `listRemove`, `delete`, or a raw change

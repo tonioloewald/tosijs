@@ -26,7 +26,7 @@ export interface TakeDescriptor {
  * Unlike the direct properties (path, value, observe, etc.) which can be
  * shadowed by actual object properties, `.tosi` is always available.
  */
-export interface TosiAccessor<T = any> {
+export interface TosiAccessor<T = any> extends ListMethods<RowOf<T>> {
     value: T;
     readonly path: string;
     touch: () => void;
@@ -45,13 +45,6 @@ export interface TosiAccessor<T = any> {
             binding: TosiBinding;
         };
     };
-    listBinding: (templateBuilder: ListTemplateBuilder, options?: ListBindingOptions) => ListBinding;
-    listFind: {
-        (selector: (item: any) => any, value: any): BoxedProxy | undefined;
-        (element: Element): BoxedProxy | undefined;
-    };
-    listUpdate: (selector: (item: any) => any, newValue: any) => BoxedProxy;
-    listRemove: (selector: (item: any) => any, value: any) => boolean;
     as: (...args: [...sources: any[], transform: (...values: any[]) => any]) => TakeDescriptor;
     /** @deprecated renamed `as` */
     take: (...args: [...sources: any[], transform: (...values: any[]) => any]) => TakeDescriptor;
@@ -100,18 +93,21 @@ export interface TosiProps<T = any> {
     xinBind: ProxyBindFunc;
     tosiBind: ProxyBindFunc;
 }
-type ListTemplateBuilder<U = any> = (elements: ElementsProxy, item: U, columnIndex?: number) => HTMLElement;
+type RowOf<T> = [Exclude<T, undefined | null>] extends [ReadonlyArray<infer U>] ? [U] extends [never] ? any : U : any;
+type ListTemplateBuilder<U = any> = (elements: ElementsProxy, item: BoxedProxy<U>, columnIndex?: number) => Element;
 type ListBinding = [ElementProps, HTMLTemplateElement];
 type ListFieldSelector<U> = (item: BoxedProxy<U>) => BoxedScalar<any>;
-export interface BoxedArrayProps<U = any> {
+interface ListMethods<U> {
     listBinding: (templateBuilder: ListTemplateBuilder<U>, options?: ListBindingOptions) => ListBinding;
-    tosiListBinding: (templateBuilder: ListTemplateBuilder<U>, options?: ListBindingOptions) => ListBinding;
     listFind: {
         (selector: ListFieldSelector<U>, value: any): BoxedProxy<U> | undefined;
         (element: Element): BoxedProxy<U> | undefined;
     };
     listUpdate: (selector: ListFieldSelector<U>, newValue: U) => BoxedProxy<U>;
     listRemove: (selector: ListFieldSelector<U>, value: any) => boolean;
+}
+export interface BoxedArrayProps<U = any> extends ListMethods<U> {
+    tosiListBinding: ListMethods<U>['listBinding'];
 }
 /**
  * BoxedScalarAPI is the observer API surface for boxed primitives.
@@ -134,7 +130,7 @@ interface BoxedScalarAPI<T> {
     as: (...args: [...sources: any[], transform: (...values: any[]) => any]) => TakeDescriptor;
     /** @deprecated renamed `as` */
     take: (...args: [...sources: any[], transform: (...values: any[]) => any]) => TakeDescriptor;
-    listBinding: (templateBuilder: ListTemplateBuilder<T>, options?: ListBindingOptions) => ListBinding;
+    listBinding: ListMethods<RowOf<T>>['listBinding'];
     valueOf: () => T;
     toString: () => string;
     toJSON: () => T;
@@ -177,7 +173,7 @@ export type BoxedScalar<T> = BoxedScalarAPI<T> & (T extends string ? Omit<String
  * `string | number` is two scalar boxes, as before.
  */
 export type BoxedProxy<T = any> = [Exclude<T, undefined | null>] extends [never] ? BoxedScalar<T> : BoxOf<Exclude<T, undefined | null>, Extract<T, undefined | null>>;
-type BoxOf<T, N> = T extends Array<infer U> ? Array<BoxedProxy<U>> & TosiProps<T | N> & BoxedArrayProps<U> : T extends Function ? T & TosiProps<Function> : T extends object ? {
+type BoxOf<T, N> = T extends Array<infer U> ? Array<BoxedProxy<U>> & TosiProps<T | N> & BoxedArrayProps<RowOf<T>> : T extends Function ? T & TosiProps<Function> : T extends object ? {
     [K in keyof T]-?: BoxedProxy<T[K] | N>;
 } & TosiProps<T | N> : T extends string ? BoxedScalar<string | N> : T extends number ? BoxedScalar<number | N> : T extends boolean ? BoxedScalar<boolean | N> : T;
 export type Unboxed<T = any> = T extends BoxedScalar<infer U> ? U : T extends String ? string : T extends Number ? number : T extends Boolean ? boolean : T;
