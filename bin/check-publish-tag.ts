@@ -19,7 +19,7 @@
  */
 import pkg from '../package.json'
 import { existsSync, readFileSync } from 'node:fs'
-import { sourceFingerprint, FINGERPRINT_PATH } from './bundles'
+import { exportTargets, sourceFingerprint, FINGERPRINT_PATH } from './bundles'
 import { spawnSync } from 'node:child_process'
 
 const version: string = pkg.version
@@ -49,38 +49,30 @@ const tag = process.env.npm_config_tag
  * while iterating is legitimate.
  */
 const missing: string[] = []
-for (const [subpath, entry] of Object.entries(
-  (pkg as any).exports as Record<string, any>
+for (const { subpath, condition, file } of exportTargets(
+  (pkg as any).exports
 )) {
-  for (const [condition, target] of Object.entries(
-    entry as Record<string, string>
-  )) {
-    if (condition === 'types' || typeof target !== 'string') continue
-    if (!target.endsWith('.js')) continue
-    const file = target.replace(/^\.\//, '')
-    if (!existsSync(file)) {
-      missing.push(`  ${subpath} (${condition}) -> ${target} [not on disk]`)
-      continue
-    }
-    // ON DISK IS NOT IN THE COMMIT.
-    //
-    // This gate checked `existsSync` alone, and the previous review had
-    // already predicted the false pass in as many words: "verify with
-    // `git ls-files`, not `ls`, because a dev run can leave an untracked copy
-    // that makes `npm pack` look correct." It then happened on the very next
-    // commit after the gate was declared: `bun run test:browser` deleted both
-    // tjs bundles, the commit recorded the deletion, a later build left
-    // untracked copies behind, and every existsSync check went green over a
-    // release commit that no longer contained them. A clean clone of the tag
-    // resolves ./debug and ./safe to nothing.
-    const tracked = spawnSync('git', ['ls-files', '--error-unmatch', file], {
-      stdio: 'ignore',
-    })
-    if (tracked.status !== 0) {
-      missing.push(
-        `  ${subpath} (${condition}) -> ${target} [on disk but NOT COMMITTED]`
-      )
-    }
+  const target = `  ${subpath} (${condition}) -> ${file}`
+  if (!existsSync(file)) {
+    missing.push(`${target} [not on disk]`)
+    continue
+  }
+  // ON DISK IS NOT IN THE COMMIT.
+  //
+  // This gate checked `existsSync` alone, and the previous review had
+  // already predicted the false pass in as many words: "verify with
+  // `git ls-files`, not `ls`, because a dev run can leave an untracked copy
+  // that makes `npm pack` look correct." It then happened on the very next
+  // commit after the gate was declared: `bun run test:browser` deleted both
+  // tjs bundles, the commit recorded the deletion, a later build left
+  // untracked copies behind, and every existsSync check went green over a
+  // release commit that no longer contained them. A clean clone of the tag
+  // resolves ./debug and ./safe to nothing.
+  const tracked = spawnSync('git', ['ls-files', '--error-unmatch', file], {
+    stdio: 'ignore',
+  })
+  if (tracked.status !== 0) {
+    missing.push(`${target} [on disk but NOT COMMITTED]`)
   }
 }
 if (missing.length > 0) {

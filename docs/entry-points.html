@@ -27,24 +27,24 @@
   <link rel="stylesheet" href="doc-system.css?v=65b3a1d750df" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Entry Points — tosijs</title>
-  <meta name="description" content="Which tosijs import to use: the full library, the slim tosijs/core, the DOM-free tosijs/state, the agent surface, or a script tag. An overview with links to the detail." />
+  <meta name="description" content="Which tosijs import to use: the full library, the slim tosijs/core, the DOM-free tosijs/state, the agent surface, the lint rule, or a script tag. An overview with links to the detail." />
   <link rel="canonical" href="https://tosijs.net/entry-points/" />
   <link rel="alternate" type="text/markdown" href="index.md" title="Entry Points — tosijs (markdown)" />
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="tosijs" />
   <meta property="og:title" content="Entry Points — tosijs" />
-  <meta property="og:description" content="Which tosijs import to use: the full library, the slim tosijs/core, the DOM-free tosijs/state, the agent surface, or a script tag. An overview with links to the detail." />
+  <meta property="og:description" content="Which tosijs import to use: the full library, the slim tosijs/core, the DOM-free tosijs/state, the agent surface, the lint rule, or a script tag. An overview with links to the detail." />
   <meta property="og:url" content="https://tosijs.net/entry-points/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Entry Points","description":"Which tosijs import to use: the full library, the slim tosijs/core, the DOM-free tosijs/state, the agent surface, or a script tag. An overview with links to the detail.","url":"https://tosijs.net/entry-points/","inLanguage":"en","dateModified":"2026-10-13T16:37:51+03:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Entry Points","description":"Which tosijs import to use: the full library, the slim tosijs/core, the DOM-free tosijs/state, the agent surface, the lint rule, or a script tag. An overview with links to the detail.","url":"https://tosijs.net/entry-points/","inLanguage":"en","dateModified":"2026-12-28T10:51:22.282Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <link rel="icon" href="favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="docs.json?v=1af2ddbfd0cb" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="docs.json?v=69f8a846e959" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="entry-points.md">
 <h1 id="entry-points">Entry Points</h1>
-<!--{ "order": 6.5, "description": "Which tosijs import to use: the full library, the slim tosijs/core, the DOM-free tosijs/state, the agent surface, or a script tag. An overview with links to the detail." }-->
+<!--{ "order": 6.5, "description": "Which tosijs import to use: the full library, the slim tosijs/core, the DOM-free tosijs/state, the agent surface, the lint rule, or a script tag. An overview with links to the detail." }-->
 
 <p><code>tosijs</code> is one library with several doors. Most projects only need the first.</p>
 <table>
@@ -71,6 +71,10 @@
 <td>You want the agent surface with a narrower set of types. It is the same file as <code>tosijs</code>.</td>
 </tr>
 <tr>
+<td><a href="/eslint/"><code>tosijs/eslint</code></a></td>
+<td>You want your linter or build to find boxes used as if they were values, such as <code>if (app.flag)</code>. It is a tool, not part of your app.</td>
+</tr>
+<tr>
 <td><code>&lt;script src=…&gt;</code></td>
 <td>You want to load components from markup with <code>&lt;tosi-blueprint&gt;</code> and no build step. It sets no global.</td>
 </tr>
@@ -87,6 +91,7 @@ shares a file with <code>tosijs</code> and why <code>tosijs/core</code> is somet
 <ul>
 <li><a href="/index-core/">tosijs/core (slim entry)</a></li>
 <li><a href="/index-state/">tosijs/state (DOM-free)</a></li>
+<li><a href="/eslint/">tosijs/eslint (box check)</a></li>
 </ul>
 <!-- /toc -->
 
@@ -130,6 +135,7 @@ shares a file with <code>tosijs</code> and why <code>tosijs/core</code> is somet
     <ul id="tosi-nav-entry-points">
       <li><a class="doc-link" href="index-core/">tosijs/core (slim entry)</a></li>
       <li><a class="doc-link" href="index-state/">tosijs/state (DOM-free)</a></li>
+      <li><a class="doc-link" href="eslint/">tosijs/eslint (box check)</a></li>
     </ul></li>
     <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-utilities" aria-label="Utilities"></button><a class="doc-link" href="utilities/">Utilities</a></div>
     <ul id="tosi-nav-utilities">

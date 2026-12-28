@@ -247,6 +247,7 @@ and are natively supported by all modern browsers.
 | `tosijs/agent`          | the agent surface, schematic renderer, audit and contract harnesses (**same file**, narrower types) — **EXPERIMENTAL**   | —                                   |
 | `tosijs/core`           | no blueprint loader, no `share`/`sync`/`hotReload`, no agent surface                                                     | <!--gz:core.js-->~28 kB<!--/gz-->   |
 | `tosijs/state`          | the **DOM-free** state layer: `tosi`, `observe`, `touch`, paths                                                          | <!--gz:state.js-->~19 kB<!--/gz-->  |
+| [`tosijs/eslint`](https://tosijs.net/eslint/) | a build tool, not app code: an ESLint rule (or a function) that finds a box used as its value, `if (app.flag)`       | —                                   |
 | `<script src=…>` (IIFE) | registers `<tosi-blueprint>` so components load **from markup**; it sets no global, so for the API in a page use a module script (above) | <!--gz:index.js-->~31 kB<!--/gz-->  |
 
 `tosijs/agent` resolves to the same file as `tosijs` **on purpose**: a

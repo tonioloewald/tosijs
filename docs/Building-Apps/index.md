@@ -363,7 +363,8 @@ can bind `request.seller.name` whether or not this request has a `seller`.
 
 A missing path still gives you a proxy, and a proxy is always truthy, so ask
 whether the data is there with `.value`: `request.seller.value == null`, not
-`!request.seller`.
+`!request.seller`. TypeScript accepts either, so add the
+[`tosijs/eslint`](/eslint/) rule, which reports the second.
 
 Writing works the same way, with a warning. A write through a missing record
 (`request.seller.name.value = 'Ada'`, or typing into an input bound to it)

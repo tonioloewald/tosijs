@@ -32,6 +32,8 @@ export interface BundleSpec {
   probe: BundleProbe
   /** which entry family it belongs to: the root entry, or a subpath */
   stage: BundleStage
+  /** what runs it: a browser unless it says otherwise */
+  target?: 'node'
 }
 
 /*
@@ -365,7 +367,40 @@ export const BUNDLES: BundleSpec[] = [
     probe: 'import',
     stage: 'alt',
   },
+  // `tosijs/eslint`: a build-time tool, so no app carries it. `.mjs` because
+  // node warns about an ES module in a `.js` file when the package has no
+  // "type", and it would do so on every lint run.
+  {
+    naming: 'box-check.mjs',
+    format: 'esm',
+    entry: './src/box-check.ts',
+    // 3_500 when introduced (2026-12-28, #5973), from the first measurement:
+    // about 1.5 kB of room, and no app downloads it.
+    budget: 3_500,
+    probe: 'import',
+    stage: 'alt',
+    target: 'node',
+  },
 ]
+
+/**
+ * Every JavaScript file package.json's `exports` promises. The build, the
+ * publish hook and `entries.test.ts` each ask this, and each had its own loop
+ * looking for `.js`, which an `.mjs` export passed unseen.
+ */
+export function exportTargets(
+  exports: Record<string, Record<string, string>>
+): { subpath: string; condition: string; file: string }[] {
+  return Object.entries(exports).flatMap(([subpath, entry]) =>
+    Object.entries(entry)
+      .filter(([, target]) => /\.m?js$/.test(target))
+      .map(([condition, target]) => ({
+        subpath,
+        condition,
+        file: target.replace(/^\.\//, ''),
+      }))
+  )
+}
 
 /**
  * `tosijs/debug` AND `tosijs/safe` ARE RETIRED (owner, 2026-11-25: "They'd be

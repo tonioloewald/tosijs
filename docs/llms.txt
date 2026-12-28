@@ -55,9 +55,10 @@ don't clobber each other; the `iframe` attribute isolates DOM/CSS, not state.
 
 ## Entry Points
 
-- [Entry Points](https://tosijs.net/entry-points/index.md): Which tosijs import to use: the full library, the slim tosijs/core, the DOM-free tosijs/state, the agent surface, or a script tag. An overview with links to the detail.
+- [Entry Points](https://tosijs.net/entry-points/index.md): Which tosijs import to use: the full library, the slim tosijs/core, the DOM-free tosijs/state, the agent surface, the lint rule, or a script tag. An overview with links to the detail.
 - [tosijs/core (slim entry)](https://tosijs.net/index-core/index.md): tosijs/core — the slim entry: everything except the blueprint loader and the multi-window leaves, for consumers who choose minimalism.
 - [tosijs/state (DOM-free)](https://tosijs.net/index-state/index.md): tosijs/state — the DOM-free state layer: observable path-addressed state importable anywhere, including plain Node.
+- [tosijs/eslint (box check)](https://tosijs.net/eslint/index.md): tosijs/eslint finds the places where a box is used as if it were its value: if (app.flag), app.name === 'Ada', app.nick ?? 'none'. An ESLint rule, and the same check as a function.
 
 ## Utilities
 

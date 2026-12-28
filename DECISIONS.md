@@ -153,18 +153,37 @@ the tjs port and was looked at again after it, because tjs was meant to make
 boxes painless. It stands, because each proxy has a trap and only one of them
 can be caught:
 
-- **Boxed:** `if (app.flag)` is always true. The lint rule
-  `@typescript-eslint/no-unnecessary-condition` reports it.
+- **Boxed:** `if (app.flag)` is always true, and the types show it, so a lint
+  rule can report it.
 - **Unboxed:** `div({ textContent: app.name })` never updates. The value is an
   ordinary string by the time the element sees it, so no type, lint rule or
   runtime warning can tell.
 
 Two things ship first: types that say what is a box and what is raw, for a list
-template's row (#5965) and for a boxed array (#5989), and the lint rule (#5973).
-An adapter that has to
+template's row (#5965) and for a boxed array (#5989), and the lint rule (#5973,
+below). An adapter that has to
 give another framework a live object with plain values (ngx-tosijs, bindinator's
 port) builds it over `boxed`; #4329 has one that was tried. Nothing changes in
 1.x.
+
+## The box check is ours, ships in `tosijs`, and is run by the build
+
+Owner, 2026-12-28 (board #5973).
+
+- **Not `@typescript-eslint/no-unnecessary-condition`.** Over 23 projects it
+  made 2,344 reports, 2 of them about a box. A check that looks only for boxes
+  made 3, all real mistakes.
+- **It ships here** (`tosijs/eslint`, `src/box-check.ts`), because what counts
+  as a box is this version's types. It takes the caller's TypeScript as an
+  argument, so tosijs still depends on nothing.
+- **It is a function first**, with an ESLint rule around it. Of the nine
+  projects that use boxes in code, three have ESLint, and the three mistakes
+  were in one that doesn't. tosijs-ui's build can call the function in eight of
+  the nine, and on doc examples, which no linter reads. It warns in 1.x and
+  fails the build from 2.0.
+- **It reports only an answer that can't depend on the value, or a throw.**
+  `app.count == 5` and `typeof app.save === 'function'` work, so they pass.
+  `src/box-check.test.ts` holds it to that by running every form.
 
 ## Breaking changes wait for 2.0
 

@@ -279,8 +279,13 @@ describe('entry points', () => {
     // manifest is now a side-effect-free module, so the test can assert on the
     // real thing. (bin/site.ts itself cannot be imported — it executes, and
     // starts the dev server.)
-    const { BUNDLES, RETIRED_ENTRY, RETIRED_SUBPATHS, RETIRED_SOURCE } =
-      await import('../bin/bundles')
+    const {
+      BUNDLES,
+      exportTargets,
+      RETIRED_ENTRY,
+      RETIRED_SUBPATHS,
+      RETIRED_SOURCE,
+    } = await import('../bin/bundles')
     const pkg = JSON.parse(await Bun.file('package.json').text())
 
     // The retired alias (`tosijs/debug`, `tosijs/safe`) is published and is
@@ -308,16 +313,11 @@ describe('entry points', () => {
     ])
     // every file reachable through the exports map must be a declared
     // artifact — otherwise it ships with no size ceiling and no execution gate
-    const published = new Set<string>()
-    for (const entry of Object.values(pkg.exports as Record<string, any>)) {
-      for (const [condition, target] of Object.entries(
-        entry as Record<string, string>
-      )) {
-        if (condition === 'types' || typeof target !== 'string') continue
-        const file = target.split('/').pop() as string
-        if (file.endsWith('.js')) published.add(file)
-      }
-    }
+    const published = new Set(
+      exportTargets(pkg.exports).map(({ file }) => file.replace('dist/', ''))
+    )
+    // `tosijs/eslint` is an `.mjs`, which the check here used to skip
+    expect(published).toContain('box-check.mjs')
     const ungated = [...published].filter((f) => !declared.has(f))
     expect(ungated).toEqual([])
 

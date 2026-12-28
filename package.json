@@ -32,6 +32,11 @@
       "import": "./dist/state.js",
       "default": "./dist/state.js"
     },
+    "./eslint": {
+      "types": "./dist/box-check.d.ts",
+      "import": "./dist/box-check.mjs",
+      "default": "./dist/box-check.mjs"
+    },
     "./agent": {
       "types": "./dist/index-agent.d.ts",
       "import": "./dist/module.js",

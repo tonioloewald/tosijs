@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    document.documentElement.classList.add('tosi-js')
+    document.addEventListener('click', function (e) {
+      if (customElements.get('tosi-doc-system')) return
+      var b = e.target.closest && e.target.closest('.doc-nav .nav-toggle')
+      if (!b) return
+      var open = b.closest('.nav-branch').classList.toggle('-open')
+      b.setAttribute('aria-expanded', String(open))
+    })
+    try {
+      var p = JSON.parse(localStorage.getItem('tosi-doc-system-prefs') || '{}')
+      var t = p.theme || 'system'
+      if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
+        document.documentElement.classList.add('darkmode')
+      if (p.highContrast) document.documentElement.classList.add('high-contrast')
+      if (p.style && /^[a-z-]+$/.test(p.style))
+        document.documentElement.classList.add('tosi-style-' + p.style)
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="doc-system.css?v=65b3a1d750df" data-tosi-doc-system />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
+  <title>tosijs/eslint (box check)</title>
+  <meta name="description" content="tosijs/eslint finds the places where a box is used as if it were its value: if (app.flag), app.name === &#39;Ada&#39;, app.nick ?? &#39;none&#39;. An ESLint rule, and the same check as a function." />
+  <link rel="canonical" href="https://tosijs.net/eslint/" />
+  <link rel="alternate" type="text/markdown" href="index.md" title="tosijs/eslint (box check) (markdown)" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="tosijs" />
+  <meta property="og:title" content="tosijs/eslint (box check)" />
+  <meta property="og:description" content="tosijs/eslint finds the places where a box is used as if it were its value: if (app.flag), app.name === &#39;Ada&#39;, app.nick ?? &#39;none&#39;. An ESLint rule, and the same check as a function." />
+  <meta property="og:url" content="https://tosijs.net/eslint/" />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"tosijs/eslint (box check)","description":"tosijs/eslint finds the places where a box is used as if it were its value: if (app.flag), app.name === 'Ada', app.nick ?? 'none'. An ESLint rule, and the same check as a function.","url":"https://tosijs.net/eslint/","inLanguage":"en","dateModified":"2026-12-28T11:00:48.347Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Entry Points","item":"https://tosijs.net/entry-points/"},{"@type":"ListItem","position":2,"name":"tosijs/eslint (box check)","item":"https://tosijs.net/eslint/"}]}</script>
+  <link rel="icon" href="favicon.svg" />
+<script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
+</head>
+<body>
+  <tosi-doc-system docs="docs.json?v=69f8a846e959" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <article class="doc-content" data-doc="eslint.md">
+<h1 id="tosijseslint-box-check">tosijs/eslint (box check)</h1>
+<!--{ "parent": "entry-points", "order": 3, "description": "tosijs/eslint finds the places where a box is used as if it were its value: if (app.flag), app.name === 'Ada', app.nick ?? 'none'. An ESLint rule, and the same check as a function." }-->
+
+<p><code>tosi()</code> gives you <a href="/xin/#comparing">boxes</a>, and a box is an object, so it is
+always truthy and never <code>===</code> the value it holds. This compiles, and is wrong:</p>
+<pre><code class="language-typescript" data-highlighted><span class="token keyword">if</span> <span class="token punctuation">(</span>app<span class="token punctuation">.</span>isAdmin<span class="token punctuation">)</span> <span class="token function">showAdminTools</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token comment">// always shows them</span>
+</code></pre>
+<p>TypeScript says nothing, because testing an object is legal. <code>tosijs/eslint</code>
+finds these and says what to write instead:</p>
+<blockquote>
+<p><code>app.isAdmin</code> is a box, and a box is always truthy. Test its value:
+<code>app.isAdmin.value</code></p>
+</blockquote>
+<h2 id="with-eslint">With ESLint</h2>
+<p>The rule needs types, so it needs
+<a href="https://typescript-eslint.io/getting-started/typed-linting/">typescript-eslint</a>
+with <code>projectService</code> on:</p>
+<pre><code class="language-typescript" data-highlighted><span class="token comment">// eslint.config.mjs</span>
+<span class="token keyword">import</span> tseslint <span class="token keyword">from</span> <span class="token string">'typescript-eslint'</span>
+<span class="token keyword">import</span> <span class="token punctuation">{</span> tosijs <span class="token punctuation">}</span> <span class="token keyword">from</span> <span class="token string">'tosijs/eslint'</span>
+
+<span class="token keyword">export</span> <span class="token keyword">default</span> tseslint<span class="token punctuation">.</span><span class="token function">config</span><span class="token punctuation">(</span><span class="token punctuation">{</span>
+  files<span class="token operator">:</span> <span class="token punctuation">[</span><span class="token string">'src/**/*.ts'</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+  <span class="token keyword">extends</span><span class="token operator">:</span> <span class="token punctuation">[</span>tseslint<span class="token punctuation">.</span>configs<span class="token punctuation">.</span>base<span class="token punctuation">]</span><span class="token punctuation">,</span>
+  languageOptions<span class="token operator">:</span> <span class="token punctuation">{</span> parserOptions<span class="token operator">:</span> <span class="token punctuation">{</span> projectService<span class="token operator">:</span> <span class="token boolean">true</span> <span class="token punctuation">}</span> <span class="token punctuation">}</span><span class="token punctuation">,</span>
+  plugins<span class="token operator">:</span> <span class="token punctuation">{</span> tosijs <span class="token punctuation">}</span><span class="token punctuation">,</span>
+  rules<span class="token operator">:</span> <span class="token punctuation">{</span> <span class="token string-property property">'tosijs/no-bare-box'</span><span class="token operator">:</span> <span class="token string">'error'</span> <span class="token punctuation">}</span><span class="token punctuation">,</span>
+<span class="token punctuation">}</span><span class="token punctuation">)</span>
+</code></pre>
+<h2 id="without-eslint">Without ESLint</h2>
+<p><code>checkBoxes()</code> is the same check as a function. Give it your TypeScript and a
+program; tosijs doesn&#39;t depend on either.</p>
+<pre><code class="language-typescript" data-highlighted><span class="token comment">// check-boxes.ts</span>
+<span class="token keyword">import</span> ts <span class="token keyword">from</span> <span class="token string">'typescript'</span>
+<span class="token keyword">import</span> <span class="token punctuation">{</span> checkBoxes <span class="token punctuation">}</span> <span class="token keyword">from</span> <span class="token string">'tosijs/eslint'</span>
+
+<span class="token keyword">const</span> <span class="token punctuation">{</span> fileNames<span class="token punctuation">,</span> options <span class="token punctuation">}</span> <span class="token operator">=</span> ts<span class="token punctuation">.</span><span class="token function">getParsedCommandLineOfConfigFile</span><span class="token punctuation">(</span>
+  <span class="token string">'tsconfig.json'</span><span class="token punctuation">,</span>
+  <span class="token punctuation">{</span><span class="token punctuation">}</span><span class="token punctuation">,</span>
+  <span class="token punctuation">{</span> <span class="token operator">...</span>ts<span class="token punctuation">.</span>sys<span class="token punctuation">,</span> onUnRecoverableConfigFileDiagnostic<span class="token operator">:</span> <span class="token builtin">console</span><span class="token punctuation">.</span>error <span class="token punctuation">}</span>
+<span class="token punctuation">)</span><span class="token operator">!</span>
+<span class="token keyword">const</span> program <span class="token operator">=</span> ts<span class="token punctuation">.</span><span class="token function">createProgram</span><span class="token punctuation">(</span>fileNames<span class="token punctuation">,</span> options<span class="token punctuation">)</span>
+
+<span class="token keyword">for</span> <span class="token punctuation">(</span><span class="token keyword">const</span> <span class="token punctuation">{</span> file<span class="token punctuation">,</span> line<span class="token punctuation">,</span> column<span class="token punctuation">,</span> message <span class="token punctuation">}</span> <span class="token keyword">of</span> <span class="token function">checkBoxes</span><span class="token punctuation">(</span>ts<span class="token punctuation">,</span> program<span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token builtin">console</span><span class="token punctuation">.</span><span class="token function">log</span><span class="token punctuation">(</span><span class="token template-string"><span class="token template-punctuation string">`</span><span class="token interpolation"><span class="token interpolation-punctuation punctuation">${</span>file<span class="token interpolation-punctuation punctuation">}</span></span><span class="token string">:</span><span class="token interpolation"><span class="token interpolation-punctuation punctuation">${</span>line<span class="token interpolation-punctuation punctuation">}</span></span><span class="token string">:</span><span class="token interpolation"><span class="token interpolation-punctuation punctuation">${</span>column<span class="token interpolation-punctuation punctuation">}</span></span><span class="token string"> </span><span class="token interpolation"><span class="token interpolation-punctuation punctuation">${</span>message<span class="token interpolation-punctuation punctuation">}</span></span><span class="token template-punctuation string">`</span></span><span class="token punctuation">)</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<p>It checks the program&#39;s own files. Pass an array of source files as a third
+argument to check only those.</p>
+<h2 id="what-it-reports">What it reports</h2>
+<p>Only code whose answer cannot depend on the value, or that throws:</p>
+<table>
+<thead>
+<tr>
+<th>you wrote</th>
+<th>what happens</th>
+<th>write</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>if (app.flag)</code>, <code>!app.flag</code>, <code>app.flag ? a : b</code>, <code>while</code>, <code>Boolean()</code></td>
+<td>always truthy</td>
+<td><code>app.flag.value</code></td>
+</tr>
+<tr>
+<td><code>app.flag &amp;&amp; x</code>, <code>app.name || x</code> (and <code>&amp;&amp;=</code>, <code>||=</code>)</td>
+<td>always truthy</td>
+<td><code>app.flag.value &amp;&amp; x</code></td>
+</tr>
+<tr>
+<td><code>app.nick ?? &#39;none&#39;</code> (and <code>??=</code>)</td>
+<td>never the fallback</td>
+<td><code>app.nick.value ?? &#39;none&#39;</code></td>
+</tr>
+<tr>
+<td><code>app.name === &#39;Ada&#39;</code>, <code>!==</code>, <code>switch (app.name)</code></td>
+<td>never equal</td>
+<td><code>app.name.value === &#39;Ada&#39;</code></td>
+</tr>
+<tr>
+<td><code>app.nick == null</code>, <code>app.a == app.b</code></td>
+<td>never equal</td>
+<td><code>app.nick.value == null</code></td>
+</tr>
+<tr>
+<td><code>typeof app.name === &#39;string&#39;</code></td>
+<td>always <code>&#39;object&#39;</code></td>
+<td><code>typeof app.name.value</code></td>
+</tr>
+<tr>
+<td><code>app.onDone?.()</code></td>
+<td>throws when there is no function</td>
+<td><code>if (app.onDone.value) app.onDone()</code></td>
+</tr>
+</tbody></table>
+<p>These are right, and it leaves them alone:</p>
+<ul>
+<li><code>app.count &gt; 3</code>, <code>app.count + 1</code> and <code>app.count == 5</code>: JavaScript asks the
+box for its value.</li>
+<li><code>typeof app.onDone === &#39;function&#39;</code>: a box holding a function is callable.</li>
+<li><code>app.user?.name</code>: the <code>?.</code> does nothing, and the answer is right without it.</li>
+</ul>
+<h2 id="what-it-cant-see">What it can&#39;t see</h2>
+<ul>
+<li><strong>Anything typed <code>any</code></strong>, and plain JavaScript that isn&#39;t in the program.</li>
+<li><strong>A box returned from a callback</strong>, as in <code>ids.filter((id) =&gt; app.on[id])</code>.</li>
+<li><strong>A value that may or may not be a box</strong> (<code>string | BoxedProxy&lt;string&gt;</code>),
+which can&#39;t be called wrong either way.</li>
+</ul>
+
+  </article>
+  <nav class="doc-nav" aria-label="Documentation">
+  <ul>
+    <li><a class="doc-link" href="./">tosijs</a></li>
+    <li><a class="doc-link" href="start-here/">Start Here</a></li>
+    <li><a class="doc-link" href="Building-Apps/">Building Apps</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-managing-state" aria-label="Managing State"></button><a class="doc-link" href="managing-state/">Managing State</a></div>
+    <ul id="tosi-nav-managing-state">
+      <li><a class="doc-link" href="xin/">The Observer Proxy</a></li>
+      <li><a class="doc-link" href="path-listener/">Path Listener</a></li>
+      <li><a class="doc-link" href="metadata/">Metadata</a></li>
+      <li><a class="doc-link" href="hot-reload/">Hot Reload</a></li>
+      <li><a class="doc-link" href="share/">Cross-Tab State</a></li>
+      <li><a class="doc-link" href="sync/">Network Sync</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-building-the-dom" aria-label="Building the DOM"></button><a class="doc-link" href="building-the-dom/">Building the DOM</a></div>
+    <ul id="tosi-nav-building-the-dom">
+      <li><a class="doc-link" href="elements/">Element Creators</a></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-css" aria-label="CSS"></button><a class="doc-link" href="css/">CSS</a></div>
+      <ul id="tosi-nav-css">
+        <li><a class="doc-link" href="color/">Color</a></li>
+      </ul></li>
+      <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-component" aria-label="Web Components"></button><a class="doc-link" href="component/">Web Components</a></div>
+      <ul id="tosi-nav-component">
+        <li><a class="doc-link" href="blueprint-loader/">Blueprints</a></li>
+        <li><a class="doc-link" href="form-validation/">Form Validation</a></li>
+      </ul></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-binding-to-the-dom" aria-label="Binding to the DOM"></button><a class="doc-link" href="binding-to-the-dom/">Binding to the DOM</a></div>
+    <ul id="tosi-nav-binding-to-the-dom">
+      <li><a class="doc-link" href="bind-vs-observe/">Why bind, and when to use observe</a></li>
+      <li><a class="doc-link" href="bind/">Custom Bindings and Events</a></li>
+      <li><a class="doc-link" href="bindings/">Built-in Bindings</a></li>
+      <li><a class="doc-link" href="list-binding/">Array Bindings</a></li>
+      <li><a class="doc-link" href="declarative-binding/">Bindings in Markup</a></li>
+    </ul></li>
+    <li class="nav-branch -open"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="true" aria-controls="tosi-nav-entry-points" aria-label="Entry Points"></button><a class="doc-link" href="entry-points/">Entry Points</a></div>
+    <ul id="tosi-nav-entry-points">
+      <li><a class="doc-link" href="index-core/">tosijs/core (slim entry)</a></li>
+      <li><a class="doc-link" href="index-state/">tosijs/state (DOM-free)</a></li>
+      <li><a class="doc-link current" href="eslint/" aria-current="page">tosijs/eslint (box check)</a></li>
+    </ul></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-utilities" aria-label="Utilities"></button><a class="doc-link" href="utilities/">Utilities</a></div>
+    <ul id="tosi-nav-utilities">
+      <li><a class="doc-link" href="more-math/">More Math</a></li>
+      <li><a class="doc-link" href="throttle/">Throttle &amp; Debounce</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="React/">React and tosijs</a></li>
+    <li><a class="doc-link" href="Angular/">Angular and tosijs</a></li>
+    <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-one-user-interface" aria-label="One User Interface"></button><a class="doc-link" href="one-user-interface/">One User Interface</a></div>
+    <ul id="tosi-nav-one-user-interface">
+      <li><a class="doc-link" href="derived-surface/">The Derived Surface</a></li>
+      <li><a class="doc-link" href="agent-surface/">The Agent Surface</a></li>
+      <li><a class="doc-link" href="trust-and-transports/">Trust &amp; Transports</a></li>
+      <li><a class="doc-link" href="headless-embodiment/">Headless Embodiment</a></li>
+      <li><a class="doc-link" href="plan-and-prior-art/">Plan &amp; Prior Art</a></li>
+      <li><a class="doc-link" href="audit/">Accessibility Audit</a></li>
+      <li><a class="doc-link" href="agent/">Agent API Reference</a></li>
+      <li><a class="doc-link" href="contract/">Contract Harness</a></li>
+      <li><a class="doc-link" href="contract-check/">Contract Validation</a></li>
+      <li><a class="doc-link" href="schematic/">schematic (EXPERIMENTAL)</a></li>
+      <li><a class="doc-link" href="index-agent/">tosijs/agent</a></li>
+      <li><a class="doc-link" href="webmcp/">WebMCP</a></li>
+    </ul></li>
+    <li><a class="doc-link" href="Migration/">Upgrading and Migration</a></li>
+    <li><a class="doc-link" href="development/">Development</a></li>
+    <li><a class="doc-link" href="history/">tosijs history</a></li>
+  </ul>
+  </nav>
+  <ul class="doc-navbar">
+    <li><a href="https://ui.tosijs.net" data-icon="tosi">tosijs-ui</a></li>
+    <li><a href="https://discord.com/invite/ramJ9rgky5" data-icon="discord">discord</a></li>
+    <li><a href="https://loewald.com" data-icon="blog">blog</a></li>
+    <li><a href="https://github.com/tonioloewald/tosijs" data-icon="github">github</a></li>
+    <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
+  </ul>
+  </tosi-doc-system>
+  <script src="iife.js?v=65b3a1d750df"></script>
+</body>
+</html>

@@ -12,6 +12,7 @@ import { existsSync } from 'node:fs'
 import { $ } from 'bun'
 import {
   BUNDLES,
+  exportTargets,
   BundleSpec,
   RETIRED_ENTRY,
   RETIRED_SOURCE,
@@ -289,7 +290,7 @@ async function buildLibrary(full = true) {
       entrypoints: [bundle.entry],
       format: bundle.format,
       outdir: DIST,
-      target: 'browser',
+      target: bundle.target ?? 'browser',
       sourcemap: 'linked',
       minify: MINIFY,
       naming: bundle.naming,
@@ -692,28 +693,18 @@ async function buildLibrary(full = true) {
   if (full) {
     const pkgJson = JSON.parse(await Bun.file('package.json').text())
     const missingTargets: string[] = []
-    for (const [subpath, entry] of Object.entries(
-      pkgJson.exports as Record<string, any>
-    )) {
-      for (const [condition, target] of Object.entries(
-        entry as Record<string, string>
-      )) {
-        if (condition === 'types' || typeof target !== 'string') continue
-        if (!target.endsWith('.js')) continue
-        const file = target.replace(/^\.\//, '')
-        if (!existsSync(file)) {
-          missingTargets.push(`${subpath} (${condition}) -> ${target}`)
-        } else if (
-          (await $`git ls-files --error-unmatch ${file}`.nothrow().quiet())
-            .exitCode !== 0
-        ) {
-          // ON DISK IS NOT IN THE COMMIT — dist/ is committed in this repo,
-          // so an untracked bundle is missing from the release even though
-          // every filesystem check passes. See check-publish-tag.ts.
-          missingTargets.push(
-            `${subpath} (${condition}) -> ${target} [untracked]`
-          )
-        }
+    for (const { subpath, condition, file } of exportTargets(pkgJson.exports)) {
+      const missing = `${subpath} (${condition}) -> ${file}`
+      if (!existsSync(file)) {
+        missingTargets.push(missing)
+      } else if (
+        (await $`git ls-files --error-unmatch ${file}`.nothrow().quiet())
+          .exitCode !== 0
+      ) {
+        // ON DISK IS NOT IN THE COMMIT — dist/ is committed in this repo,
+        // so an untracked bundle is missing from the release even though
+        // every filesystem check passes. See check-publish-tag.ts.
+        missingTargets.push(`${missing} [untracked]`)
       }
     }
     if (missingTargets.length > 0) {

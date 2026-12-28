@@ -15,6 +15,13 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
 
 ### Added
 
+- **`tosijs/eslint` finds a box used as if it were its value.** `if (app.flag)`,
+  `app.name === 'Ada'` and `app.nick ?? 'none'` compile and never look at the
+  value, because a box is an object. An ESLint rule, `tosijs/no-bare-box`,
+  reports them and says what to write; `checkBoxes(ts, program)` is the same
+  check for a project without ESLint. It adds nothing to your app, and tosijs
+  still has no dependencies.
+  [How to set it up](https://tosijs.net/eslint/) (#5973).
 - **A virtual list has `data-anchor="none"` on its container**, so a page
   that does its own scroll anchoring can tell not to pick one of its rows.
   iOS's WebKit has no `overflow-anchor` and drops the style, which left

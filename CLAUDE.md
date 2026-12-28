@@ -50,6 +50,9 @@ The build entry is `bin/site.ts`, a thin wrapper around the reusable doc-site sy
 - `dist/main.js` — CommonJS
 - `dist/core.js` — `tosijs/core` (no blueprints, share/sync, hotReload, agent)
 - `dist/state.js` — `tosijs/state`, the DOM-free layer (tosijs#18)
+- `dist/box-check.mjs` — `tosijs/eslint`: finds a box used as its value
+  (`src/box-check.ts`; an ESLint rule around a plain function). A build-time
+  tool that takes the caller's `typescript`; nothing else imports it
 - `dist/cli.mjs` — the scaffolder (`.mjs` so node runs it as ESM without
   forcing `"type": "module"` on main.js's CJS consumers)
 - `dist/retired.js` — what `tosijs/debug` and `tosijs/safe` resolve to until
@@ -275,7 +278,8 @@ would carry its own copy of the registry):
 - `index.ts` (everything) · `index-core-exports.ts` (the shared surface) ·
   `index-browser.ts` (IIFE/CDN — omits the agent surface) ·
   `index-core.ts` (`tosijs/core`) · `index-state.ts` (`tosijs/state`,
-  DOM-free) · `index-agent.ts` (`tosijs/agent`, types only)
+  DOM-free) · `index-agent.ts` (`tosijs/agent`, types only) ·
+  `box-check.ts` (`tosijs/eslint`)
 
 ### Dual Proxy System (`xin` vs `boxed`)
 

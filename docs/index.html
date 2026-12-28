@@ -36,12 +36,12 @@
   <meta property="og:description" content="tosijs lets you create and update the DOM, and manage state, simply and expressively, using a path-observer model. Small enough to read in an afternoon, with a DOM-free state layer. Proxy-based observers, no JSX, no virtual DOM, no build magic." />
   <meta property="og:url" content="https://tosijs.net/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"tosijs","url":"https://tosijs.net/","description":"tosijs lets you create and update the DOM, and manage state, simply and expressively, using a path-observer model. Small enough to read in an afternoon, with a DOM-free state layer. Proxy-based observers, no JSX, no virtual DOM, no build magic.","inLanguage":"en","dateModified":"2026-12-27T20:49:26+02:00"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"tosijs","url":"https://tosijs.net/","description":"tosijs lets you create and update the DOM, and manage state, simply and expressively, using a path-observer model. Small enough to read in an afternoon, with a DOM-free state layer. Proxy-based observers, no JSX, no virtual DOM, no build magic.","inLanguage":"en","dateModified":"2026-12-28T10:51:22.282Z"}</script>
   <link rel="icon" href="favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="docs.json?v=1af2ddbfd0cb" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="docs.json?v=69f8a846e959" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="README.md">
 <h1 id="tosijs">tosijs</h1>
 <!--{ "pin": "top", "order": 1, "description": "tosijs lets you create and update the DOM, and manage state, simply and expressively, using a path-observer model. Small enough to read in an afternoon, with a DOM-free state layer. Proxy-based observers, no JSX, no virtual DOM, no build magic." }-->
@@ -281,6 +281,11 @@ and are natively supported by all modern browsers.</p>
 <td><code>tosijs/state</code></td>
 <td>the <strong>DOM-free</strong> state layer: <code>tosi</code>, <code>observe</code>, <code>touch</code>, paths</td>
 <td><!--gz:state.js-->~19 kB<!--/gz--></td>
+</tr>
+<tr>
+<td><a href="https://tosijs.net/eslint/"><code>tosijs/eslint</code></a></td>
+<td>a build tool, not app code: an ESLint rule (or a function) that finds a box used as its value, <code>if (app.flag)</code></td>
+<td>—</td>
 </tr>
 <tr>
 <td><code>&lt;script src=…&gt;</code> (IIFE)</td>
@@ -597,6 +602,7 @@ and relicenses to Apache-2.0. Developed with <a href="https://bun.sh/">bun</a>; 
     <ul id="tosi-nav-entry-points">
       <li><a class="doc-link" href="index-core/">tosijs/core (slim entry)</a></li>
       <li><a class="doc-link" href="index-state/">tosijs/state (DOM-free)</a></li>
+      <li><a class="doc-link" href="eslint/">tosijs/eslint (box check)</a></li>
     </ul></li>
     <li class="nav-branch"><div class="nav-branch-head"><button type="button" class="nav-toggle" aria-expanded="false" aria-controls="tosi-nav-utilities" aria-label="Utilities"></button><a class="doc-link" href="utilities/">Utilities</a></div>
     <ul id="tosi-nav-utilities">

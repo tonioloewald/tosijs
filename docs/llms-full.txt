@@ -251,6 +251,7 @@ and are natively supported by all modern browsers.
 | `tosijs/agent`          | the agent surface, schematic renderer, audit and contract harnesses (**same file**, narrower types) — **EXPERIMENTAL**   | —                                   |
 | `tosijs/core`           | no blueprint loader, no `share`/`sync`/`hotReload`, no agent surface                                                     | <!--gz:core.js-->~28 kB<!--/gz-->   |
 | `tosijs/state`          | the **DOM-free** state layer: `tosi`, `observe`, `touch`, paths                                                          | <!--gz:state.js-->~19 kB<!--/gz-->  |
+| [`tosijs/eslint`](https://tosijs.net/eslint/) | a build tool, not app code: an ESLint rule (or a function) that finds a box used as its value, `if (app.flag)`       | —                                   |
 | `<script src=…>` (IIFE) | registers `<tosi-blueprint>` so components load **from markup**; it sets no global, so for the API in a page use a module script (above) | <!--gz:index.js-->~31 kB<!--/gz-->  |
 
 `tosijs/agent` resolves to the same file as `tosijs` **on purpose**: a
@@ -1130,7 +1131,8 @@ can bind `request.seller.name` whether or not this request has a `seller`.
 
 A missing path still gives you a proxy, and a proxy is always truthy, so ask
 whether the data is there with `.value`: `request.seller.value == null`, not
-`!request.seller`.
+`!request.seller`. TypeScript accepts either, so add the
+[`tosijs/eslint`](/eslint/) rule, which reports the second.
 
 Writing works the same way, with a warning. A write through a missing record
 (`request.seller.name.value = 'Ada'`, or typing into an input bound to it)
@@ -2059,7 +2061,8 @@ The same goes for truthiness. A box is an object, so it is always truthy,
 including a box for a path that is missing at any depth (since 1.11.1):
 `if (box.order.seller)` is true whether or not there is a seller, and
 `box.order.seller ?? 'none'` never gives `'none'`. Test the value:
-`box.order.seller.value ?? 'none'`.
+`box.order.seller.value ?? 'none'`. TypeScript allows all of these, so
+[`tosijs/eslint`](/eslint/) finds them for you.
 
 ## The `.tosi` accessor
 
@@ -8137,6 +8140,7 @@ Source: https://tosijs.net/declarative-binding/
 | [`tosijs/core`](/index-core/) | You want the smallest bundle with the DOM features and do not use blueprints, `share`/`sync`, `hotReload` or the agent surface. |
 | [`tosijs/state`](/index-state/) | You want only the state layer, with no DOM: Node, workers, server rendering, tests. |
 | [`tosijs/agent`](/index-agent/) | You want the agent surface with a narrower set of types. It is the same file as `tosijs`. |
+| [`tosijs/eslint`](/eslint/) | You want your linter or build to find boxes used as if they were values, such as `if (app.flag)`. It is a tool, not part of your app. |
 | `<script src=…>` | You want to load components from markup with `<tosi-blueprint>` and no build step. It sets no global. |
 
 The size of each, measured by the build, is in the
@@ -8152,6 +8156,7 @@ To use the API in a page with no build step, import the module from a CDN:
 <!-- toc -->
 - [tosijs/core (slim entry)](/index-core/)
 - [tosijs/state (DOM-free)](/index-state/)
+- [tosijs/eslint (box check)](/eslint/)
 <!-- /toc -->
 
 Source: https://tosijs.net/entry-points/
@@ -8215,6 +8220,97 @@ bound for them to update.
 > DOM-free API).
 
 Source: https://tosijs.net/index-state/
+
+---
+
+# tosijs/eslint (box check)
+`tosi()` gives you [boxes](/xin/#comparing), and a box is an object, so it is
+always truthy and never `===` the value it holds. This compiles, and is wrong:
+
+```typescript
+if (app.isAdmin) showAdminTools() // always shows them
+```
+
+TypeScript says nothing, because testing an object is legal. `tosijs/eslint`
+finds these and says what to write instead:
+
+> `app.isAdmin` is a box, and a box is always truthy. Test its value:
+> `app.isAdmin.value`
+
+## With ESLint
+
+The rule needs types, so it needs
+[typescript-eslint](https://typescript-eslint.io/getting-started/typed-linting/)
+with `projectService` on:
+
+```typescript
+// eslint.config.mjs
+import tseslint from 'typescript-eslint'
+import { tosijs } from 'tosijs/eslint'
+
+export default tseslint.config({
+  files: ['src/**/*.ts'],
+  extends: [tseslint.configs.base],
+  languageOptions: { parserOptions: { projectService: true } },
+  plugins: { tosijs },
+  rules: { 'tosijs/no-bare-box': 'error' },
+})
+```
+
+## Without ESLint
+
+`checkBoxes()` is the same check as a function. Give it your TypeScript and a
+program; tosijs doesn't depend on either.
+
+```typescript
+// check-boxes.ts
+import ts from 'typescript'
+import { checkBoxes } from 'tosijs/eslint'
+
+const { fileNames, options } = ts.getParsedCommandLineOfConfigFile(
+  'tsconfig.json',
+  {},
+  { ...ts.sys, onUnRecoverableConfigFileDiagnostic: console.error }
+)!
+const program = ts.createProgram(fileNames, options)
+
+for (const { file, line, column, message } of checkBoxes(ts, program)) {
+  console.log(`${file}:${line}:${column} ${message}`)
+}
+```
+
+It checks the program's own files. Pass an array of source files as a third
+argument to check only those.
+
+## What it reports
+
+Only code whose answer cannot depend on the value, or that throws:
+
+| you wrote | what happens | write |
+| --- | --- | --- |
+| `if (app.flag)`, `!app.flag`, `app.flag ? a : b`, `while`, `Boolean()` | always truthy | `app.flag.value` |
+| `app.flag && x`, `app.name \|\| x` (and `&&=`, `\|\|=`) | always truthy | `app.flag.value && x` |
+| `app.nick ?? 'none'` (and `??=`) | never the fallback | `app.nick.value ?? 'none'` |
+| `app.name === 'Ada'`, `!==`, `switch (app.name)` | never equal | `app.name.value === 'Ada'` |
+| `app.nick == null`, `app.a == app.b` | never equal | `app.nick.value == null` |
+| `typeof app.name === 'string'` | always `'object'` | `typeof app.name.value` |
+| `app.onDone?.()` | throws when there is no function | `if (app.onDone.value) app.onDone()` |
+
+These are right, and it leaves them alone:
+
+- `app.count > 3`, `app.count + 1` and `app.count == 5`: JavaScript asks the
+  box for its value.
+- `typeof app.onDone === 'function'`: a box holding a function is callable.
+- `app.user?.name`: the `?.` does nothing, and the answer is right without it.
+
+## What it can't see
+
+- **Anything typed `any`**, and plain JavaScript that isn't in the program.
+- **A box returned from a callback**, as in `ids.filter((id) => app.on[id])`.
+- **A value that may or may not be a box** (`string | BoxedProxy<string>`),
+  which can't be called wrong either way.
+
+Source: https://tosijs.net/eslint/
 
 ---
 
