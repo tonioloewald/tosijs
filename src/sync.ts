@@ -164,10 +164,9 @@ The returned `disconnect()` removes all observers and calls
 import { registry } from './registry'
 import { getByPath } from './by-path'
 import { observe, unobserve, extendsPath } from './path-listener'
-import { tosiPath } from './metadata'
 import { throttle } from './throttle'
 import type { Listener } from './path-listener'
-import { findRoot, inboundTracker } from './inbound'
+import { findRoot, inboundTracker, rootPath } from './inbound'
 
 export interface SyncMessage {
   path: string
@@ -190,14 +189,6 @@ export interface SyncOptions {
   throttleInterval?: number
 }
 
-// --- Inbound deltas (inbound.ts, shared with share.ts; this channel has its own tracker) ---
-
-const tracker = inboundTracker()
-
-function applyInbound(path: string, value: any): void {
-  tracker.apply(path, value)
-}
-
 export async function sync(
   transport: SyncTransport,
   options: SyncOptions,
@@ -206,6 +197,9 @@ export async function sync(
   const syncedPaths = new Set<string>()
   const outboundBatch: SyncMessage[] = []
   const activeListeners: Listener[] = []
+  // This CONNECTION's own. All of them shared one, so a delta that arrived on
+  // one was taken for an echo by the others, and never sent on (#5448)
+  const tracker = inboundTracker()
   const interval = options.throttleInterval ?? 100
 
   await transport.connect()
@@ -233,27 +227,23 @@ export async function sync(
   transport.onReceive((messages: SyncMessage[]) => {
     for (const msg of messages) {
       if (findRoot(syncedPaths, msg.path) === undefined) continue
-      applyInbound(msg.path, msg.value)
+      tracker.apply(msg.path, msg.value)
     }
   })
 
   // Register outbound observers for each proxy/path
   for (const proxy of proxies) {
-    const path = typeof proxy === 'string' ? proxy : tosiPath(proxy)
-    if (path === undefined) {
-      throw new Error(
-        'sync() requires boxed proxies or string paths. Got a non-proxy value.'
-      )
-    }
+    const path = rootPath(proxy, 'sync')
 
     syncedPaths.add(path)
 
     const listener = observe(
       (changedPath: string) => extendsPath(path, changedPath),
       (changedPath: string) => {
-        if (tracker.isInbound(changedPath)) return
-        if (findRoot(syncedPaths, changedPath) === undefined) return
-
+        // (none are left once disconnect() has run, which another observer of
+        // this same change may have called)
+        if (activeListeners.length === 0 || tracker.isInbound(changedPath))
+          return
         const value = getByPath(registry, changedPath)
         outboundBatch.push({ path: changedPath, value })
         flushOutbound()
@@ -264,10 +254,7 @@ export async function sync(
 
   return {
     disconnect() {
-      for (const listener of activeListeners) {
-        unobserve(listener)
-      }
-      activeListeners.length = 0
+      activeListeners.splice(0).forEach((listener) => unobserve(listener))
       syncedPaths.clear()
       outboundBatch.length = 0
       transport.disconnect()

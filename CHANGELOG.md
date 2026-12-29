@@ -9,7 +9,7 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
 ## [Unreleased]
 
 Follow-ups to an outside audit of the 1.11.1 code (#5442, #5447, #5449,
-#5450) and to 1.11.1's own review. Nine change what you get, towards what
+#5450) and to 1.11.1's own review. Eleven change what you get, towards what
 the docs promise (marked Breaking), and two change what TypeScript accepts; the
 [Migration guide](https://tosijs.net/Migration/) has what to check.
 
@@ -83,6 +83,25 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
 - **`for…of` over an array box you held from before the array existed gives
   proxied rows**, as a fresh read does. It gave raw ones, whose changes
   nothing heard (#5390).
+- **Breaking: a list that isn't virtual adds nothing but its rows.** It put two
+  empty `.virtual-list-padding` elements around them, which in a grid or a flex
+  container took a cell each and a gap, and made `:first-child` match nothing
+  useful. A header or footer around a list in SVG stays where you put it, too
+  (#5280).
+- **Breaking: items in a virtual list have ARIA that is allowed there.** They
+  were `listitem`s with `aria-rowindex`, in a list with `aria-rowcount`, and axe
+  failed every one. Now a list's items have `aria-posinset` and
+  `aria-setsize`; in a container you made a `grid`, `table` or `treegrid` they
+  are `row`s with `aria-rowindex`. A `role` in your template is kept (#3638).
+- **`list.tosi.as(total)` runs when a row changes.** Editing an item in place
+  left a total or a count of done items as it was. It runs once however many
+  rows changed together (#5281).
+- **`bind(element, '^.name', …)` works on an element in a row that is already
+  there**, and so does inserting a bound element into one. It said the element
+  was not part of a list. A `.tosi.as()` that mixes a row's path with another
+  resolves there as well (#5444).
+- **Two `sync()` connections no longer silence each other.** A change that
+  arrived on one was taken for an echo by the other and never sent on (#5448).
 - **Breaking: a contract `type` list naming no type refuses every value.**
   `type: []` and `type: [1]` dropped their non-string entries and then
   checked nothing, so they accepted everything; a misspelt string type

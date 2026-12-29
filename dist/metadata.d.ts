@@ -52,6 +52,10 @@ export declare const getListInstance: (element: Element) => {
     element: Element;
     item: any;
 } | undefined;
+/** The item path of each row a list binding made: `list[id=a]`, or `list[2]`. */
+export declare const rowPaths: WeakMap<Element, string>;
+/** The item path of the list row `element` is in, if it is in one. */
+export declare const rowPathOf: (element: Element) => string | undefined;
 /**
  * Register an idPath for an array path. Called by ListBinding when a list
  * binding with an idPath is created.
@@ -129,17 +133,22 @@ export interface DataBinding<T extends Element = Element> {
         paths: string[];
         transform: (...inputs: any[]) => any;
         lastInputs?: any[];
+        /** the round of updates in which it last ran for a change below an input */
+        round?: number;
     };
 }
 export type DataBindings = DataBinding[];
-/** rewrite a take's relative paths against a list row's path — idempotent */
 /**
  * `path` with the prefix `from` swapped for `to`: `^.name` resolved against a
  * row, or a row's `list[2].name` moved to `list[1]` (#5620). A `from` ending
  * in `]` cannot match a longer index (`list[2]` is not a prefix of `list[20]`)
  */
 export declare const repoint: (path: string, from: string, to: string) => string;
-export declare const resolveTakePaths: (dataBinding: DataBinding, itemPath: string, from?: string) => void;
+/**
+ * Point a binding at a row: its own path, and every path of its take(), which
+ * may be relative when the binding's own is not. Idempotent.
+ */
+export declare const pointBinding: (dataBinding: DataBinding, itemPath: string, from?: string) => void;
 /**
  * Apply one data binding to an element: plain bindings get the value at
  * `path`; take bindings read ALL their input paths, memo them per element,

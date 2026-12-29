@@ -21,6 +21,8 @@ import { PathTestFunction, ObserverCallbackFunction, TosiTouchableType } from '.
  */
 export declare const OBSERVER_SHOULD_BE_REMOVED: unique symbol;
 export declare const listeners: Listener[];
+/** Counts rounds of updates, for work that need be done once in each. */
+export declare const currentRound: () => number;
 /**
  * The id-path touches a touch of `path` adds, when `path` names an array item
  * by index: `list[3].name` also touches `list[id=17].name` for each idPath a

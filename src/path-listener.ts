@@ -195,6 +195,9 @@ export const OBSERVER_SHOULD_BE_REMOVED = Symbol('observer should be removed')
 export const listeners: Listener[] = [] // { path_string_or_test, callback }
 const touchedPaths: string[] = []
 let updateTriggered: number | boolean = false
+let round = 0
+/** Counts rounds of updates, for work that need be done once in each. */
+export const currentRound = (): number => round
 let updatePromise: Promise<undefined>
 let resolveUpdate: AnyFunction | undefined
 
@@ -305,6 +308,7 @@ const update = (): void => {
   if (settings.perf) {
     console.time('xin async update')
   }
+  round++
   const paths = Array.from(touchedPaths)
   touchedPaths.length = 0
   updateTriggered = false

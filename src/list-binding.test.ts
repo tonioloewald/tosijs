@@ -2,6 +2,8 @@ import { test, expect, describe } from 'bun:test'
 import { xin, updates } from './xin'
 import { tosi } from './xin-proxy'
 import { elements, svgElements } from './elements'
+import { bind, touchElement } from './bind'
+import { bindings } from './bindings'
 import {
   ListBinding,
   getListBinding,
@@ -587,7 +589,7 @@ describe('list binding element reuse with idPath on array replacement', () => {
 })
 
 describe('virtual list aria attributes', () => {
-  test('container has aria-rowcount and items have aria-rowindex', () => {
+  test('each item says where it is in the list, and how long that is (#3638)', () => {
     document.body.textContent = ''
 
     const items = Array.from({ length: 50 }, (_, i) => ({
@@ -608,17 +610,70 @@ describe('virtual list aria attributes', () => {
     })
     lb.update(proxiedArray)
 
-    expect(container.getAttribute('aria-rowcount')).toBe('50')
     expect(container.getAttribute('role')).toBe('list')
+    // not allowed on a list
+    expect(container.hasAttribute('aria-rowcount')).toBe(false)
 
     const rendered = Array.from(container.children).filter(
       (c) => !c.classList.contains('virtual-list-padding')
     )
-    // First rendered item should have aria-rowindex="1" (1-based)
-    expect(rendered[0].getAttribute('aria-rowindex')).toBe('1')
-    expect(rendered[0].getAttribute('role')).toBe('listitem')
-    // Second item
-    expect(rendered[1].getAttribute('aria-rowindex')).toBe('2')
+    expect(
+      rendered
+        .slice(0, 2)
+        .map((row) =>
+          ['role', 'aria-posinset', 'aria-setsize', 'aria-rowindex'].map(
+            (name) => row.getAttribute(name)
+          )
+        )
+    ).toEqual([
+      ['listitem', '1', '50', null],
+      ['listitem', '2', '50', null],
+    ])
+    lb.update((proxiedArray as any).slice(0, 40))
+    expect(rendered[0].getAttribute('aria-setsize')).toBe('40')
+  })
+
+  test('in a grid, a table or a treegrid an item is a row (#3638)', () => {
+    const { div, template } = elements
+    tosi({
+      ariaRows: { items: Array.from({ length: 9 }, (_, id) => ({ id })) },
+    })
+    const items = xin['ariaRows.items'] as any[]
+    for (const role of ['grid', 'table', 'treegrid']) {
+      const container = div({ role }, template(div({ bindText: '^.id' })))
+      document.body.append(container)
+      new ListBinding(container, items, {
+        idPath: 'id',
+        virtual: { height: 30 },
+      }).update(items)
+      const row = container.querySelector('[aria-rowindex]')!
+      expect([
+        container.getAttribute('aria-rowcount'),
+        row.getAttribute('role'),
+        row.getAttribute('aria-rowindex'),
+        row.hasAttribute('aria-posinset'),
+      ]).toEqual(['9', 'row', '1', false])
+      container.remove()
+    }
+  })
+
+  test("the template's own role is kept (#3638)", () => {
+    const { div, template } = elements
+    tosi({ ariaOwn: { items: [{ id: 1 }] } })
+    const items = xin['ariaOwn.items'] as any[]
+    const container = div(
+      { role: 'listbox' },
+      template(div({ role: 'option', bindText: '^.id' }))
+    )
+    document.body.append(container)
+    new ListBinding(container, items, {
+      idPath: 'id',
+      virtual: { height: 30 },
+    }).update(items)
+    expect(
+      container.querySelector('[aria-setsize]')!.getAttribute('role')
+    ).toBe('option')
+    container.remove()
   })
 
   test('padding elements have aria-hidden and role=presentation', () => {
@@ -645,7 +700,7 @@ describe('virtual list aria attributes', () => {
     }
   })
 
-  test('aria-rowindex updates when slice shifts', () => {
+  test('aria-posinset updates when slice shifts', () => {
     document.body.textContent = ''
 
     const items = Array.from({ length: 100 }, (_, i) => ({
@@ -682,8 +737,8 @@ describe('virtual list aria attributes', () => {
     const rendered = Array.from(container.children).filter(
       (c) => !c.classList.contains('virtual-list-padding')
     )
-    // First rendered item should now be ~item 20 (600/30), aria-rowindex = 21
-    const firstIndex = parseInt(rendered[0].getAttribute('aria-rowindex')!)
+    // First rendered item should now be ~item 20 (600/30), aria-posinset = 21
+    const firstIndex = parseInt(rendered[0].getAttribute('aria-posinset')!)
     expect(firstIndex).toBeGreaterThan(1)
   })
 
@@ -1172,13 +1227,13 @@ describe('itemsPerRow grid layout', () => {
     const lb = new ListBinding(container, proxiedArray, {})
     lb.update(proxiedArray)
 
-    // 1 header + 3 scalar items + 2 padding = 6
-    expect(container.children.length).toBe(6)
+    // 1 header + 3 scalar items, and nothing of the list's own (#5280)
+    expect(container.children.length).toBe(4)
     expect(container.contains(header)).toBe(true)
 
     // Update again — should not duplicate scalars
     lb.update(proxiedArray)
-    expect(container.children.length).toBe(6)
+    expect(container.children.length).toBe(4)
     expect(container.contains(header)).toBe(true)
   })
 })
@@ -1623,5 +1678,161 @@ describe('a list of objects with no idPath follows its rows when they move (#562
     await updates()
     expect(shown(el)).toBe('z,c,b,A')
     el.remove()
+  })
+})
+
+describe('a list that is not virtual adds nothing but its rows (#5280)', () => {
+  const { div, template } = elements
+  const texts = (el: Element) => Array.from(el.children, (c) => c.textContent)
+
+  test('between what comes before the template and what comes after', async () => {
+    const { bare } = tosi({ bare: { rows: [{ id: 'a' }, { id: 'b' }] } })
+    const list = div(
+      { bindList: { value: bare.rows, idPath: 'id' } },
+      div('before'),
+      template(div({ bindText: '^.id' })),
+      div('after')
+    )
+    document.body.append(list)
+    await updates()
+    expect(texts(list)).toEqual(['before', 'a', 'b', 'after'])
+    const [, a, b] = Array.from(list.children)
+    bare.rows.splice(1, 0, { id: 'c' })
+    await updates()
+    expect(texts(list)).toEqual(['before', 'a', 'c', 'b', 'after'])
+    // the rows that stayed were not touched
+    expect([list.children[1], list.children[3]]).toEqual([a, b])
+    bare.rows.value = []
+    await updates()
+    expect(texts(list)).toEqual(['before', 'after'])
+    bare.rows.push({ id: 'd' })
+    await updates()
+    expect(texts(list)).toEqual(['before', 'd', 'after'])
+    list.remove()
+  })
+
+  test('in SVG too, where rows used to be put after everything', async () => {
+    const { bareSvg } = tosi({ bareSvg: { rows: [{ id: 'a' }, { id: 'b' }] } })
+    const { g, text, title } = svgElements
+    const group = g(
+      title('before'),
+      elements.template(text({ bindText: '^.id' })),
+      text('after')
+    )
+    bind(group, bareSvg.rows, bindings.list, { idPath: 'id' })
+    document.body.append(group)
+    await updates()
+    expect(texts(group)).toEqual(['before', 'a', 'b', 'after'])
+    group.remove()
+  })
+})
+
+describe('a take() of a list is about its rows (#5281)', () => {
+  const { div } = elements
+
+  test('it runs again when a row changes, once for a round of changes', async () => {
+    const { bill } = tosi({
+      bill: {
+        rows: Array.from({ length: 5 }, (_, id) => ({ id: `r${id}`, n: 1 })),
+        rate: 2,
+        other: 0,
+      },
+    })
+    let runs = 0
+    const total = div({
+      textContent: bill.rows.tosi.as(bill.rate, (rows: any[], rate: number) => {
+        runs++
+        return rows.reduce((sum, row) => sum + row.n, 0) * rate
+      }),
+    })
+    document.body.append(total)
+    await updates()
+    expect(total.textContent).toBe('10')
+
+    runs = 0
+    bill.rows[0].n.value = 10
+    await updates()
+    expect([total.textContent, runs]).toEqual(['28', 1])
+
+    // by id, which is what a field in a list row writes
+    runs = 0
+    ;(xin as any)['bill.rows[id=r1].n'] = 0
+    await updates()
+    expect([total.textContent, runs]).toEqual(['26', 1])
+
+    // not once for each row
+    runs = 0
+    for (const row of bill.rows as any) row.n.value = 3
+    await updates()
+    expect([total.textContent, runs]).toEqual(['30', 1])
+
+    runs = 0
+    bill.other.value = 1
+    await updates()
+    expect(runs).toBe(0)
+
+    // and what it missed while it was out of the page
+    total.remove()
+    bill.rows[0].n.value = 4
+    await updates()
+    expect(total.textContent).toBe('30')
+    document.body.append(total)
+    touchElement(total)
+    expect(total.textContent).toBe('32')
+    total.remove()
+  })
+})
+
+describe('a binding added to a row that is already there (#5444)', () => {
+  const { div, span, template } = elements
+
+  test('finds its row, by id or by index, and a take() with a path of each kind', async () => {
+    const warn = console.warn
+    const said: string[] = []
+    console.warn = (...args: any[]) => said.push(args.map(String).join(' '))
+    try {
+      for (const idPath of ['id', undefined]) {
+        const name = `late${idPath ?? 'Index'}`
+        const app = tosi({
+          [name]: {
+            unit: 'kg',
+            rows: [
+              { id: 'a', n: 1 },
+              { id: 'b', n: 2 },
+            ],
+          },
+        })[name] as any
+        const list = div(
+          { bindList: { value: app.rows, idPath } },
+          template(div(span({ bindText: '^.id' })))
+        )
+        document.body.append(list)
+        await updates()
+        const row = list.children[1]
+        const now = span()
+        const inserted = span({ bindText: '^.n' })
+        const both = span({
+          textContent: app.unit.tosi.as(
+            '^.n',
+            (unit: string, n: number) => n + unit
+          ),
+        })
+        row.append(now, inserted, both)
+        bind(now, '^.n', bindings.text)
+        await updates()
+        const read = () =>
+          Array.from(row.children, (child) => child.textContent)
+        // Happy DOM's observer is unreliable; the page's hydrates these
+        for (const el of [inserted, both]) touchElement(el)
+        expect([name, read()]).toEqual([name, ['b', '2', '2', '2kg']])
+        app.rows[1].n.value = 5
+        await updates()
+        expect([name, read()]).toEqual([name, ['b', '5', '5', '5kg']])
+        list.remove()
+      }
+    } finally {
+      console.warn = warn
+    }
+    expect(said).toEqual([])
   })
 })

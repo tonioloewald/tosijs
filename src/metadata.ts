@@ -195,6 +195,15 @@ export const getListInstance = (
   return item ? { element, item } : undefined
 }
 
+/** The item path of each row a list binding made: `list[id=a]`, or `list[2]`. */
+export const rowPaths = new WeakMap<Element, string>()
+
+/** The item path of the list row `element` is in, if it is in one. */
+export const rowPathOf = (element: Element): string | undefined => {
+  const row = getListInstance(element)
+  return row && rowPaths.get(row.element)
+}
+
 /**
  * Registry mapping array paths to their registered idPaths.
  * Used to synthesize id-path touch events when index-based paths are touched.
@@ -354,12 +363,13 @@ export interface DataBinding<T extends Element = Element> {
     paths: string[]
     transform: (...inputs: any[]) => any
     lastInputs?: any[]
+    /** the round of updates in which it last ran for a change below an input */
+    round?: number
   }
 }
 
 export type DataBindings = DataBinding[]
 
-/** rewrite a take's relative paths against a list row's path — idempotent */
 /**
  * `path` with the prefix `from` swapped for `to`: `^.name` resolved against a
  * row, or a row's `list[2].name` moved to `list[1]` (#5620). A `from` ending
@@ -368,14 +378,19 @@ export type DataBindings = DataBinding[]
 export const repoint = (path: string, from: string, to: string): string =>
   path.startsWith(from) ? to + path.substring(from.length) : path
 
-export const resolveTakePaths = (
+/**
+ * Point a binding at a row: its own path, and every path of its take(), which
+ * may be relative when the binding's own is not. Idempotent.
+ */
+export const pointBinding = (
   dataBinding: DataBinding,
   itemPath: string,
   from = '^'
 ): void => {
   const { take } = dataBinding
-  if (take == null) return
-  take.paths = take.paths.map((takePath) => repoint(takePath, from, itemPath))
+  dataBinding.path = repoint(dataBinding.path, from, itemPath)
+  if (take)
+    take.paths = take.paths.map((takePath) => repoint(takePath, from, itemPath))
 }
 
 /**
@@ -518,18 +533,12 @@ export const cloneWithBindings = (element: Node): Node => {
   // ELEMENT, leaving the clone's .content empty — so ListBinding's
   // "template has no children" check throws in real browsers. (Happy-dom
   // non-spec-compliantly redirects appendChild to .content, masking this.)
-  const appendTarget =
-    cloned instanceof HTMLTemplateElement ? cloned.content : cloned
-  for (const node of Array.from(
-    element instanceof HTMLTemplateElement
-      ? element.content.childNodes
-      : element.childNodes
-  )) {
-    if (node instanceof Element || node instanceof DocumentFragment) {
-      appendTarget.appendChild(cloneWithBindings(node))
-    } else {
-      appendTarget.appendChild(node.cloneNode())
-    }
-  }
+  const inside = (node: Node): Node =>
+    node instanceof HTMLTemplateElement ? node.content : node
+  const into = inside(cloned)
+  for (const node of Array.from(inside(element).childNodes))
+    into.appendChild(
+      node instanceof Element ? cloneWithBindings(node) : node.cloneNode()
+    )
   return cloned
 }

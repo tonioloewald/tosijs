@@ -3,8 +3,8 @@ import { TosiObject, ListBindingOptions } from './xin-types';
 export declare const NON_VIRTUAL_WARN_THRESHOLD = 10;
 export declare class ListBinding {
     boundElement: Element;
-    listTop: HTMLElement | null;
-    listBottom: HTMLElement | null;
+    listTop: HTMLElement | Comment;
+    listBottom: HTMLElement | Comment;
     isNamespaced: boolean;
     templates: Element[];
     options: ListBindingOptions;

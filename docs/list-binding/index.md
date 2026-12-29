@@ -365,6 +365,13 @@ covered in its section on this page.
 Simply add a `virtual` property to the list-binding specifying the row `height`
 and the list will be `virtualized` (meaning that only visible elements will be rendered,
 missing elements being replaced by a single padding element above and below the list).
+
+Assistive technology is told how long the list is, and where each item comes.
+Items get `role="listitem"`, `aria-posinset` and `aria-setsize`. If you give the
+container `role="grid"`, `"table"` or `"treegrid"`, they get `role="row"` and
+`aria-rowindex` instead, and the container `aria-rowcount`. A `role` in your
+template is left alone.
+
 For variable-height items, add `minHeight` — see **Variable-Height Items** below.
 
 You can (optionally) specify `rowChunkSize` to virtualize the list in chunks of rows to allow

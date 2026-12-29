@@ -2185,7 +2185,9 @@ Two things to know:
 - It goes **one way**, from state to the element. There is nothing to write back.
 - The transformation runs **only when its inputs have changed** (compared by
   identity). If something touches the path but the value is the same, it is
-  skipped.
+  skipped. An array or an object has changed when anything in it has, so a
+  total made from a list stays right when one row is edited, and edits made
+  together run it once.
 
 > `.tosi.as()` was called `.take()` before 1.10.9. The old name still works and
 > warns once.
@@ -7273,6 +7275,13 @@ covered in its section on this page.
 Simply add a `virtual` property to the list-binding specifying the row `height`
 and the list will be `virtualized` (meaning that only visible elements will be rendered,
 missing elements being replaced by a single padding element above and below the list).
+
+Assistive technology is told how long the list is, and where each item comes.
+Items get `role="listitem"`, `aria-posinset` and `aria-setsize`. If you give the
+container `role="grid"`, `"table"` or `"treegrid"`, they get `role="row"` and
+`aria-rowindex` instead, and the container `aria-rowcount`. A `role` in your
+template is left alone.
+
 For variable-height items, add `minHeight` — see **Variable-Height Items** below.
 
 You can (optionally) specify `rowChunkSize` to virtualize the list in chunks of rows to allow
@@ -11782,6 +11791,14 @@ should be the module names.
 - **A path to an inherited `constructor` or `prototype` reads as
   `undefined`**: `xin['user.constructor']`, a binding to it, or `.value` on its
   box. For a value's class, ask the value: `app.user.value.constructor`.
+- **A list that isn't virtual has no `.virtual-list-padding` elements.** Delete
+  any CSS that hid them, and check code that counts a list's `children` or
+  skips its first and last. A virtual list still has both.
+- **Items in a virtual list have different ARIA attributes.** If a test or a
+  stylesheet looks for `aria-rowindex` or `aria-rowcount` on an ordinary list,
+  look for `aria-posinset` and `aria-setsize`. If you set `role="row"` on rows
+  after tosijs did, you can stop: a container with `role="grid"`, `"table"` or
+  `"treegrid"` gets that now.
 - **An accessibility audit can report contrast errors it used to skip.**
   `auditAccessibility()` never measured text on a background with no blue in it:
   black, red, yellow, green. If a test asserts `report.failed` is 0, it may now

@@ -345,9 +345,10 @@ test('an element bound while detached hydrates when it is inserted', async () =>
 ```
 */
 
-import { touch, observe, extendsPath } from './path-listener'
+import { touch, observe, extendsPath, currentRound } from './path-listener'
 import { getXinProxy, setBindFunctions } from './registry'
 import {
+  DataBinding,
   elementToBindings,
   elementToHandlers,
   LIST_BINDING_REF,
@@ -355,11 +356,11 @@ import {
   BOUND_SELECTOR,
   boundElementsIn,
   XIN_PATH,
-  XIN_VALUE,
+  tosiValue,
   isTake,
   applyDataBinding,
-  resolveTakePaths,
-  repoint,
+  pointBinding,
+  rowPathOf,
   tosiPath,
 } from './metadata'
 import {
@@ -373,10 +374,12 @@ import {
   EventType,
   ValueElement,
 } from './xin-types'
-import { ListBinding, getListItem } from './list-binding'
+import { ListBinding } from './list-binding'
 import { pageRoot } from './page-root'
 
 const { document, MutationObserver } = globalThis
+
+const isRelative = (path: string): boolean => path.startsWith('^')
 
 export const touchElement = (element: Element, changedPath?: string): void => {
   const dataBindings = elementToBindings.get(element)
@@ -384,32 +387,34 @@ export const touchElement = (element: Element, changedPath?: string): void => {
     return
   }
   for (const dataBinding of dataBindings) {
-    const { binding } = dataBinding
-    let { path } = dataBinding
-    const { toDOM } = binding
-    if (toDOM != null) {
-      if (path.startsWith('^')) {
-        const dataSource = getListItem(element)
-        if (dataSource != null && (dataSource as TosiProps)[XIN_PATH] != null) {
-          const itemPath = (dataSource as TosiProps)[XIN_PATH] as string
-          path = dataBinding.path = repoint(path, '^', itemPath)
-          // a take()'s input paths resolve against the same row
-          resolveTakePaths(dataBinding, itemPath)
-        } else {
-          if (element instanceof HTMLElement) {
-            console.warn(
-              `Unresolved relative binding "${path}" —`,
-              element,
-              'is not part of a list. If this is a list template, wrap it in a <template>.'
-            )
-          }
-          continue
+    const { binding, take } = dataBinding
+    if (binding.toDOM == null) continue
+    if (isRelative(dataBinding.path) || take?.paths.some(isRelative)) {
+      // bound in a row that is there already, or put in one since. (A row's
+      // template is pointed at its item by the list as the row is made)
+      const itemPath = rowPathOf(element)
+      if (itemPath === undefined) {
+        if (element instanceof HTMLElement) {
+          console.warn(
+            `Unresolved relative binding "${dataBinding.path}" —`,
+            element,
+            'is not part of a list. If this is a list template, wrap it in a <template>.'
+          )
         }
+        continue
       }
-      if (changedPath == null || extendsPath(changedPath, path)) {
-        applyDataBinding(element, dataBinding, path)
-      }
+      pointBinding(dataBinding, itemPath)
     }
+    const { path } = dataBinding
+    let due = changedPath == null || extendsPath(changedPath, path)
+    if (!due && take && extendsPath(path, changedPath!)) {
+      // A change INSIDE what a take() reads: `list.tosi.as(total)` is about
+      // the rows, and went stale when one was edited (#5281). Once a round,
+      // since by then the state is final: not once for each row edited
+      due = take.round !== currentRound()
+      take.round = currentRound()
+    }
+    if (due) applyDataBinding(element, dataBinding, path)
   }
 }
 
@@ -531,6 +536,18 @@ const eventOrigin = (event: Event): Element | null => {
   return origin instanceof Element ? origin : null
 }
 
+// the host of the open shadow root an element is in, if it is in one
+const shadowHost = (el: Element): Element | null => {
+  const root = el.getRootNode?.()
+  return typeof ShadowRoot !== 'undefined' && root instanceof ShadowRoot
+    ? root.host
+    : null
+}
+
+// one step up the ancestor chain, hopping out of an open shadow root to its host
+const parentAcrossShadow = (el: Element): Element | null =>
+  el.parentElement ?? shadowHost(el)
+
 // closest(), but hopping open-shadow boundaries: when the search exhausts an
 // element's tree, continue from the shadow host so delegation reaches
 // light-DOM ancestors of events that originate inside a shadow widget. The
@@ -542,34 +559,9 @@ export const closestAcrossShadow = (
   while (el != null) {
     const found = el.closest(selector)
     if (found != null) return found
-    const root = el.getRootNode()
-    el =
-      typeof ShadowRoot !== 'undefined' && root instanceof ShadowRoot
-        ? root.host
-        : null
+    el = shadowHost(el)
   }
   return null
-}
-
-// the upward delegation step from a handled element
-const nextAcrossShadow = (el: Element, selector: string): Element | null => {
-  if (el.parentElement != null) {
-    return closestAcrossShadow(el.parentElement, selector)
-  }
-  const root = el.getRootNode()
-  if (typeof ShadowRoot !== 'undefined' && root instanceof ShadowRoot) {
-    return closestAcrossShadow(root.host, selector)
-  }
-  return null
-}
-
-// one step up the ancestor chain, hopping out of an open shadow root to its host
-const parentAcrossShadow = (el: Element): Element | null => {
-  if (el.parentElement != null) return el.parentElement
-  const root = el.getRootNode()
-  return typeof ShadowRoot !== 'undefined' && root instanceof ShadowRoot
-    ? root.host
-    : null
 }
 
 // nearest self-or-ancestor (across open-shadow boundaries) with registered event
@@ -613,11 +605,8 @@ const handleChange = (event: Event): void => {
             // (getValue) already gave the control's native type
             xin[path] = value
           } else {
-            const existingActual =
-              existing[XIN_PATH] != null
-                ? (existing as TosiProps)[XIN_VALUE]
-                : existing
-            let valueActual = value[XIN_PATH] != null ? value[XIN_VALUE] : value
+            const existingActual: any = tosiValue(existing)
+            let valueActual = tosiValue(value)
             // State-driven coercion (H-6 layer 2): the type state currently
             // holds is authoritative — DOM controls speak string, state
             // speaks typed values, and the binding layer owns conversion.
@@ -643,20 +632,16 @@ const handleChange = (event: Event): void => {
                 valueActual = (target as unknown as ValueElement).value
               }
             }
-            const bothDates =
+            const same =
               existingActual instanceof Date && valueActual instanceof Date
-            const changed = bothDates
-              ? (existingActual as Date).getTime() !==
-                (valueActual as Date).getTime()
-              : existingActual !== valueActual
-            if (changed) {
-              xin[path] = valueActual
-            }
+                ? existingActual.getTime() === valueActual.getTime()
+                : existingActual === valueActual
+            if (!same) xin[path] = valueActual
           }
         }
       }
     }
-    target = nextAcrossShadow(target, BOUND_SELECTOR)
+    target = closestAcrossShadow(parentAcrossShadow(target), BOUND_SELECTOR)
   }
 }
 
@@ -669,6 +654,20 @@ interface BindingOptions {
   [key: string]: any
 }
 
+// file bindings on an element, and have it brought up to date
+const addBindings = (element: Element, ...entries: DataBinding[]): void => {
+  element.classList?.add(BOUND_CLASS)
+  const bindings = elementToBindings.get(element)
+  if (bindings) bindings.push(...entries)
+  else elementToBindings.set(element, entries)
+  const [{ path, binding }] = entries
+  if (binding.toDOM == null) return
+  // not calling toDOM directly here allows virtual list bindings to work
+  if (!isRelative(path)) touch(path)
+  // `^` in a row that is already there (in a template there is no row yet)
+  else if (rowPathOf(element) !== undefined) touchElement(element)
+}
+
 function bindTake<T extends Element>(
   element: T,
   descriptor: TakeDescriptor,
@@ -679,32 +678,21 @@ function bindTake<T extends Element>(
   const { toDOM } = binding
   if (toDOM == null) return element
 
-  element.classList?.add(BOUND_CLASS)
-  let dataBindings = elementToBindings.get(element)
-  if (dataBindings == null) {
-    dataBindings = []
-    elementToBindings.set(element, dataBindings)
-  }
-
   // the descriptor becomes DATA on each entry (see DataBinding.take): the
   // closure version froze the template's `^.` paths and shared ONE
   // change-detection cache across every cloned row. Copy the paths — the
   // caller may reuse a descriptor across elements, and rows rewrite them
   // in place.
   const take = { paths: [...paths], transform }
-  for (const p of take.paths) {
-    dataBindings.push({
-      path: p,
+  addBindings(
+    element,
+    ...paths.map((path) => ({
+      path,
       binding: binding as unknown as TosiBinding<Element>,
       options,
       take,
-    })
-  }
-
-  if (!paths[0].startsWith('^')) {
-    touch(paths[0])
-  }
-
+    }))
+  )
   return element
 }
 
@@ -731,11 +719,7 @@ export function _resetShadowWarning(): void {
 }
 export const warnIfShadowed = (element: Element, what: string): void => {
   if (warnedShadowedBinding) return
-  if (
-    typeof ShadowRoot !== 'undefined' &&
-    element.getRootNode != null &&
-    element.getRootNode() instanceof ShadowRoot
-  ) {
+  if (shadowHost(element) != null) {
     warnedShadowedBinding = true
     console.warn(
       `tosijs: ${what} targets an element inside a shadow root, where data ` +
@@ -782,24 +766,11 @@ export function bind<T extends Element = Element>(
   if (path == null) {
     throw new Error('bind requires a path or object with xin Proxy')
   }
-  const { toDOM } = binding
-
-  element.classList?.add(BOUND_CLASS)
-  let dataBindings = elementToBindings.get(element)
-  if (dataBindings == null) {
-    dataBindings = []
-    elementToBindings.set(element, dataBindings)
-  }
-  dataBindings.push({
+  addBindings(element, {
     path,
     binding: binding as TosiBinding<Element>,
     options,
   })
-
-  if (toDOM != null && !path.startsWith('^')) {
-    // not calling toDOM directly here allows virtual list bindings to work
-    touch(path)
-  }
 
   if (options?.filter && options?.needle) {
     bind(element, options.needle, {
@@ -838,22 +809,14 @@ const handleBoundEvent = (event: Event): void => {
       }
     },
   })
-  const nohandlers = new Set<TosiEventHandler>()
   while (!propagationStopped && target != null) {
     // every target visited is, by construction, a key in elementToHandlers
-    const eventBindings = elementToHandlers.get(target)
-    const handlers = eventBindings?.[event.type] ?? nohandlers
-    for (const handler of handlers) {
-      if (typeof handler === 'function') {
-        handler(wrappedEvent as Event & { target: Element })
-      } else {
-        const func = getXinProxy()[handler]
-        if (typeof func === 'function') {
-          func(wrappedEvent)
-        } else {
-          throw new Error(`no event handler found at path ${handler}`)
-        }
-      }
+    for (const handler of elementToHandlers.get(target)?.[event.type] ?? []) {
+      const func =
+        typeof handler === 'function' ? handler : getXinProxy()[handler]
+      if (typeof func !== 'function')
+        throw new Error(`no event handler found at path ${handler}`)
+      func(wrappedEvent)
     }
     target = closestHandlerElement(climb(target), climb)
   }
@@ -921,17 +884,15 @@ export function on<E extends HTMLElement, K extends EventType>(
     eventBindings = {}
     elementToHandlers.set(element, eventBindings)
   }
-  if (!eventBindings[eventType]) {
-    eventBindings[eventType] = new Set<TosiEventHandler>()
-  }
-  eventBindings[eventType].add(eventHandler as TosiEventHandler)
+  const handlers = (eventBindings[eventType] ??= new Set<TosiEventHandler>())
+  handlers.add(eventHandler as TosiEventHandler)
   if (!handledEventTypes.has(eventType)) {
     handledEventTypes.add(eventType)
     pageRoot().addEventListener(eventType, handleBoundEvent, true)
     listenOnShadowRoots(eventType)
   }
   return () => {
-    eventBindings[eventType].delete(eventHandler as TosiEventHandler)
+    handlers.delete(eventHandler as TosiEventHandler)
   }
 }
 

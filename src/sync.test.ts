@@ -240,6 +240,38 @@ describe('sync', () => {
     expect(transport.sent.length).toBe(0)
   })
 
+  test('two connections to one path do not silence each other (#5448)', async () => {
+    const { s5448 } = tosi({ s5448: { a: 1 } })
+    const other = new MockTransport()
+    const first = await sync(transport, { throttleInterval: 10 }, s5448)
+    const second = await sync(other, { throttleInterval: 10 }, s5448)
+    await tick()
+    transport.sent.length = other.sent.length = 0
+
+    // what arrives on one is news to the other, and an echo to itself
+    transport.deliver([{ path: 's5448.a', value: 2 }])
+    await updates()
+    await tick()
+    expect(transport.sent).toEqual([])
+    expect(other.sent).toEqual([[{ path: 's5448.a', value: 2 }]])
+    first.disconnect()
+    second.disconnect()
+  })
+
+  test('nothing is sent once an observer of the same change has disconnected', async () => {
+    const { s5448b } = tosi({ s5448b: { a: 1 } })
+    await updates()
+    const open: Array<{ disconnect: () => void }> = []
+    s5448b.a.observe(() => open.forEach((it) => it.disconnect()))
+    open.push(await sync(transport, { throttleInterval: 10 }, s5448b))
+    transport.sent.length = 0
+    s5448b.a = 2
+    await updates()
+    await tick()
+    expect(transport.disconnected).toBe(true)
+    expect(transport.sent).toEqual([])
+  })
+
   // --- Validation ---
 
   test('non-proxy argument throws', async () => {

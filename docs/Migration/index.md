@@ -45,6 +45,14 @@ should be the module names.
 - **A path to an inherited `constructor` or `prototype` reads as
   `undefined`**: `xin['user.constructor']`, a binding to it, or `.value` on its
   box. For a value's class, ask the value: `app.user.value.constructor`.
+- **A list that isn't virtual has no `.virtual-list-padding` elements.** Delete
+  any CSS that hid them, and check code that counts a list's `children` or
+  skips its first and last. A virtual list still has both.
+- **Items in a virtual list have different ARIA attributes.** If a test or a
+  stylesheet looks for `aria-rowindex` or `aria-rowcount` on an ordinary list,
+  look for `aria-posinset` and `aria-setsize`. If you set `role="row"` on rows
+  after tosijs did, you can stop: a container with `role="grid"`, `"table"` or
+  `"treegrid"` gets that now.
 - **An accessibility audit can report contrast errors it used to skip.**
   `auditAccessibility()` never measured text on a background with no blue in it:
   black, red, yellow, green. If a test asserts `report.failed` is 0, it may now

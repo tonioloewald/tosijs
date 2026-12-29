@@ -4,6 +4,7 @@
 // suppress a share broadcast.
 import { setByPath } from './by-path'
 import { registry } from './registry'
+import { tosiPath } from './metadata'
 import { touch, updates, extendsPath, idPathTouchesFor } from './path-listener'
 
 export const findRoot = (
@@ -13,6 +14,16 @@ export const findRoot = (
   // extendsPath, not a local startsWith(root + '.'): that copy missed index
   // paths, so a write to root[0].x was never sent (tosijs #3544)
   for (const root of roots) if (extendsPath(root, path)) return root
+}
+
+/** The path a proxy or a string handed to share() or sync() names. */
+export const rootPath = (proxy: any, caller: string): string => {
+  const path = typeof proxy === 'string' ? proxy : tosiPath(proxy)
+  if (path === undefined)
+    throw new Error(
+      `${caller}() requires boxed proxies or string paths. Got a non-proxy value.`
+    )
+  return path
 }
 
 export const inboundTracker = () => {

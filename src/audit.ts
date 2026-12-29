@@ -148,7 +148,7 @@ export const auditAccessibility = (
     exclude = [],
   } = options
   const findings: AuditFinding[] = []
-  const skipped: string[] = []
+  const skipped = new Set<string>() // each is said once
   const enabled = (rule: string): boolean => !exclude.includes(rule)
 
   // AN EMPTY MAP IS NOT A CLEAN BILL OF HEALTH. Since 1.9.0 the default
@@ -157,7 +157,7 @@ export const auditAccessibility = (
   // findings, which reads exactly like "your page is accessible". Same
   // philosophy as the contrast skip below: say what was not checked.
   if (description.wiring.length === 0) {
-    skipped.push(
+    skipped.add(
       description.exposure === 'closed'
         ? 'everything: the agent surface exposes nothing, so there was no ' +
             'wiring to audit — enable it with expose: { roots } or ' +
@@ -171,7 +171,7 @@ export const auditAccessibility = (
   // silently, which would read as "no contrast problems"
   const anyStyles = description.wiring.some((w) => w.style != null)
   if (enabled('contrast') && !anyStyles) {
-    skipped.push(
+    skipped.add(
       'contrast: no computed styles in the map — call describe({ styles: true })'
     )
   }
@@ -238,7 +238,7 @@ export const auditAccessibility = (
         'redaction and restores this rule. `target-size` still runs except ' +
         'where the withheld text is what would have exempted it (a wider- ' +
         'than-tall link), because geometry is never redacted.'
-      if (!skipped.includes(note)) skipped.push(note)
+      skipped.add(note)
     }
     // ONLY where the missing text is what would have exempted this element:
     // WCAG 2.5.8's inline exception is `<a>` + text + wider-than-tall. A
@@ -260,8 +260,7 @@ export const auditAccessibility = (
     }
 
     for (const [event, handler] of Object.entries(w.on ?? {})) {
-      const handlers = Array.isArray(handler) ? handler : [handler]
-      if (handlers.some((h) => h === 'ƒ')) {
+      if ([handler].flat().includes('ƒ')) {
         add(
           'unnameable-action',
           'warn',
@@ -329,12 +328,10 @@ export const auditAccessibility = (
       // were never measured (#4251).
       const ratio = contrastRatio(w.style.color, w.style.background)
       if (ratio == null) {
-        if (!skipped.some((s) => s.startsWith('contrast: transparent'))) {
-          skipped.push(
-            'contrast: transparent backgrounds cannot be measured from the ' +
-              'map alone (the effective ancestor background is unknown)'
-          )
-        }
+        skipped.add(
+          'contrast: transparent backgrounds cannot be measured from the ' +
+            'map alone (the effective ancestor background is unknown)'
+        )
       } else if (ratio < floor) {
         add(
           'contrast',
@@ -364,7 +361,7 @@ export const auditAccessibility = (
   return {
     findings,
     failed: findings.filter((f) => f.severity === 'error').length,
-    skipped,
+    skipped: [...skipped],
   }
 }
 

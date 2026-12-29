@@ -150,9 +150,8 @@ preview.querySelector('.spawn').addEventListener('click', () => {
 import { registry } from './registry'
 import { getByPath } from './by-path'
 import { observe, extendsPath } from './path-listener'
-import { tosiPath } from './metadata'
 import { debounce } from './throttle'
-import { findRoot, inboundTracker } from './inbound'
+import { findRoot, inboundTracker, rootPath } from './inbound'
 
 const CHANNEL_NAME = 'tosijs-share'
 const DB_NAME = 'tosijs-share'
@@ -321,12 +320,7 @@ export async function share(...proxies: any[]): Promise<{ restored: any[] }> {
   const s = getStore()
 
   for (const proxy of proxies) {
-    const path = typeof proxy === 'string' ? proxy : tosiPath(proxy)
-    if (path === undefined) {
-      throw new Error(
-        'share() requires boxed proxies or string paths. Got a non-proxy value.'
-      )
-    }
+    const path = rootPath(proxy, 'share')
 
     // Idempotent — skip if already shared
     if (sharedPaths.has(path)) continue

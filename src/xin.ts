@@ -564,7 +564,9 @@ Two things to know:
 - It goes **one way**, from state to the element. There is nothing to write back.
 - The transformation runs **only when its inputs have changed** (compared by
   identity). If something touches the path but the value is the same, it is
-  skipped.
+  skipped. An array or an object has changed when anything in it has, so a
+  total made from a list stays right when one row is edited, and edits made
+  together run it once.
 
 > `.tosi.as()` was called `.take()` before 1.10.9. The old name still works and
 > warns once.
