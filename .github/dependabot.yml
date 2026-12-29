@@ -1,0 +1,22 @@
+# Weekly version updates. Alerts are on already (a public repo). The same shape
+# as tosijs-ui's, whose file has the reasons.
+#
+# `bun`, not `npm`: the npm updater can't run Bun against bun.lock. The bun
+# ecosystem gets version updates but no security PRs; `bun audit` in the weekly
+# maintenance covers those.
+version: 2
+updates:
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    ignore:
+      # pinned: a bump of either is checked by hand (CLAUDE.md, Build System)
+      - dependency-name: tosijs-ui
+      - dependency-name: tosijs-floorplan
+    groups:
+      # a major arrives as its own PR, because each is a decision
+      dev-dependencies:
+        dependency-type: development
+        update-types: [minor, patch]

@@ -18,13 +18,11 @@
       if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
         document.documentElement.classList.add('darkmode')
       if (p.highContrast) document.documentElement.classList.add('high-contrast')
-      if (p.style && /^[a-z-]+$/.test(p.style))
-        document.documentElement.classList.add('tosi-style-' + p.style)
     } catch (e) {}
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="doc-system.css?v=a463893aed5b" data-tosi-doc-system />
+  <link rel="stylesheet" href="doc-system.css?v=3b0f0b0c11ae" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Entry Points — tosijs</title>
   <meta name="description" content="Which tosijs import to use: the full library, the slim tosijs/core, the DOM-free tosijs/state, the agent surface, the lint rule, or a script tag. An overview with links to the detail." />
@@ -41,7 +39,7 @@
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="docs.json?v=c981bfd9a964" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="docs.json?v=1b069e4c5c5d" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="entry-points.md">
 <h1 id="entry-points">Entry Points</h1>
 <!--{ "order": 6.5, "description": "Which tosijs import to use: the full library, the slim tosijs/core, the DOM-free tosijs/state, the agent surface, the lint rule, or a script tag. An overview with links to the detail." }-->
@@ -172,6 +170,6 @@ shares a file with <code>tosijs</code> and why <code>tosijs/core</code> is somet
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="iife.js?v=a463893aed5b"></script>
+  <script src="iife.js?v=3b0f0b0c11ae"></script>
 </body>
 </html>

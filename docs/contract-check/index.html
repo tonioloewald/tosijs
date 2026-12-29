@@ -18,13 +18,11 @@
       if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
         document.documentElement.classList.add('darkmode')
       if (p.highContrast) document.documentElement.classList.add('high-contrast')
-      if (p.style && /^[a-z-]+$/.test(p.style))
-        document.documentElement.classList.add('tosi-style-' + p.style)
     } catch (e) {}
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="../doc-system.css?v=a463893aed5b" data-tosi-doc-system />
+  <link rel="stylesheet" href="../doc-system.css?v=3b0f0b0c11ae" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Contract Validation — tosijs</title>
   <meta name="description" content="shared zero-dependency contract validation: the structural JSON-Schema subset (type/enum/const) plus the pluggable full-schema validator, used by component value contracts and inline element contracts alike." />
@@ -36,13 +34,13 @@
   <meta property="og:description" content="shared zero-dependency contract validation: the structural JSON-Schema subset (type/enum/const) plus the pluggable full-schema validator, used by component value contracts and inline element contracts alike." />
   <meta property="og:url" content="https://tosijs.net/contract-check/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Contract Validation","description":"shared zero-dependency contract validation: the structural JSON-Schema subset (type/enum/const) plus the pluggable full-schema validator, used by component value contracts and inline element contracts alike.","url":"https://tosijs.net/contract-check/","inLanguage":"en","dateModified":"2026-12-18T13:12:20+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Contract Validation","description":"shared zero-dependency contract validation: the structural JSON-Schema subset (type/enum/const) plus the pluggable full-schema validator, used by component value contracts and inline element contracts alike.","url":"https://tosijs.net/contract-check/","inLanguage":"en","dateModified":"2026-12-29T16:01:08.215Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"One User Interface","item":"https://tosijs.net/one-user-interface/"},{"@type":"ListItem","position":2,"name":"Contract Validation","item":"https://tosijs.net/contract-check/"}]}</script>
   <link rel="icon" href="../favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="../docs.json?v=c981bfd9a964" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="../docs.json?v=1b069e4c5c5d" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="contract-check.ts">
 <h1 id="contract-validation">Contract Validation</h1>
 <p>Contracts (a component&#39;s <code>static contract</code>, an element&#39;s inline <code>contract</code>)
@@ -58,32 +56,28 @@ be an array (<code>[&#39;string&#39;, &#39;null&#39;]</code>), and <code>number<
 can say (<code>required</code>, <code>minimum</code>, <code>pattern</code>, <code>items</code>, …) is inert until you
 plug one in — tosijs warns once per unenforceable keyword set so a
 contract never quietly means less than it says.</p>
-<p> import { setContractValidator, getContractValidator } from &#39;tosijs&#39;
- import { validate } from &#39;tosijs-schema&#39;</p>
-<p> setContractValidator((value, schema) =&gt;
-   validate(value, schema, { strict: true })
- )</p>
+<p> import { setContractValidator } from &#39;tosijs&#39;
+ import { contractValidator } from &#39;tosijs-schema&#39; // 1.15 or later</p>
+<p> setContractValidator(contractValidator)</p>
 </li>
 </ol>
-<p><strong><code>{ strict: true }</code> is not optional here.</strong> By default tosijs-schema&#39;s
-<code>validate</code> checks a SAMPLE of a large array or object (and, in versions before
-1.9, did not enforce <code>maxProperties</code>). That is a fair trade for checking your
-own data and the wrong one at a boundary: the sample is predictable, so a
-writer can put the bad item where it is not looked at. Do not pass <code>validate</code>
-in bare.</p>
-<p>A validator returns <code>true</code> for a valid value, and <strong>anything else is a
-violation</strong>. A plain <code>false</code>, which is what the call above returns, is
-reported as &quot;schema violation&quot;. Return an <code>Error</code> to say why, and its
-<code>message</code> becomes the reason:</p>
-<pre><code>setContractValidator((value, schema) =&gt; {
-  const reasons = []
-  const ok = validate(value, schema, {
-    strict: true,
-    onError: (at, message) =&gt; reasons.push(`${at}: ${message}`),
-  })
-  return ok || new Error(reasons.join(&#39;; &#39;))
-})
+<p><code>contractValidator</code> checks every item, never throws, and says why. A schema
+that uses something it can&#39;t enforce, a misspelt keyword say, is refused for
+every value, with the keyword named, so a contract never means less than it
+says.</p>
+<p>You can write your own. A validator returns <code>true</code> for a valid value, and
+<strong>anything else is a violation</strong>. A plain <code>false</code> is reported as &quot;schema
+violation&quot;; return an <code>Error</code> to say why, and its <code>message</code> becomes the reason:</p>
+<pre><code>setContractValidator((value, schema) =&gt;
+  myCheck(value, schema) || new Error(&#39;what is wrong with it&#39;)
+)
 </code></pre>
+<blockquote>
+<p><strong>Don&#39;t pass tosijs-schema&#39;s <code>validate</code> itself.</strong> It gives no reason, and
+before tosijs-schema 1.16 it checked a SAMPLE of a large array or object,
+which a writer can predict. If you can&#39;t use 1.15 or later, pass
+<code>(value, schema) =&gt; validate(value, schema, { strict: true })</code>.</p>
+</blockquote>
 <blockquote>
 <p><strong>Before 1.10.13 only an <code>Error</code> counted.</strong> A validator that returned
 <code>false</code> was read as &quot;valid&quot;, so a boolean validator enforced nothing, and
@@ -186,6 +180,6 @@ change what it likes, so the lock defended nothing. The warning above stays.</p>
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="../iife.js?v=a463893aed5b"></script>
+  <script src="../iife.js?v=3b0f0b0c11ae"></script>
 </body>
 </html>

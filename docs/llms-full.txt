@@ -5461,8 +5461,8 @@ the caller is right there to catch it.
 that provides the essential additions to standard HTML elements needed to build many
 user-interfaces.
 
-- [live-example](https://ui.tosijs.net/live-example/) uses multiple named slots to implement
-  powers the interactive examples used for this site.
+- [example](https://ui.tosijs.net/component/) uses multiple named slots to
+  implement the interactive examples used for this site.
 - [side-nav](https://ui.tosijs.net/side-nav/) implements the sidebar navigation
   used on this site.
 - [data-table](https://ui.tosijs.net/data-table/) implements virtualized tables
@@ -5473,8 +5473,9 @@ user-interfaces.
   elements (including powerful validation) even for custom-fields.
 - [markdown-viewer](https://ui.tosijs.net/markdown-viewer/) uses `marked` to render
   markdown.
-- [babylon-3d](https://ui.tosijs.net/babylon-3d/) lets you easily embed 3d scenes
-  in your application using [babylonjs](https://babylonjs.com/)
+
+[tosijs-3d](https://3d.tosijs.net) does the same for 3d scenes, with
+[babylonjs](https://babylonjs.com/).
 
 Source: https://tosijs.net/component/
 
@@ -9811,10 +9812,13 @@ Every existing WebMCP integration authors its tools by hand.
 `webmcpTools(agent)` **generates** them: the introspection pair
 (`tosi_describe`, `tosi_surface`), the read pair (`tosi_read`,
 `tosi_changes`), `tosi_write`, and one _named_ tool per action the registry
-already holds. With a WebMCP host present (`document.modelContext` — an
-origin trial in Chrome 149–156, with a separate one in Edge, and in neither
-Firefox nor Safari, as of 2026-10<!-- as-of: 2026-10-29 | WebMCP host
-availability + API location -->),
+already holds. With a WebMCP host present (`document.modelContext`: an origin
+trial in Chrome since 149, which has filed an
+[Intent to Ship](https://groups.google.com/a/chromium.org/g/blink-dev/c/2EcldxQtHjE)
+it in Chrome 162, and a separate trial in Edge until May 2027; not in Firefox,
+where Mozilla is for it, nor in Safari, where WebKit is against it, as of
+2026-12<!-- as-of: 2026-12-29 | WebMCP host availability + API location, from
+chromestatus.com, Edge's trial page and both standards-positions issues -->),
 `enableAgentInterface()` registers them **automatically at enable time**
 (`agent.webmcp` carries the receipt; `webmcp: false` opts out); without a
 host, you see exactly what would register.
@@ -11028,8 +11032,14 @@ the eval lane should treat as a variable, not a constant.
   engineers from Microsoft and Google; "not a W3C Standard nor is it on the
   W3C Standards Track". The IDL puts `modelContext` on `Document` only
   (`[SecureContext]`). Chrome runs a **public origin trial from Chrome 149**
-  and a local flag (`chrome://flags/#enable-webmcp-testing`); its docs give no
-  stable milestone and name no other browser. Since **Chrome 153** a tool can
+  and a local flag (`chrome://flags/#enable-webmcp-testing`), and on 23
+  December 2026 filed an
+  [Intent to Ship](https://groups.google.com/a/chromium.org/g/blink-dev/c/2EcldxQtHjE),
+  with Chrome 162 as its estimate. Edge has a trial of its own, until 25 May 2027.
+  Mozilla's position is
+  [positive](https://github.com/mozilla/standards-positions/issues/1412) and
+  WebKit's is [opposed](https://github.com/WebKit/standards-positions/issues/670)
+  (this paragraph's browsers: as of 2026-12-29). Since **Chrome 153** a tool can
   be unregistered without cancelling in-flight executions; `outputSchema`
   arrived in Chrome 159 and `waitForToolsUntil()` in Chrome 160. A
   page-registers-tools API.
@@ -11534,33 +11544,28 @@ layers:
    plug one in — tosijs warns once per unenforceable keyword set so a
    contract never quietly means less than it says.
 
-    import { setContractValidator, getContractValidator } from 'tosijs'
-    import { validate } from 'tosijs-schema'
+    import { setContractValidator } from 'tosijs'
+    import { contractValidator } from 'tosijs-schema' // 1.15 or later
+
+    setContractValidator(contractValidator)
+
+`contractValidator` checks every item, never throws, and says why. A schema
+that uses something it can't enforce, a misspelt keyword say, is refused for
+every value, with the keyword named, so a contract never means less than it
+says.
+
+You can write your own. A validator returns `true` for a valid value, and
+**anything else is a violation**. A plain `false` is reported as "schema
+violation"; return an `Error` to say why, and its `message` becomes the reason:
 
     setContractValidator((value, schema) =>
-      validate(value, schema, { strict: true })
+      myCheck(value, schema) || new Error('what is wrong with it')
     )
 
-**`{ strict: true }` is not optional here.** By default tosijs-schema's
-`validate` checks a SAMPLE of a large array or object (and, in versions before
-1.9, did not enforce `maxProperties`). That is a fair trade for checking your
-own data and the wrong one at a boundary: the sample is predictable, so a
-writer can put the bad item where it is not looked at. Do not pass `validate`
-in bare.
-
-A validator returns `true` for a valid value, and **anything else is a
-violation**. A plain `false`, which is what the call above returns, is
-reported as "schema violation". Return an `Error` to say why, and its
-`message` becomes the reason:
-
-    setContractValidator((value, schema) => {
-      const reasons = []
-      const ok = validate(value, schema, {
-        strict: true,
-        onError: (at, message) => reasons.push(`${at}: ${message}`),
-      })
-      return ok || new Error(reasons.join('; '))
-    })
+> **Don't pass tosijs-schema's `validate` itself.** It gives no reason, and
+> before tosijs-schema 1.16 it checked a SAMPLE of a large array or object,
+> which a writer can predict. If you can't use 1.15 or later, pass
+> `(value, schema) => validate(value, schema, { strict: true })`.
 
 > **Before 1.10.13 only an `Error` counted.** A validator that returned
 > `false` was read as "valid", so a boolean validator enforced nothing, and
@@ -11961,6 +11966,8 @@ the detail.
   that reads `.message` from a result needs an `instanceof Error` check.
 - **Register tosijs-schema's `validate` with `{ strict: true }`**:
   `setContractValidator((value, schema) => validate(value, schema, { strict: true }))`.
+  With tosijs-schema 1.15 or later, `setContractValidator(contractValidator)`
+  does this and says why a value was refused.
   Passed in bare, it checks only a sample of a large array or object. Earlier
   docs showed it without `strict`.
 - **An object with no prototype is a proxy when you read it from state**, like
@@ -12396,6 +12403,10 @@ You'll need [bun](https://bun.sh/) (the version in `.bun-version`), then `bun in
     bun pack                   # create a local package tarball
 
 The dev server uses HTTPS and needs local certificates: run `bun run tls` once.
+
+Both the dev server and the build run `bin/site.ts`. It is the only build entry:
+it stamps the version, bundles the library and builds this site, so a second
+build script would ship something one of its checks never saw.
 
 Two switches for the dev server:
 

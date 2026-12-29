@@ -18,13 +18,11 @@
       if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
         document.documentElement.classList.add('darkmode')
       if (p.highContrast) document.documentElement.classList.add('high-contrast')
-      if (p.style && /^[a-z-]+$/.test(p.style))
-        document.documentElement.classList.add('tosi-style-' + p.style)
     } catch (e) {}
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="../doc-system.css?v=a463893aed5b" data-tosi-doc-system />
+  <link rel="stylesheet" href="../doc-system.css?v=3b0f0b0c11ae" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Web Components — tosijs</title>
   <meta name="description" content="The Component base class for building custom elements with tosijs: light-DOM by default, automatic slot composition, form association. Declare attributes with withAttributes() so they are typed on this — since 1.10.0 Component has no index signature, so an undeclared this.foo is a type error. static initAttributes is not deprecated (withAttributes sets it, and it adds attributes to an existing class); see Migration." />
@@ -36,13 +34,13 @@
   <meta property="og:description" content="The Component base class for building custom elements with tosijs: light-DOM by default, automatic slot composition, form association. Declare attributes with withAttributes() so they are typed on this — since 1.10.0 Component has no index signature, so an undeclared this.foo is a type error. static initAttributes is not deprecated (withAttributes sets it, and it adds attributes to an existing class); see Migration." />
   <meta property="og:url" content="https://tosijs.net/component/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Web Components","description":"The Component base class for building custom elements with tosijs: light-DOM by default, automatic slot composition, form association. Declare attributes with withAttributes() so they are typed on this — since 1.10.0 Component has no index signature, so an undeclared this.foo is a type error. static initAttributes is not deprecated (withAttributes sets it, and it adds attributes to an existing class); see Migration.","url":"https://tosijs.net/component/","inLanguage":"en","dateModified":"2026-12-29T17:53:23+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Web Components","description":"The Component base class for building custom elements with tosijs: light-DOM by default, automatic slot composition, form association. Declare attributes with withAttributes() so they are typed on this — since 1.10.0 Component has no index signature, so an undeclared this.foo is a type error. static initAttributes is not deprecated (withAttributes sets it, and it adds attributes to an existing class); see Migration.","url":"https://tosijs.net/component/","inLanguage":"en","dateModified":"2026-12-29T16:02:55.612Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Building the DOM","item":"https://tosijs.net/building-the-dom/"},{"@type":"ListItem","position":2,"name":"Web Components","item":"https://tosijs.net/component/"}]}</script>
   <link rel="icon" href="../favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="../docs.json?v=c981bfd9a964" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="../docs.json?v=1b069e4c5c5d" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="component.ts">
 <h1 id="web-components-component">Web Components (Component)</h1>
 <p><strong>tosijs</strong> provides the abstract <code>Component</code> class to make defining
@@ -974,8 +972,8 @@ the caller is right there to catch it.</p>
 that provides the essential additions to standard HTML elements needed to build many
 user-interfaces.</p>
 <ul>
-<li><a href="https://ui.tosijs.net/live-example/">live-example</a> uses multiple named slots to implement
-powers the interactive examples used for this site.</li>
+<li><a href="https://ui.tosijs.net/component/">example</a> uses multiple named slots to
+implement the interactive examples used for this site.</li>
 <li><a href="https://ui.tosijs.net/side-nav/">side-nav</a> implements the sidebar navigation
 used on this site.</li>
 <li><a href="https://ui.tosijs.net/data-table/">data-table</a> implements virtualized tables
@@ -986,9 +984,9 @@ quickly create forms that leverage all the built-in functionality of <code>&lt;i
 elements (including powerful validation) even for custom-fields.</li>
 <li><a href="https://ui.tosijs.net/markdown-viewer/">markdown-viewer</a> uses <code>marked</code> to render
 markdown.</li>
-<li><a href="https://ui.tosijs.net/babylon-3d/">babylon-3d</a> lets you easily embed 3d scenes
-in your application using <a href="https://babylonjs.com/">babylonjs</a></li>
 </ul>
+<p><a href="https://3d.tosijs.net">tosijs-3d</a> does the same for 3d scenes, with
+<a href="https://babylonjs.com/">babylonjs</a>.</p>
 
   </article>
   <nav class="doc-nav" aria-label="Documentation">
@@ -1067,6 +1065,6 @@ in your application using <a href="https://babylonjs.com/">babylonjs</a></li>
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="../iife.js?v=a463893aed5b"></script>
+  <script src="../iife.js?v=3b0f0b0c11ae"></script>
 </body>
 </html>

@@ -993,8 +993,8 @@ the caller is right there to catch it.
 that provides the essential additions to standard HTML elements needed to build many
 user-interfaces.
 
-- [live-example](https://ui.tosijs.net/live-example/) uses multiple named slots to implement
-  powers the interactive examples used for this site.
+- [example](https://ui.tosijs.net/component/) uses multiple named slots to
+  implement the interactive examples used for this site.
 - [side-nav](https://ui.tosijs.net/side-nav/) implements the sidebar navigation
   used on this site.
 - [data-table](https://ui.tosijs.net/data-table/) implements virtualized tables
@@ -1005,8 +1005,9 @@ user-interfaces.
   elements (including powerful validation) even for custom-fields.
 - [markdown-viewer](https://ui.tosijs.net/markdown-viewer/) uses `marked` to render
   markdown.
-- [babylon-3d](https://ui.tosijs.net/babylon-3d/) lets you easily embed 3d scenes
-  in your application using [babylonjs](https://babylonjs.com/)
+
+[tosijs-3d](https://3d.tosijs.net) does the same for 3d scenes, with
+[babylonjs](https://babylonjs.com/).
 */
 import { css } from './css'
 import { TosiStyleSheet } from './css-types'

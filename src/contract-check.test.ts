@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test'
-import { validate } from 'tosijs-schema'
+import { contractValidator, validate } from 'tosijs-schema'
 
 // The validator plug is process-global BY DESIGN (one gate, every
 // declaration site), so every test takes its own module instance via a
@@ -171,21 +171,21 @@ describe('the verdict protocol: anything but `true` is a violation', () => {
     )
   })
 
-  // The wiring the docs and the runtime warning teach. Bare `validate`
-  // SAMPLES a large array or object and skips `maxProperties`, and the sample
-  // is predictable, so a writer can place the bad item where it is not
-  // looked at (1.10.13 review, M1: 900 of 1000 positions accepted). These
-  // three cases get through the bare call and must not get through this one.
-  const documentedWiring = (value: any, schema: any) =>
-    validate(value, schema, { strict: true })
+  // The wiring the docs and the runtime warning teach, and the one they give for
+  // tosijs-schema before 1.15. Bare `validate` SAMPLED a large array or object
+  // until 1.16, and the sample is predictable, so a writer could place the bad
+  // item where it was not looked at (1.10.13 review, M1: 900 of 1000 positions
+  // accepted). It checks every item now (#5936); these must anyway.
+  const wirings: Array<[string, (value: any, schema: any) => any]> = [
+    ['contractValidator', contractValidator],
+    ['strict validate', (v, schema) => validate(v, schema, { strict: true })],
+  ]
   const large = Array.from({ length: 1000 }, () => 1)
-  // [label, schema, value, does the bare call still let it through?]
-  const sampledCases: Array<[string, any, any, boolean]> = [
+  const badItems: Array<[string, any, any]> = [
     [
       'a 1000-item array with one bad item',
       { type: 'array', items: { type: 'number', minimum: 0 } },
       large.map((n, i) => (i === 2 ? -1 : n)),
-      true,
     ],
     [
       'a 1000-key map with one bad value',
@@ -193,38 +193,30 @@ describe('the verdict protocol: anything but `true` is a violation', () => {
       Object.fromEntries(
         large.map((n, i) => [`k${i}`, i === 2 ? 'not a number' : n])
       ),
-      true,
     ],
     [
-      // bare `validate` skipped this on the locked 1.6.0 and enforces it
-      // from 1.9, so only the strict leg is asserted
       'maxProperties: 1 on three keys',
       { type: 'object', maxProperties: 1 },
       { a: 1, b: 2, c: 3 },
-      false,
     ],
   ]
-  for (const [label, schema, value, bareAccepts] of sampledCases) {
-    test(`the documented strict wiring refuses ${label}`, async () => {
-      const { contractViolation, setContractValidator } = await freshModule()
-      setContractValidator(documentedWiring)
-      expect(contractViolation(value, schema)).toBe('schema violation')
-      if (!bareAccepts) return
-      // and the bare call lets it through, which is why the docs say strict.
-      // If this starts failing, tosijs-schema stopped sampling by default and
-      // the warning in the docs can go.
-      const bare = await freshModule()
-      bare.setContractValidator(validate)
-      expect(bare.contractViolation(value, schema)).toBeNull()
-    })
-  }
+  for (const [wiring, validator] of wirings)
+    for (const [label, schema, value] of badItems)
+      test(`${wiring} refuses ${label}`, async () => {
+        const { contractViolation, setContractValidator } = await freshModule()
+        setContractValidator(validator)
+        const why = contractViolation(value, schema)
+        expect(why).not.toBeNull()
+        // only one of them says what is wrong
+        expect(why === 'schema violation').toBe(wiring !== 'contractValidator')
+      })
 
-  test('the runtime warning teaches the strict wiring too', async () => {
+  test('the runtime warning teaches the same wiring', async () => {
     const { contractViolation } = await freshModule()
     const warnings = await captureWarnings(() => {
       contractViolation(5, { type: 'number', minimum: 1 })
     })
-    expect(warnings[0]).toContain('{ strict: true }')
+    expect(warnings[0]).toContain('setContractValidator(contractValidator)')
     expect(warnings[0]).not.toContain('setContractValidator(validate)')
   })
 

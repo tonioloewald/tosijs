@@ -215,6 +215,8 @@ the detail.
   that reads `.message` from a result needs an `instanceof Error` check.
 - **Register tosijs-schema's `validate` with `{ strict: true }`**:
   `setContractValidator((value, schema) => validate(value, schema, { strict: true }))`.
+  With tosijs-schema 1.15 or later, `setContractValidator(contractValidator)`
+  does this and says why a value was refused.
   Passed in bare, it checks only a sample of a large array or object. Earlier
   docs showed it without `strict`.
 - **An object with no prototype is a proxy when you read it from state**, like

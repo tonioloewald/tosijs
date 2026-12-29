@@ -15,6 +15,10 @@ You'll need [bun](https://bun.sh/) (the version in `.bun-version`), then `bun in
 
 The dev server uses HTTPS and needs local certificates: run `bun run tls` once.
 
+Both the dev server and the build run `bin/site.ts`. It is the only build entry:
+it stamps the version, bundles the library and builds this site, so a second
+build script would ship something one of its checks never saw.
+
 Two switches for the dev server:
 
 - `HALTIJA=0 bun start` runs without the agent dev channel, which otherwise

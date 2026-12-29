@@ -201,8 +201,14 @@ the eval lane should treat as a variable, not a constant.
   engineers from Microsoft and Google; "not a W3C Standard nor is it on the
   W3C Standards Track". The IDL puts `modelContext` on `Document` only
   (`[SecureContext]`). Chrome runs a **public origin trial from Chrome 149**
-  and a local flag (`chrome://flags/#enable-webmcp-testing`); its docs give no
-  stable milestone and name no other browser. Since **Chrome 153** a tool can
+  and a local flag (`chrome://flags/#enable-webmcp-testing`), and on 23
+  December 2026 filed an
+  [Intent to Ship](https://groups.google.com/a/chromium.org/g/blink-dev/c/2EcldxQtHjE),
+  with Chrome 162 as its estimate. Edge has a trial of its own, until 25 May 2027.
+  Mozilla's position is
+  [positive](https://github.com/mozilla/standards-positions/issues/1412) and
+  WebKit's is [opposed](https://github.com/WebKit/standards-positions/issues/670)
+  (this paragraph's browsers: as of 2026-12-29). Since **Chrome 153** a tool can
   be unregistered without cancelling in-flight executions; `outputSchema`
   arrived in Chrome 159 and `waitForToolsUntil()` in Chrome 160. A
   page-registers-tools API.

@@ -18,13 +18,11 @@
       if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
         document.documentElement.classList.add('darkmode')
       if (p.highContrast) document.documentElement.classList.add('high-contrast')
-      if (p.style && /^[a-z-]+$/.test(p.style))
-        document.documentElement.classList.add('tosi-style-' + p.style)
     } catch (e) {}
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="doc-system.css?v=a463893aed5b" data-tosi-doc-system />
+  <link rel="stylesheet" href="doc-system.css?v=3b0f0b0c11ae" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Development — tosijs</title>
   <meta name="description" content="Working on tosijs itself: installing, the dev server, tests, the build, and where tasks and conventions live." />
@@ -36,12 +34,12 @@
   <meta property="og:description" content="Working on tosijs itself: installing, the dev server, tests, the build, and where tasks and conventions live." />
   <meta property="og:url" content="https://tosijs.net/development/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Development","description":"Working on tosijs itself: installing, the dev server, tests, the build, and where tasks and conventions live.","url":"https://tosijs.net/development/","inLanguage":"en","dateModified":"2026-10-13T16:46:07+03:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Development","description":"Working on tosijs itself: installing, the dev server, tests, the build, and where tasks and conventions live.","url":"https://tosijs.net/development/","inLanguage":"en","dateModified":"2026-12-29T16:02:55.613Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <link rel="icon" href="favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="docs.json?v=c981bfd9a964" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="docs.json?v=1b069e4c5c5d" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="development.md">
 <h1 id="development">Development</h1>
 <!--{ "pin": "bottom", "order": 890, "description": "Working on tosijs itself: installing, the dev server, tests, the build, and where tasks and conventions live." }-->
@@ -57,6 +55,9 @@ bun run format             # lint and format (ESLint + Prettier)
 bun pack                   # create a local package tarball
 </code></pre>
 <p>The dev server uses HTTPS and needs local certificates: run <code>bun run tls</code> once.</p>
+<p>Both the dev server and the build run <code>bin/site.ts</code>. It is the only build entry:
+it stamps the version, bundles the library and builds this site, so a second
+build script would ship something one of its checks never saw.</p>
 <p>Two switches for the dev server:</p>
 <ul>
 <li><code>HALTIJA=0 bun start</code> runs without the agent dev channel, which otherwise
@@ -152,6 +153,6 @@ live examples and run in the page.</p>
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="iife.js?v=a463893aed5b"></script>
+  <script src="iife.js?v=3b0f0b0c11ae"></script>
 </body>
 </html>

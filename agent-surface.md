@@ -13,10 +13,13 @@ Every existing WebMCP integration authors its tools by hand.
 `webmcpTools(agent)` **generates** them: the introspection pair
 (`tosi_describe`, `tosi_surface`), the read pair (`tosi_read`,
 `tosi_changes`), `tosi_write`, and one _named_ tool per action the registry
-already holds. With a WebMCP host present (`document.modelContext` — an
-origin trial in Chrome 149–156, with a separate one in Edge, and in neither
-Firefox nor Safari, as of 2026-10<!-- as-of: 2026-10-29 | WebMCP host
-availability + API location -->),
+already holds. With a WebMCP host present (`document.modelContext`: an origin
+trial in Chrome since 149, which has filed an
+[Intent to Ship](https://groups.google.com/a/chromium.org/g/blink-dev/c/2EcldxQtHjE)
+it in Chrome 162, and a separate trial in Edge until May 2027; not in Firefox,
+where Mozilla is for it, nor in Safari, where WebKit is against it, as of
+2026-12<!-- as-of: 2026-12-29 | WebMCP host availability + API location, from
+chromestatus.com, Edge's trial page and both standards-positions issues -->),
 `enableAgentInterface()` registers them **automatically at enable time**
 (`agent.webmcp` carries the receipt; `webmcp: false` opts out); without a
 host, you see exactly what would register.

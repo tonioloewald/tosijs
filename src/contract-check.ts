@@ -15,33 +15,28 @@ layers:
    plug one in — tosijs warns once per unenforceable keyword set so a
    contract never quietly means less than it says.
 
-    import { setContractValidator, getContractValidator } from 'tosijs'
-    import { validate } from 'tosijs-schema'
+    import { setContractValidator } from 'tosijs'
+    import { contractValidator } from 'tosijs-schema' // 1.15 or later
+
+    setContractValidator(contractValidator)
+
+`contractValidator` checks every item, never throws, and says why. A schema
+that uses something it can't enforce, a misspelt keyword say, is refused for
+every value, with the keyword named, so a contract never means less than it
+says.
+
+You can write your own. A validator returns `true` for a valid value, and
+**anything else is a violation**. A plain `false` is reported as "schema
+violation"; return an `Error` to say why, and its `message` becomes the reason:
 
     setContractValidator((value, schema) =>
-      validate(value, schema, { strict: true })
+      myCheck(value, schema) || new Error('what is wrong with it')
     )
 
-**`{ strict: true }` is not optional here.** By default tosijs-schema's
-`validate` checks a SAMPLE of a large array or object (and, in versions before
-1.9, did not enforce `maxProperties`). That is a fair trade for checking your
-own data and the wrong one at a boundary: the sample is predictable, so a
-writer can put the bad item where it is not looked at. Do not pass `validate`
-in bare.
-
-A validator returns `true` for a valid value, and **anything else is a
-violation**. A plain `false`, which is what the call above returns, is
-reported as "schema violation". Return an `Error` to say why, and its
-`message` becomes the reason:
-
-    setContractValidator((value, schema) => {
-      const reasons = []
-      const ok = validate(value, schema, {
-        strict: true,
-        onError: (at, message) => reasons.push(`${at}: ${message}`),
-      })
-      return ok || new Error(reasons.join('; '))
-    })
+> **Don't pass tosijs-schema's `validate` itself.** It gives no reason, and
+> before tosijs-schema 1.16 it checked a SAMPLE of a large array or object,
+> which a writer can predict. If you can't use 1.15 or later, pass
+> `(value, schema) => validate(value, schema, { strict: true })`.
 
 > **Before 1.10.13 only an `Error` counted.** A validator that returned
 > `false` was read as "valid", so a boolean validator enforced nothing, and
@@ -197,9 +192,9 @@ const warnIfFailsOpen = (schema: any): void => {
     } ` +
       'NOT enforced by the built-in checker, which understands only ' +
       'type/enum/const — those constraints are currently inert. Register a ' +
-      'full schema engine to enforce them, e.g. with tosijs-schema: ' +
-      'setContractValidator((value, schema) => validate(value, schema, ' +
-      '{ strict: true })). Warned once per keyword set.'
+      'full schema engine to enforce them, e.g. ' +
+      'setContractValidator(contractValidator), from tosijs-schema 1.15 or ' +
+      'later. Warned once per keyword set.'
   )
 }
 

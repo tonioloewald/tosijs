@@ -357,7 +357,7 @@ blocks it today; Firefox does not. Asked for: require the browser-set
 `process.env.TOSI_EDIT === '1'`, so the endpoint is off unless a session asks
 for it (tosijs 1.8.0-rc security review, SEC-5).
 
-### 🚧 Doc-test lane should use `haltija --private`; surface the `haltijaDev` opt-in
+### ✅ RESOLVED (closed upstream) Doc-test lane should use `haltija --private`; surface the `haltijaDev` opt-in
 
 **Issue:** https://github.com/tonioloewald/tosijs-ui/issues/18
 The dev-server test mode does an unscoped `hj windows` adopt-or-spawn instead of
@@ -604,6 +604,11 @@ appears missing, check the spec text before the object shape — and never file
 "X doesn't exist" without having tried X's documented spelling.
 
 ## tjs-lang
+
+> **History (2026-12-29).** tosijs is not porting to tjs (owner, 2026-12-27;
+> `DECISIONS.md`); tjs-lang is here only for tosijs-ui's doc bundle. Every hold
+> and wait in this section is void, `asCompared` included; what stays useful is
+> what each one taught.
 
 ### 🛑 HOLD on build-host bumps (2026-08-31, maintainer)
 
