@@ -9,7 +9,7 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
 ## [Unreleased]
 
 Follow-ups to an outside audit of the 1.11.1 code (#5442, #5447, #5449,
-#5450) and to 1.11.1's own review. Five change what you get, towards what
+#5450) and to 1.11.1's own review. Seven change what you get, towards what
 the docs promise (marked Breaking), and two change what TypeScript accepts; the
 [Migration guide](https://tosijs.net/Migration/) has what to check.
 
@@ -22,6 +22,10 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
   check for a project without ESLint. It adds nothing to your app, and tosijs
   still has no dependencies.
   [How to set it up](https://tosijs.net/eslint/) (#5973).
+- **`this.isDisabled` on a component** is `true` while it is disabled, by its
+  own `disabled` or by a `<fieldset>` it is in
+  ([Form Validation](https://tosijs.net/form-validation/#disabled-and-isdisabled),
+  #6112).
 - **A virtual list has `data-anchor="none"` on its container**, so a page
   that does its own scroll anchoring can tell not to pick one of its rows.
   iOS's WebKit has no `overflow-anchor` and drops the style, which left
@@ -46,6 +50,18 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
   `queueRender(true)`) was synced and never validated; one whose `render()`
   skipped `super.render()` likewise; and the built-in setter synced twice
   (#5449).
+- **Breaking: a form-associated component is disabled only as long as its
+  `<fieldset>` is.** The default `formDisabledCallback` set the component's
+  own `disabled` attribute. That disabled it by itself, so enabling the
+  fieldset changed nothing about it, the browser never called back, and it
+  stayed disabled and out of the form's data for good. Now it queues a render
+  and leaves `disabled` to whoever set it, as a native control does. Read
+  `this.isDisabled` in `render()`, and style `:host(:disabled)` (#6112).
+- **Breaking: resetting a form puts a component back to its `value`
+  attribute**, as it does an `<input>`. It was emptied. A `defaultValue` of
+  your own still wins (#6112).
+- **`describe()` says `disabled` for a control in a disabled `<fieldset>`**,
+  native or component. It read only the control's own property (#6112).
 - **Breaking: a contract `type` list naming no type refuses every value.**
   `type: []` and `type: [1]` dropped their non-string entries and then
   checked nothing, so they accepted everything; a misspelt string type

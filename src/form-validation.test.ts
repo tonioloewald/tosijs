@@ -439,6 +439,76 @@ describe('Component validation methods with mocked internals', () => {
     }
   })
 
+  // What the browser does with these is asked in tests/form-control.pw.ts;
+  // Happy DOM never calls them, so here they are called by hand (#6112)
+  test('formDisabledCallback renders and leaves `disabled` to its author', async () => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+    let renders = 0
+    class DisabledField extends Component {
+      static preferredTagName = 'disabled-field'
+      static formAssociated = true
+      static initAttributes = { disabled: false }
+      declare disabled: boolean
+      value = ''
+      content = null
+      render() {
+        renders++
+      }
+    }
+    const el = DisabledField.elementCreator()()
+    let changes = 0
+    el.addEventListener('change', () => changes++)
+    document.body.appendChild(el)
+    await frame()
+    for (const own of [false, true]) {
+      el.disabled = own
+      await frame()
+      for (const disabled of [true, false]) {
+        const before = renders
+        el.formDisabledCallback(disabled)
+        await frame()
+        expect(renders).toBe(before + 1)
+        expect([el.disabled, el.hasAttribute('disabled')]).toEqual([own, own])
+      }
+    }
+    expect(changes).toBe(0)
+    el.remove()
+  })
+
+  test('isDisabled follows `disabled`, on a component that is in no form too', () => {
+    class DisabledPanel extends Component {
+      static preferredTagName = 'disabled-panel'
+      static initAttributes = { disabled: false }
+      declare disabled: boolean
+    }
+    const el = DisabledPanel.elementCreator()()
+    document.body.appendChild(el)
+    expect(el.isDisabled).toBe(false)
+    el.disabled = true
+    expect(el.isDisabled).toBe(true)
+    el.disabled = false
+    expect(el.isDisabled).toBe(false)
+    el.remove()
+    // and one that declares no `disabled` has an answer
+    expect(validatedComponent().isDisabled).toBe(false)
+  })
+
+  test('a reset gives defaultValue, else the value attribute, else empty', () => {
+    const el = validatedComponent()
+    document.body.appendChild(el)
+    const reset = () => {
+      el.value = 'edited'
+      el.formResetCallback()
+      return el.value
+    }
+    expect(reset()).toBe('')
+    el.setAttribute('value', 'markup')
+    expect(reset()).toBe('markup')
+    ;(el as any).defaultValue = 'mine'
+    expect(reset()).toBe('mine')
+    el.remove()
+  })
+
   test('methods gracefully handle missing internals', () => {
     const el = validatedComponent()
     document.body.appendChild(el)

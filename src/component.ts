@@ -139,6 +139,7 @@ below, in the same order.
 | `parts` | Finds elements in your content by name: `this.parts.caption` is the element with `part="caption"`. |
 | `hydrated`, `whenHydrated` | Whether the content has been built yet, and a promise that resolves once it has. |
 | `internals` | The `ElementInternals` of a form-associated component. |
+| `isDisabled` | Whether it is disabled, by its own `disabled` or by a `<fieldset>` it is in. See [Form Validation](/form-validation/#disabled-and-isdisabled). |
 | `styleNode` | Deprecated: a `<style>` element of your own to use in the shadow root. Use `static shadowStyleSpec`. |
 
 ### content
@@ -712,6 +713,7 @@ API documentation, including:
 - Validation methods (`checkValidity()`, `reportValidity()`, `setValidity()`)
 - Automatic validation against HTML attributes (`required`, `minlength`, `maxlength`, `pattern`)
 - Form lifecycle callbacks (`formResetCallback`, `formDisabledCallback`, `formStateRestoreCallback`)
+- [`this.isDisabled`](/form-validation/#disabled-and-isdisabled), which counts a disabled `<fieldset>` too
 - Custom states via `this.internals.states`
 - Complete examples
 
@@ -2777,24 +2779,34 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
 
   /**
    * Called when the form is reset. Override to customize reset behavior.
-   * Default: resets value to defaultValue or empty string.
+   * Default: resets value to defaultValue, the `value` attribute, or empty string.
    */
   formResetCallback(): void {
     if (dynamic(this).value !== undefined) {
-      dynamic(this).value = dynamic(this).defaultValue ?? ''
+      dynamic(this).value =
+        dynamic(this).defaultValue ?? this.getAttribute('value') ?? ''
     }
   }
 
   /**
-   * Called when the form or a parent fieldset is disabled/enabled.
-   * Default: syncs the disabled attribute.
+   * `true` while the element is disabled, by its own `disabled` or by a
+   * `<fieldset>` it is in. Ask this in `render()` and in handlers; `disabled`
+   * alone is only what the element's author set.
    */
-  formDisabledCallback(disabled: boolean): void {
-    if (disabled) {
-      this.setAttribute('disabled', '')
-    } else {
-      this.removeAttribute('disabled')
-    }
+  get isDisabled(): boolean {
+    return Boolean(dynamic(this).disabled) || this.matches(':disabled')
+  }
+
+  /**
+   * Called when the element becomes disabled or enabled, by its own attribute
+   * or by a fieldset. Default: queues a render, for `isDisabled` to be read.
+   *
+   * It must not write `disabled` (#6112). The element is then disabled by its
+   * own attribute, so enabling the fieldset changes nothing about it, the
+   * browser never calls back, and it stays disabled for good.
+   */
+  formDisabledCallback(_disabled: boolean): void {
+    this.queueRender()
   }
 
   /**

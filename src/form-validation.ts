@@ -186,17 +186,114 @@ Component provides default implementations for form lifecycle callbacks:
 ### formResetCallback()
 
 Called when the containing `<form>` is reset. Default resets `value` to
-`defaultValue` or empty string.
+`defaultValue` if your component has one, else to its `value` attribute, as a
+native `<input>` does, else to an empty string.
 
 ### formDisabledCallback(disabled: boolean)
 
-Called when the form or a parent `<fieldset>` is disabled/enabled.
-Default syncs the `disabled` attribute.
+Called when the component becomes disabled or enabled, by its own `disabled`
+attribute or by a `<fieldset>` it is in. Default queues a render.
+
+**Don't write `disabled` here.** `this.disabled = disabled` looks right and
+disables the component for good: it is now disabled by its own attribute, so
+when the fieldset is enabled nothing about it changes and the browser never
+calls back.
 
 ### formStateRestoreCallback(state)
 
 Called when browser restores form state (back/forward navigation).
 Default restores string values.
+
+## `disabled` and `isDisabled`
+
+A native control has two answers. Its `disabled` attribute and property are
+what its author set. Whether it *is* disabled also depends on its
+`<fieldset>`, and CSS calls that `:disabled`. A component is the same:
+
+- `this.disabled` is yours, if you declare it (`withAttributes({ disabled: false })`).
+  A fieldset doesn't change it.
+- `this.isDisabled` is `true` if either disables it. Read it in `render()`,
+  which runs whenever the answer changes, and in event handlers.
+- In CSS, `:host(:disabled)` matches either, and `:host([disabled])` only
+  the attribute.
+
+Disable the fieldset below and enable it again: the component and the native
+input agree, and so does what the form would send.
+
+```js
+import { Component, elements, on } from 'tosijs'
+
+class QuietInput extends Component {
+  static preferredTagName = 'quiet-input'
+  static formAssociated = true
+  static shadowStyleSpec = {
+    ':host(:disabled)': { opacity: 0.5 },
+  }
+  value = ''
+
+  content = ({input}) => input({part: 'input', style: 'padding: 8px'})
+
+  connectedCallback() {
+    super.connectedCallback()
+    on(this.parts.input, 'input', () => {
+      this.value = this.parts.input.value
+    })
+  }
+
+  render() {
+    super.render()
+    const { input } = this.parts
+    input.disabled = this.isDisabled
+    if (input.value !== this.value) input.value = this.value
+  }
+}
+
+const quietInput = QuietInput.elementCreator()
+const { form, fieldset, legend, input, button, pre } = elements
+
+const fields = fieldset(
+  legend('Fields'),
+  quietInput({ name: 'component', value: 'one' }),
+  input({ name: 'native', value: 'two' })
+)
+const myForm = form(fields)
+const sent = pre()
+const show = () => {
+  sent.textContent = 'would send: ' + new URLSearchParams(new FormData(myForm))
+}
+
+preview.append(
+  button('Disable or enable the fieldset', {
+    onClick() {
+      fields.disabled = !fields.disabled
+      show()
+    },
+  }),
+  myForm,
+  sent
+)
+requestAnimationFrame(show)
+```
+```test
+const quietInput = preview.querySelector('quiet-input')
+const fields = preview.querySelector('fieldset')
+const frame = () => new Promise((done) =>
+  requestAnimationFrame(() => requestAnimationFrame(done))
+)
+test('it is disabled with its fieldset, and only as long', async () => {
+  await frame()
+  const inner = quietInput.parts.input
+  expect(inner.disabled).toBe(false)
+  fields.disabled = true
+  await frame()
+  expect(quietInput.isDisabled).toBe(true)
+  expect(inner.disabled).toBe(true)
+  fields.disabled = false
+  await frame()
+  expect(quietInput.isDisabled).toBe(false)
+  expect(inner.disabled).toBe(false)
+})
+```
 
 ## Custom States
 

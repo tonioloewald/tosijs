@@ -30,6 +30,18 @@ should be the module names.
   `value` is the built-in property or your own setter committing with
   `queueRender(true)`. A component that was never validated before may now
   report itself invalid; that is its constraints being checked.
+- **A disabled `<fieldset>` no longer sets `disabled` on a component in it.**
+  Setting it meant the component stayed disabled when the fieldset was
+  enabled again. In a form-associated component:
+  - read `this.isDisabled` where you read `this.disabled` in `render()` or a
+    handler. `this.disabled` is now only what its author set, so a component
+    that reads nothing else looks enabled in a disabled fieldset;
+  - style `:host(:disabled)` instead of `:host([disabled])`;
+  - delete a `formDisabledCallback` that does `this.disabled = disabled`. It
+    is the same bug, and the default now queues the render you need;
+  - rename a member of your own called `isDisabled`.
+- **Resetting a form gives a component its `value` attribute back**, where it
+  used to be emptied. For another value, give the component a `defaultValue`.
 - **`delete` through a proxy notifies, and `delete list[i]` removes the
   row.** A delete used to change the data and tell no one, so bound
   elements kept showing what was gone; now they update. If you deleted an

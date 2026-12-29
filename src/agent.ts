@@ -1257,8 +1257,11 @@ const describeElement = (el: Element): AgentWiringRecord => {
     : referencedText(el, 'aria-describedby') ||
       el.getAttribute('aria-description')
   if (description) record.description = description
+  // `:disabled` as well as the property: a control in a disabled fieldset is
+  // disabled, and its own `disabled` stays false (#6112)
   if (
     (el as any).disabled === true ||
+    el.matches(':disabled') ||
     el.getAttribute('aria-disabled') === 'true'
   ) {
     record.disabled = true

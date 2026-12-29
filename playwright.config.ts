@@ -36,10 +36,12 @@ export default defineConfig({
     // run there too. Its 200-card motion cases take about two minutes.
     // So does the locale spec (#4239): WebKit is every browser on iOS, and
     // it is one of the two engines where a Turkish locale showed the defect.
+    // And the form-control spec (#6112): what a disabled fieldset does to a
+    // custom element is each engine's own code.
     {
       name: 'webkit',
       use: { ...devices['Desktop Safari'] },
-      testMatch: /(virtual-list-.*|locale-case)\.pw\.ts/,
+      testMatch: /(virtual-list-.*|locale-case|form-control)\.pw\.ts/,
     },
   ],
   webServer: {

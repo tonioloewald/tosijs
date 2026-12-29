@@ -137,6 +137,7 @@ below, in the same order.
 | `parts` | Finds elements in your content by name: `this.parts.caption` is the element with `part="caption"`. |
 | `hydrated`, `whenHydrated` | Whether the content has been built yet, and a promise that resolves once it has. |
 | `internals` | The `ElementInternals` of a form-associated component. |
+| `isDisabled` | Whether it is disabled, by its own `disabled` or by a `<fieldset>` it is in. See [Form Validation](/form-validation/#disabled-and-isdisabled). |
 | `styleNode` | Deprecated: a `<style>` element of your own to use in the shadow root. Use `static shadowStyleSpec`. |
 
 ### content
@@ -710,6 +711,7 @@ API documentation, including:
 - Validation methods (`checkValidity()`, `reportValidity()`, `setValidity()`)
 - Automatic validation against HTML attributes (`required`, `minlength`, `maxlength`, `pattern`)
 - Form lifecycle callbacks (`formResetCallback`, `formDisabledCallback`, `formStateRestoreCallback`)
+- [`this.isDisabled`](/form-validation/#disabled-and-isdisabled), which counts a disabled `<fieldset>` too
 - Custom states via `this.internals.states`
 - Complete examples
 

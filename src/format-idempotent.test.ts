@@ -42,6 +42,9 @@ test('every file prettier formats is a fixed point', async () => {
     })
     if (info.ignored || info.inferredParser == null) continue
 
+    // deleted and not yet committed: git still lists it, with nothing to format
+    if (!(await Bun.file(file).exists())) continue
+
     const source = await Bun.file(file).text()
     const options = {
       ...((await (prettier as any).resolveConfig(file)) ?? {}),

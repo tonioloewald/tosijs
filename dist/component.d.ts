@@ -307,14 +307,24 @@ export declare abstract class Component<T = PartsMap> extends HTMLElement {
     disconnectedCallback(): void;
     /**
      * Called when the form is reset. Override to customize reset behavior.
-     * Default: resets value to defaultValue or empty string.
+     * Default: resets value to defaultValue, the `value` attribute, or empty string.
      */
     formResetCallback(): void;
     /**
-     * Called when the form or a parent fieldset is disabled/enabled.
-     * Default: syncs the disabled attribute.
+     * `true` while the element is disabled, by its own `disabled` or by a
+     * `<fieldset>` it is in. Ask this in `render()` and in handlers; `disabled`
+     * alone is only what the element's author set.
      */
-    formDisabledCallback(disabled: boolean): void;
+    get isDisabled(): boolean;
+    /**
+     * Called when the element becomes disabled or enabled, by its own attribute
+     * or by a fieldset. Default: queues a render, for `isDisabled` to be read.
+     *
+     * It must not write `disabled` (#6112). The element is then disabled by its
+     * own attribute, so enabling the fieldset changes nothing about it, the
+     * browser never calls back, and it stays disabled for good.
+     */
+    formDisabledCallback(_disabled: boolean): void;
     /**
      * Called when browser restores form state (back/forward navigation).
      * Default: restores the value.
