@@ -181,6 +181,48 @@ describe('auditAccessibility — the lint the map made obvious', () => {
   })
 })
 
+describe('which colours the contrast rule measures (#4251)', () => {
+  // a pattern on the string took a blue channel of 0 for an alpha of 0
+  const cases: [string, string, number | null][] = [
+    ['rgb(34, 34, 34)', 'rgb(0, 0, 0)', 1.32],
+    ['rgb(255, 255, 255)', 'rgb(0, 0, 0)', 21],
+    ['rgb(204, 0, 0)', 'rgb(255, 0, 0)', 1.47],
+    ['rgb(255, 255, 255)', 'rgb(255, 255, 0)', 1.07],
+    ['rgb(0, 0, 0)', 'rgb(0, 128, 0)', 4.09],
+    ['rgb(255, 255, 255)', 'rgba(0, 0, 0, 1)', 21],
+    ['rgb(255, 255, 255)', 'rgb(0, 0, 255)', 8.59],
+    // what is behind it shows through, all of it or some: not known
+    ['rgb(0, 0, 0)', 'rgba(0, 0, 0, 0)', null],
+    ['rgb(0, 0, 0)', 'rgba(255, 0, 0, 0)', null],
+    ['rgb(0, 0, 0)', 'rgba(0, 0, 0, 0.05)', null],
+    // translucent text is a mix with what it is on: #808080 on white
+    ['rgba(0, 0, 0, 0.5)', 'rgb(255, 255, 255)', 3.98],
+    ['rgba(0, 0, 0, 0.1)', 'rgb(255, 255, 255)', 1.25],
+    // gradient text, or hidden on purpose
+    ['rgba(0, 0, 0, 0)', 'rgb(255, 255, 255)', null],
+  ]
+  for (const [color, background, ratio] of cases)
+    test(`${color} on ${background}: ${ratio ?? 'cannot say'}`, () => {
+      const report = auditAccessibility(
+        map([
+          box({
+            tag: 'button',
+            text: 'x',
+            on: { click: 'a.x' },
+            style: { color, background, borderColor: 'transparent' },
+          }),
+        ])
+      )
+      const found = report.findings.filter((f) => f.rule === 'contrast')
+      const skipped = report.skipped.some((s) => s.startsWith('contrast:'))
+      const measured = contrastRatio(color, background)
+      if (ratio === null) expect(measured).toBeNull()
+      else expect(measured!).toBeCloseTo(ratio, 1)
+      expect(skipped).toBe(ratio === null)
+      expect(found.length).toBe(ratio !== null && ratio < 4.5 ? 1 : 0)
+    })
+})
+
 describe('contrast cannot be measured through transparency (round-2 review)', () => {
   test('a transparent background is reported as unmeasurable, not as black', () => {
     const report = auditAccessibility(

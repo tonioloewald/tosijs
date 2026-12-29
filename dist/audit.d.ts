@@ -26,6 +26,14 @@ export interface AuditOptions {
     /** rule ids to skip */
     exclude?: string[];
 }
+/**
+ * The WCAG 2.x contrast ratio of text on a background, or `null` where two
+ * colours can't say: a background that isn't opaque shows what is behind it,
+ * and fully transparent text is drawn some other way, or meant not to be seen.
+ * Translucent text is measured as it looks on its background.
+ *
+ * Luminance is the function `Color.contrasting()` chooses by (#4405).
+ */
 export declare const contrastRatio: (foreground: string, background: string) => number | null;
 /**
  * Audit an agent-surface description for accessibility defects. Pure over

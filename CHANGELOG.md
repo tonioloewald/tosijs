@@ -9,7 +9,7 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
 ## [Unreleased]
 
 Follow-ups to an outside audit of the 1.11.1 code (#5442, #5447, #5449,
-#5450) and to 1.11.1's own review. Seven change what you get, towards what
+#5450) and to 1.11.1's own review. Eight change what you get, towards what
 the docs promise (marked Breaking), and two change what TypeScript accepts; the
 [Migration guide](https://tosijs.net/Migration/) has what to check.
 
@@ -62,6 +62,13 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
   your own still wins (#6112).
 - **`describe()` says `disabled` for a control in a disabled `<fieldset>`**,
   native or component. It read only the control's own property (#6112).
+- **Breaking: `auditAccessibility()` measures contrast on black, red, yellow
+  and green.** It took any background with no blue in it (`rgb(0, 0, 0)`) for a
+  transparent one and skipped it, so a dark theme was never checked. Two other
+  readings were wrong: a tint such as `rgba(0, 0, 0, 0.05)` was measured as solid
+  black, which reported errors on readable text and is now skipped, saying so;
+  and translucent text was measured as if it were opaque, so faint text passed.
+  `contrastRatio()` returns `null` for a background that isn't opaque (#4251).
 - **Breaking: a contract `type` list naming no type refuses every value.**
   `type: []` and `type: [1]` dropped their non-string entries and then
   checked nothing, so they accepted everything; a misspelt string type

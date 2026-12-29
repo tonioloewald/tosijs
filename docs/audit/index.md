@@ -24,7 +24,7 @@ contrast rule has nothing to measure and skips itself (it says so).
 | `anonymous-affordance` | a wired element with no accessible name, text, or value | a screen reader announces "button"; an agent sees `<div>` |
 | `unnameable-action` | a handler that is an anonymous function (`ƒ`) | nothing can invoke or describe it but a click |
 | `missing-role` | a non-semantic tag (div/span) wired to act | assistive tech has no idea it is a control |
-| `contrast` | text/background below the WCAG AA ratio | measured with tosijs's own `Color`; needs `styles: true` |
+| `contrast` | text/background below the WCAG AA ratio | measured with tosijs's own `Color`; needs `styles: true`, and an opaque background (it says so when it can't measure) |
 | `target-size` | interactive element below 24×24 (WCAG 2.5.8) | too small to hit reliably; toggles exempt |
 | `label-hidden-by-placeholder` | a control whose only name is its placeholder | the name vanishes the moment the user types |
 

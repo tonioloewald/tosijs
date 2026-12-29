@@ -26,7 +26,7 @@ contrast rule has nothing to measure and skips itself (it says so).
 | `anonymous-affordance` | a wired element with no accessible name, text, or value | a screen reader announces "button"; an agent sees `<div>` |
 | `unnameable-action` | a handler that is an anonymous function (`ƒ`) | nothing can invoke or describe it but a click |
 | `missing-role` | a non-semantic tag (div/span) wired to act | assistive tech has no idea it is a control |
-| `contrast` | text/background below the WCAG AA ratio | measured with tosijs's own `Color`; needs `styles: true` |
+| `contrast` | text/background below the WCAG AA ratio | measured with tosijs's own `Color`; needs `styles: true`, and an opaque background (it says so when it can't measure) |
 | `target-size` | interactive element below 24×24 (WCAG 2.5.8) | too small to hit reliably; toggles exempt |
 | `label-hidden-by-placeholder` | a control whose only name is its placeholder | the name vanishes the moment the user types |
 
@@ -109,26 +109,29 @@ const SEMANTIC_TAGS = new Set([
   'option',
 ])
 
-// relative luminance per WCAG 2.x, via tosijs's own Color parser and the same
-// function `Color.contrasting()` chooses by (#4405)
-const luminance = (css: string): number | null => {
-  try {
-    const { r, g, b } = Color.fromCss(css)
-    return relativeLuminance(r, g, b)
-  } catch (_e) {
-    return null
-  }
-}
-
+/**
+ * The WCAG 2.x contrast ratio of text on a background, or `null` where two
+ * colours can't say: a background that isn't opaque shows what is behind it,
+ * and fully transparent text is drawn some other way, or meant not to be seen.
+ * Translucent text is measured as it looks on its background.
+ *
+ * Luminance is the function `Color.contrasting()` chooses by (#4405).
+ */
 export const contrastRatio = (
   foreground: string,
   background: string
 ): number | null => {
-  const a = luminance(foreground)
-  const b = luminance(background)
-  if (a == null || b == null) return null
-  const [light, dark] = a > b ? [a, b] : [b, a]
-  return (light + 0.05) / (dark + 0.05)
+  try {
+    const behind = Color.fromCss(background)
+    const text = Color.fromCss(foreground)
+    if (behind.a < 1 || text.a === 0) return null
+    const [a, b] = [text.blend(behind, 1 - text.a), behind].map((color) =>
+      relativeLuminance(color.r, color.g, color.b)
+    )
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+  } catch (_e) {
+    return null
+  }
 }
 
 /**
@@ -320,22 +323,19 @@ export const auditAccessibility = (
       // luminance math read as pure black — in a real browser that fired a
       // severity-error on nearly every element on the page. The map does
       // not know the effective ancestor background, so the honest answer is
-      // "cannot measure", not a confident wrong number.
-      const transparent = /rgba?\([^)]*,\s*0(\.0+)?\s*\)/.test(
-        w.style.background
-      )
-      if (transparent) {
+      // "cannot measure", not a confident wrong number. contrastRatio()
+      // decides, from the parsed colour: a pattern matched on the string here
+      // took any `rgb(…, 0)` for transparent, so black, red, yellow and green
+      // were never measured (#4251).
+      const ratio = contrastRatio(w.style.color, w.style.background)
+      if (ratio == null) {
         if (!skipped.some((s) => s.startsWith('contrast: transparent'))) {
           skipped.push(
             'contrast: transparent backgrounds cannot be measured from the ' +
               'map alone (the effective ancestor background is unknown)'
           )
         }
-      }
-      const ratio = transparent
-        ? null
-        : contrastRatio(w.style.color, w.style.background)
-      if (ratio != null && ratio < floor) {
+      } else if (ratio < floor) {
         add(
           'contrast',
           'error',

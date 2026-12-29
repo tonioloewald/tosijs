@@ -42,6 +42,11 @@ should be the module names.
   - rename a member of your own called `isDisabled`.
 - **Resetting a form gives a component its `value` attribute back**, where it
   used to be emptied. For another value, give the component a `defaultValue`.
+- **An accessibility audit can report contrast errors it used to skip.**
+  `auditAccessibility()` never measured text on a background with no blue in it:
+  black, red, yellow, green. If a test asserts `report.failed` is 0, it may now
+  fail on a dark theme, and the finding is real. Text on a translucent tint is no
+  longer reported, because what shows through isn't known.
 - **`delete` through a proxy notifies, and `delete list[i]` removes the
   row.** A delete used to change the data and tell no one, so bound
   elements kept showing what was gone; now they update. If you deleted an
