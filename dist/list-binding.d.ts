@@ -13,6 +13,7 @@ export declare class ListBinding {
     array: any[];
     private _filteredCache?;
     private readonly _update?;
+    private _resizeObserver?;
     private _previousSlice?;
     private _warnedNonVirtual;
     private _layout?;
@@ -22,6 +23,27 @@ export declare class ListBinding {
     private _measuredLength;
     private _relayoutDepth;
     constructor(boundElement: Element, value: any[], options?: ListBindingOptions);
+    /** Whether the page scrolls the list, and not the list itself. */
+    get _inWindow(): boolean;
+    /**
+     * What a virtual list is seen through: how tall that is, how far into the
+     * list it is scrolled, and how many columns fit. Asked afresh each time, so
+     * a list that had no size gets the right rows once it has one.
+     */
+    _viewport(): {
+        height: number;
+        scrollTop: number;
+        columns: number;
+    };
+    /**
+     * The window keeps whatever listens to it, so a window-scrolled list listens
+     * only while it is in the document (#4242): it, its element and its array
+     * used to outlive it. Nothing has to call a teardown. Leaving the document
+     * changes the element's size to nothing, so the ResizeObserver calls
+     * `_update`, which lets go; coming back calls update(), which takes hold.
+     * (Adding a listener that is already there does nothing.)
+     */
+    private _followWindow;
     filteredArray(): any[];
     private visibleSlice;
     private needle?;

@@ -772,9 +772,11 @@ describe('a virtual list listens where it scrolls', () => {
   const listeners = (
     name: string,
     container: Element,
-    virtual: Record<string, any>
+    virtual: Record<string, any>,
+    attached = true
   ): string[] => {
     tosi({ [name]: { items: [{ id: 1 }, { id: 2 }] } })
+    if (attached) document.body.append(container)
     const heard: string[] = []
     const targets: [string, EventTarget][] = [
       ['list', container],
@@ -795,17 +797,15 @@ describe('a virtual list listens where it scrolls', () => {
         return (add as any).apply(target, args)
       } as any
     }
+    const items = xin[`${name}.items`] as any[]
     try {
-      new ListBinding(
-        container,
-        xin[`${name}.items`] as any[],
-        {
-          idPath: 'id',
-          virtual,
-        } as any
-      )
+      new ListBinding(container, items, {
+        idPath: 'id',
+        virtual,
+      } as any).update(items)
     } finally {
       restore.forEach((undo) => undo())
+      container.remove()
     }
     return heard.sort()
   }
@@ -828,6 +828,20 @@ describe('a virtual list listens where it scrolls', () => {
     ).toEqual(['list resize', 'window resize', 'window scroll'])
   })
 
+  // The window would hold it, and a list that is never inserted has nothing
+  // to tell it to let go (#4242). Leaving and coming back are asked of real
+  // browsers in tests/virtual-list-release.pw.ts
+  test('not on the window while it is out of the document', () => {
+    expect(
+      listeners(
+        'listen_detached',
+        list(),
+        { height: 30, scrollContainer: 'window' },
+        false
+      )
+    ).toEqual(['list resize'])
+  })
+
   test('nowhere in SVG, where virtual is refused with a warning', () => {
     const { g, circle } = svgElements
     const group = g(circle())
@@ -842,6 +856,32 @@ describe('a virtual list listens where it scrolls', () => {
     expect(said.join()).toContain('not supported in SVG/MathML')
     expect(group.hasAttribute('data-anchor')).toBe(false)
   })
+})
+
+test('a detail view bound by id still hears the array after its list has gone', async () => {
+  // which is why a list's idPath stays registered when it leaves (#4242)
+  tosi({
+    listGone: {
+      rows: [
+        { id: 'a', n: 'A' },
+        { id: 'b', n: 'B' },
+      ],
+    },
+  })
+  const { div, template } = elements
+  const list = div(
+    { bindList: { value: 'listGone.rows', idPath: 'id' } },
+    template(div({ bindText: '^.n' }))
+  )
+  const detail = div({ bindText: 'listGone.rows[id=b].n' })
+  document.body.append(list, detail)
+  await updates()
+  expect(detail.textContent).toBe('B')
+  list.remove()
+  ;(xin['listGone.rows'] as any[])[1].n = 'B2'
+  await updates()
+  expect(detail.textContent).toBe('B2')
+  detail.remove()
 })
 
 describe('itemsPerRow grid layout', () => {

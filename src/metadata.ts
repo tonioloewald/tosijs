@@ -192,6 +192,11 @@ const arrayIdPathRegistry = new Map<string, Set<string>>()
 /**
  * Register an idPath for an array path. Called by ListBinding when a list
  * binding with an idPath is created.
+ *
+ * It stays registered when that list leaves the page, on purpose (#4242). A
+ * detail view bound to `rows[id=b].name` outlives the list it was opened from,
+ * and hears a write to `rows[1].name` only through this. What is kept is a
+ * string per array path, never an element.
  */
 export function registerArrayIdPath(arrayPath: string, idPath: string): void {
   let idPaths = arrayIdPathRegistry.get(arrayPath)
@@ -207,19 +212,6 @@ export function registerArrayIdPath(arrayPath: string, idPath: string): void {
  */
 export function getArrayIdPaths(arrayPath: string): Set<string> | undefined {
   return arrayIdPathRegistry.get(arrayPath)
-}
-
-/**
- * Unregister an idPath for an array path. Called when a ListBinding is destroyed.
- */
-export function unregisterArrayIdPath(arrayPath: string, idPath: string): void {
-  const idPaths = arrayIdPathRegistry.get(arrayPath)
-  if (idPaths !== undefined) {
-    idPaths.delete(idPath)
-    if (idPaths.size === 0) {
-      arrayIdPathRegistry.delete(arrayPath)
-    }
-  }
 }
 
 /**

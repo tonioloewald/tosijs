@@ -1155,7 +1155,7 @@ in a list instance.
 */
 import { getByPath } from './by-path'
 import { settings } from './settings'
-import { resizeObserver } from './dom'
+import { makeResizeObserver } from './dom'
 import { throttle } from './throttle'
 import {
   cloneWithBindings,
@@ -1333,6 +1333,7 @@ export class ListBinding {
   array: any[] = []
   private _filteredCache?: any[]
   private readonly _update?: VoidFunction
+  private _resizeObserver?: ReturnType<typeof makeResizeObserver>
   private _previousSlice?: VirtualListSlice
   private _warnedNonVirtual = false
   // variable-height mode (see VARIABLE-HEIGHT LAYOUT)
@@ -1449,14 +1450,14 @@ export class ListBinding {
       )
       return
     }
-    const windowScrolls = virtual.scrollContainer === 'window'
+    const { _inWindow } = this
     // A variable-height list keeps its own rows in place; the browser's
     // scroll anchoring (Chromium, Firefox) would move scrollTop as well
     // when the top spacer changes, and the two fight.
     const style = (boundElement as HTMLElement).style
     if (
       virtual.minHeight != null &&
-      !windowScrolls &&
+      !_inWindow &&
       style != null &&
       !style.overflowAnchor
     ) {
@@ -1466,17 +1467,64 @@ export class ListBinding {
     // that does its own anchoring should take it as a whole. WebKit without
     // overflow-anchor (iOS) drops the style, so this says it there (#4685).
     defaultAttr(boundElement, 'data-anchor', 'none')
-    resizeObserver.observe(boundElement)
+    // its own observer, which goes when the list does: the shared one kept
+    // every virtual list alive in Firefox
+    this._resizeObserver = makeResizeObserver()
+    this._resizeObserver.observe(boundElement)
     this._update = throttle(() => {
-      this.update(this.array, true)
+      // out of the document there is nothing to lay out: keep the rows as
+      // they are, and let go of the window
+      if (boundElement.isConnected) this.update(this.array, true)
+      else this._followWindow()
     }, SLICE_INTERVAL_MS)
     // Always listen to element resize (from ResizeObserver)
     boundElement.addEventListener('resize', this._update)
-    if (windowScrolls) window.addEventListener('resize', this._update)
-    ;(windowScrolls ? window : boundElement).addEventListener(
-      'scroll',
-      this._update
-    )
+    if (!_inWindow) boundElement.addEventListener('scroll', this._update)
+  }
+
+  /** Whether the page scrolls the list, and not the list itself. */
+  get _inWindow(): boolean {
+    return this.options.virtual?.scrollContainer === 'window'
+  }
+
+  /**
+   * What a virtual list is seen through: how tall that is, how far into the
+   * list it is scrolled, and how many columns fit. Asked afresh each time, so
+   * a list that had no size gets the right rows once it has one.
+   */
+  _viewport(): { height: number; scrollTop: number; columns: number } {
+    const { _inWindow, options } = this
+    const el = this.boundElement as HTMLElement
+    const { width, visibleColumns } = options.virtual!
+    return {
+      height: _inWindow ? window.innerHeight : el.offsetHeight,
+      // a negative top is how much of the list is above the window
+      scrollTop: _inWindow
+        ? Math.max(0, -el.getBoundingClientRect().top)
+        : el.scrollTop,
+      columns:
+        width != null
+          ? Math.max(1, Math.floor(el.offsetWidth / width))
+          : visibleColumns ?? 1,
+    }
+  }
+
+  /**
+   * The window keeps whatever listens to it, so a window-scrolled list listens
+   * only while it is in the document (#4242): it, its element and its array
+   * used to outlive it. Nothing has to call a teardown. Leaving the document
+   * changes the element's size to nothing, so the ResizeObserver calls
+   * `_update`, which lets go; coming back calls update(), which takes hold.
+   * (Adding a listener that is already there does nothing.)
+   */
+  private _followWindow(): void {
+    const { boundElement, _update } = this
+    if (!_update || !this._inWindow) return
+    const follow = boundElement.isConnected
+      ? 'addEventListener'
+      : 'removeEventListener'
+    window[follow]('scroll', _update)
+    window[follow]('resize', _update)
   }
 
   filteredArray(): any[] {
@@ -1505,30 +1553,11 @@ export class ListBinding {
     let bottomBuffer = 0
 
     if (virtual != null && this.boundElement instanceof HTMLElement) {
-      const width = this.boundElement.offsetWidth
-      const useWindowScroll = virtual.scrollContainer === 'window'
-
-      // Viewport height and scroll position
-      let viewportHeight: number
-      let scrollTop: number
-
-      if (useWindowScroll) {
-        viewportHeight = window.innerHeight
-        const elementRect = this.boundElement.getBoundingClientRect()
-        // scrollTop is how far into the list we've scrolled
-        // negative elementRect.top means we've scrolled past the top of the element
-        scrollTop = Math.max(0, -elementRect.top)
-      } else {
-        viewportHeight = this.boundElement.offsetHeight
-        scrollTop = this.boundElement.scrollTop
-      }
-
-      // Always recalculate visibleColumns from current width so resizing
-      // a previously-dimensionless container produces the correct slice
-      const visibleColumns =
-        virtual.width != null
-          ? Math.max(1, Math.floor(width / virtual.width))
-          : virtual.visibleColumns ?? 1
+      const {
+        height: viewportHeight,
+        scrollTop,
+        columns: visibleColumns,
+      } = this._viewport()
       const totalRows = Math.ceil(visibleArray.length / visibleColumns)
 
       if (virtual.minHeight != null) {
@@ -1540,7 +1569,7 @@ export class ListBinding {
         const estimate = this._rowEstimate()
         // rubber-band overscroll (iOS) reports scrollTop beyond the content
         const maxS =
-          (useWindowScroll
+          (this._inWindow
             ? this.boundElement.offsetHeight
             : this.boundElement.scrollHeight) - viewportHeight
         const S = Math.max(0, maxS > 0 ? Math.min(scrollTop, maxS) : scrollTop)
@@ -1676,6 +1705,7 @@ export class ListBinding {
       array = []
     }
     this.array = array
+    this._followWindow()
     if (
       array.length > NON_VIRTUAL_WARN_THRESHOLD &&
       !this._warnedNonVirtual &&
@@ -2035,7 +2065,7 @@ export class ListBinding {
     // where listTop starts in the list's scroll coordinates (headers above it)
     const boundRect = boundElement.getBoundingClientRect()
     let header = topRect.top - boundRect.top
-    if (this.options.virtual!.scrollContainer !== 'window') {
+    if (!this._inWindow) {
       header += boundElement.scrollTop - boundElement.clientTop
     }
 
@@ -2071,7 +2101,7 @@ export class ListBinding {
       // the rows above don't fit in the room the estimate left for them:
       // make the room and scroll by as much, so nothing on screen moves.
       // The only scrollTop write here, and it only follows a bad estimate.
-      if (this.options.virtual!.scrollContainer === 'window') {
+      if (this._inWindow) {
         window.scrollBy(0, -T)
       } else {
         boundElement.scrollTop -= T
@@ -2229,16 +2259,8 @@ export const scrollListItemIntoView = (
   const { virtual } = binding.options
 
   if (virtual != null && element instanceof HTMLElement) {
-    const visibleColumns =
-      virtual.width != null
-        ? Math.max(1, Math.floor(element.offsetWidth / virtual.width))
-        : virtual.visibleColumns ?? 1
-    const itemRow = Math.floor(index / visibleColumns)
-
-    const useWindowScroll = virtual.scrollContainer === 'window'
-    const viewportHeight = useWindowScroll
-      ? window.innerHeight
-      : element.offsetHeight
+    const { height: viewportHeight, columns } = binding._viewport()
+    const itemRow = Math.floor(index / columns)
 
     // where the row is: exact for fixed heights; for variable heights,
     // measured if it is built and estimated if not
@@ -2256,9 +2278,7 @@ export const scrollListItemIntoView = (
         case 'end':
           return top + height - viewportHeight
         case 'nearest': {
-          const currentScroll = useWindowScroll
-            ? Math.max(0, -element.getBoundingClientRect().top)
-            : element.scrollTop
+          const currentScroll = binding._viewport().scrollTop
           if (top < currentScroll) return top
           if (top + height > currentScroll + viewportHeight) {
             return top + height - viewportHeight
@@ -2271,7 +2291,7 @@ export const scrollListItemIntoView = (
     }
     const scroll = (top: number, how: ScrollBehavior) => {
       top = Math.max(0, top)
-      if (useWindowScroll) {
+      if (binding._inWindow) {
         const elementTop = element.getBoundingClientRect().top + window.scrollY
         window.scrollTo({ top: elementTop + top, behavior: how })
       } else {

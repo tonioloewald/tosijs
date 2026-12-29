@@ -228,7 +228,10 @@ export const getValue = (element: ValueElement): any => {
 }
 
 const { ResizeObserver } = globalThis
-export const resizeObserver =
+export const makeResizeObserver = (): Pick<
+  ResizeObserver,
+  'observe' | 'unobserve'
+> =>
   ResizeObserver != null
     ? new ResizeObserver((entries) => {
         for (const entry of entries) {
@@ -240,6 +243,12 @@ export const resizeObserver =
         observe() {},
         unobserve() {},
       }
+
+/**
+ * Shared, so whatever it observes must be unobserved: in Firefox an observer
+ * keeps its elements alive. A list, which nothing tears down, has its own.
+ */
+export const resizeObserver = makeResizeObserver()
 
 /**
  * Append ALREADY-CLASSIFIED content. Both callers run their items through

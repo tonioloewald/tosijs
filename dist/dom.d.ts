@@ -3,10 +3,12 @@ export declare const dispatch: (target: Element, type: string, { bubbles, compos
 export declare const isBindingWrite: () => boolean;
 export declare const setValue: (element: Element, newValue: any) => void;
 export declare const getValue: (element: ValueElement) => any;
-export declare const resizeObserver: ResizeObserver | {
-    observe(): void;
-    unobserve(): void;
-};
+export declare const makeResizeObserver: () => Pick<ResizeObserver, "observe" | "unobserve">;
+/**
+ * Shared, so whatever it observes must be unobserved: in Firefox an observer
+ * keeps its elements alive. A list, which nothing tears down, has its own.
+ */
+export declare const resizeObserver: Pick<ResizeObserver, "observe" | "unobserve">;
 /**
  * Append ALREADY-CLASSIFIED content. Both callers run their items through
  * `applyPositional` first, so by here everything is a Node or a string —

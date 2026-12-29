@@ -38,6 +38,15 @@ and covering that stale-state class. Consequences that depend on it: a
 record's `key` lasts while its row stays on screen (`agent.test.ts`), and
 path-indexed dispatch is rejected partly because rows churn (above).
 
+## A list's idPath stays registered after the list has gone
+
+Binding a list with an `idPath` registers it for that array, and from then on a
+write to `rows[1].name` also touches `rows[id=b].name`. Unregistering when the
+list leaves the page was proposed as part of a leak fix (#4242) and rejected
+(2026-12-29): a detail view bound to `rows[id=b].name` normally outlives the
+list it was opened from, and it went stale. What is kept is one string per array
+path, never an element. Pinned in `list-binding.test.ts`.
+
 ## A shadow-DOM component binds like an `<input>`, through its `value`
 
 Binding into a shadow tree is unsupported by design (SB-1, 2026-07-17): bind the

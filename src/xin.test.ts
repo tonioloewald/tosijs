@@ -1498,9 +1498,7 @@ test('id-path touch synthesis', async () => {
   })
 
   // Import and register the idPath (simulating what ListBinding does)
-  const { registerArrayIdPath, unregisterArrayIdPath } = await import(
-    './metadata'
-  )
+  const { registerArrayIdPath } = await import('./metadata')
   registerArrayIdPath('idPathTest.list', 'id')
 
   await resetChanges()
@@ -1546,9 +1544,6 @@ test('id-path touch synthesis', async () => {
 
   unobserve(idPathListener)
   unobserve(indexListener)
-
-  // Clean up
-  unregisterArrayIdPath('idPathTest.list', 'id')
 })
 
 test('array find/findLast/at return proxied objects', async () => {

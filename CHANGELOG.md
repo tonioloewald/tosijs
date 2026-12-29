@@ -112,6 +112,13 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
   list was wrong from the start (hiding `a` and `c` of `a,b,c,d` showed
   `a,b`). A row kept for its item now follows it to its index in the list
   (#5620).
+- **A virtual list lets go when it leaves the page.** One that scrolls with
+  the window (`scrollContainer: 'window'`) left its `scroll` and `resize`
+  listeners on it, so the list, its element and its array were kept for good
+  and rebuilt on every scroll of whatever page came next. It stops listening
+  when it is removed and starts again when it is put back, with its rows as
+  they were. In Firefox every virtual list was kept, however it scrolled, by
+  the `ResizeObserver` all of tosijs shared; each has its own now (#4242).
 - **A static class survives a bound class on the same element**, such as a
   component's host class beside a `class` bound through its creator. The
   first bound update removed it (#5442).

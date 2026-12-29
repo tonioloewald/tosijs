@@ -49,16 +49,17 @@ export declare const getListInstance: (element: Element) => {
 /**
  * Register an idPath for an array path. Called by ListBinding when a list
  * binding with an idPath is created.
+ *
+ * It stays registered when that list leaves the page, on purpose (#4242). A
+ * detail view bound to `rows[id=b].name` outlives the list it was opened from,
+ * and hears a write to `rows[1].name` only through this. What is kept is a
+ * string per array path, never an element.
  */
 export declare function registerArrayIdPath(arrayPath: string, idPath: string): void;
 /**
  * Get all registered idPaths for an array path.
  */
 export declare function getArrayIdPaths(arrayPath: string): Set<string> | undefined;
-/**
- * Unregister an idPath for an array path. Called when a ListBinding is destroyed.
- */
-export declare function unregisterArrayIdPath(arrayPath: string, idPath: string): void;
 /**
  * Where a deprecation warning sends its reader: the rename table in
  * Migration.md. The warning names what is deprecated and what to write
