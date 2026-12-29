@@ -195,7 +195,10 @@ the color at the specified element and then returns a `Color` instance with that
 value. It will accept both bare variable names (`--foo-bar`) and wrapped (`var(--foo-bar)`).
 
 `Color.fromCss(cssColor: string): Color` produces a `Color` instance from any
-css color definition the browser can handle.
+css color definition the browser can handle, `oklch()`, `lab()` and
+`color-mix()` included. A `Color` is sRGB, so a color outside it is clipped.
+Named colors, hex, `rgb()` and `hsl()` need no browser, and work in a worker or
+on a server.
 
 `Color.fromHsl(h: number, s: number, l: number, a = 1)` produces a `Color`
 instance from HSL/HSLA values. The HSL values are cached internally and
@@ -236,11 +239,7 @@ import { lerp, clamp } from './more-math'
 import { getCssVar } from './get-css-var'
 import { CSSSystemColor } from './css-system-color'
 import { cssColors } from './css-colors'
-
-// http://www.itu.int/rec/R-REC-BT.601
-const bt601 = (r: number, g: number, b: number): number => {
-  return (0.299 * r + 0.587 * g + 0.114 * b) / 255
-}
+import { pageRoot } from './page-root'
 
 // WCAG 2.x relative luminance, the quantity contrast ratios are measured in
 // (https://www.w3.org/TR/WCAG22/#dfn-relative-luminance); alpha is ignored.
@@ -254,141 +253,130 @@ export const relativeLuminance = (r: number, g: number, b: number): number => {
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
 }
 
-const hex2 = (n: number): string =>
-  ('00' + Math.round(Number(n)).toString(16)).slice(-2)
+const hex2 = (n: number): string => Math.round(n).toString(16).padStart(2, '0')
 
-class HslColor {
+const whole = (n: number): string => n.toFixed(0)
+
+interface Hsl {
   h: number
   s: number
   l: number
+}
 
-  constructor(r: number, g: number, b: number) {
-    r /= 255
-    g /= 255
-    b /= 255
-    const l = Math.max(r, g, b)
-    const s = l - Math.min(r, g, b)
-    const h =
-      s !== 0
-        ? l === r
-          ? (g - b) / s
-          : l === g
-          ? 2 + (b - r) / s
-          : 4 + (r - g) / s
-        : 0
-
-    // here `l` is the brightest channel and `s` the chroma (brightest minus
-    // dimmest); twice the lightness is their difference
-    const twiceLightness = 2 * l - s
-    this.h = 60 * h < 0 ? 60 * h + 360 : 60 * h
-    // The two cases are split by LIGHTNESS, at a half. This asked whether the
-    // brightest channel was at most a half, which is a different question for
-    // any colour with a channel above a half and a lightness below it: 36% of
-    // the cube. Dark red `#800000` came out 34% saturated, and every HSL
-    // operation rebuilt the colour from that, so `rotate(0)` changed it
-    // (#4382).
-    this.s =
-      s !== 0
-        ? twiceLightness <= 1
-          ? s / twiceLightness
-          : s / (2 - twiceLightness)
-        : 0
-    this.l = twiceLightness / 2
+const toHsl = (r: number, g: number, b: number): Hsl => {
+  r /= 255
+  g /= 255
+  b /= 255
+  const max = Math.max(r, g, b)
+  const chroma = max - Math.min(r, g, b)
+  const l = max - chroma / 2
+  // a grey has no hue, and no saturation
+  if (chroma === 0) return { h: 0, s: 0, l }
+  const h =
+    max === r
+      ? (g - b) / chroma
+      : max === g
+      ? 2 + (b - r) / chroma
+      : 4 + (r - g) / chroma
+  return {
+    h: h < 0 ? 60 * h + 360 : 60 * h,
+    // by the LIGHTNESS. It was split by whether the brightest channel was over
+    // a half, which is another question for 36% of the cube: `#800000` came
+    // out 34% saturated, and `rotate(0)` changed it (#4382)
+    s: chroma / (1 - Math.abs(2 * l - 1)),
+    l,
   }
 }
 
-const span =
-  globalThis.document !== undefined
-    ? globalThis.document.createElement('span')
-    : undefined
-if (span) span.style.display = 'none'
+// what a browser computes any other CSS color to: oklch(), lab(), var(--x),
+// a system color. Mixed with itself IN SRGB, because oklch() and friends
+// compute to themselves, and their numbers are not r, g and b (#5446)
+const computedColor = (css: string): string => {
+  if (globalThis.document === undefined) return ''
+  const probe = document.createElement('span')
+  probe.style.display = 'none'
+  // a declaration the browser doesn't understand leaves the one before it
+  for (const color of ['black', css, `color-mix(in srgb, ${css}, ${css})`])
+    probe.style.color = color
+  pageRoot().append(probe)
+  const { color } = getComputedStyle(probe)
+  probe.remove()
+  return color.replace(/none/g, '0')
+}
+
+// The spellings that need no browser: #hex, rgb(), hsl() and color(srgb …),
+// with commas or spaces. `undefined` for any other.
+const parseColor = (css: string): Color | undefined => {
+  const hex = css.match(/^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i)?.[1]
+  if (hex) {
+    const [r, g, b, a = 255] = hex
+      .match(hex.length < 5 ? /./g : /../g)!
+      .map((digits) =>
+        parseInt(digits.length < 2 ? digits + digits : digits, 16)
+      )
+    return new Color(r, g, b, a / 255)
+  }
+  // numbers, percentages and degrees; anything else in there is the browser's
+  const [, kind, list] =
+    css.match(/^(rgb|hsl|color\(srgb )a?\(?([-+\d.%,/\sdeg]+)\)$/i) ?? []
+  if (!list) return undefined
+  const hsl = /^h/i.test(kind)
+  // what a channel is here, and what 1 of it is written as; 1% is always 1%
+  const full = hsl ? 1 : 255
+  const unit = hsl ? 100 : /^r/i.test(kind) ? 255 : 1
+  const [x, y, z, a = 1] = list
+    .trim()
+    .split(/[\s,/]+/)
+    .map((part, index) => {
+      const n = parseFloat(part) * (index < 3 ? full : 1)
+      return n / (part.endsWith('%') ? 100 : index < 3 ? unit : 1)
+    })
+  if (Number.isNaN(x + y + z + a)) return undefined
+  return hsl
+    ? Color.fromHsl(parseFloat(list), clamp(0, y, 1), clamp(0, z, 1), a)
+    : new Color(x, y, z, a)
+}
+
+// Computed color variable management
+let computedColorStylesheet: HTMLStyleElement | undefined
+const computedColors = new Map<
+  string,
+  { varName: string; scale: number; method: string }
+>()
+let recomputeQueued = false
+
 export class Color {
   r: number
   g: number
   b: number
   a: number
 
-  static fromVar(varName: string, element = document.body): Color {
+  static fromVar(varName: string, element = pageRoot()): Color {
     return Color.fromCss(getCssVar(varName, element))
   }
 
   static fromCss(spec: CSSSystemColor | string): Color {
+    const css = String(spec).trim()
     // Named CSS colors resolve from the table, so they work with no DOM at all
-    // (SSR, workers, tests). Without this they fell through to the
-    // getComputedStyle path and, with no `span`, parsed as transparent black.
-    const named = cssColors[String(spec).trim().toLowerCase()]
-    if (named !== undefined) {
-      spec = named
-    }
-    // Parse hex colors directly to avoid DOM roundtrip
-    const hex = spec.match(/^#([0-9a-fA-F]+)$/)
-    if (hex) {
-      const h = hex[1]
-      const p = (i: number, len: number) => parseInt(h.slice(i, i + len), 16)
-      if (h.length === 3 || h.length === 4) {
-        const x = (i: number) => p(i, 1) * 0x11
-        return new Color(x(0), x(1), x(2), h.length === 4 ? x(3) / 255 : 1)
-      }
-      if (h.length === 6 || h.length === 8) {
-        return new Color(
-          p(0, 2),
-          p(2, 2),
-          p(4, 2),
-          h.length === 8 ? p(6, 2) / 255 : 1
-        )
-      }
-    }
-
-    // Fall back to getComputedStyle for named colors, rgb(), hsl(), etc.
-    let converted = spec
-    if (span instanceof HTMLSpanElement) {
-      span.style.color = 'black'
-      span.style.color = spec
-      document.body.appendChild(span)
-      converted = getComputedStyle(span).color
-      span.remove()
-    }
-    const [r, g, b, a] = (converted.match(/[\d.]+/g) as string[]) || [
-      '0',
-      '0',
-      '0',
-      '0',
-    ]
-    const scale = converted.startsWith('color(srgb') ? 255 : 1
-    return new Color(
-      Number(r) * scale,
-      Number(g) * scale,
-      Number(b) * scale,
-      a == null ? 1 : Number(a)
+    // (SSR, workers, tests), like everything parseColor() reads
+    return (
+      parseColor(cssColors[css.toLowerCase()] ?? css) ??
+      parseColor(computedColor(css)) ??
+      new Color(0, 0, 0, 0)
     )
   }
 
   static fromHsl(h: number, s: number, l: number, a = 1): Color {
-    let r: number, g: number, b: number
-
-    if (s === 0) {
-      r = g = b = l // achromatic
-    } else {
-      const hue2rgb = (p: number, q: number, t: number): number => {
-        if (t < 0) t += 1
-        if (t > 1) t -= 1
-        if (t < 1 / 6) return p + (q - p) * 6 * t
-        if (t < 1 / 2) return q
-        if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6
-        return p
-      }
-
-      const q = l < 0.5 ? l * (1 + s) : l + s - l * s
-      const p = 2 * l - q
-      const hNormalized = (((h % 360) + 360) % 360) / 360
-      r = hue2rgb(p, q, hNormalized + 1 / 3)
-      g = hue2rgb(p, q, hNormalized)
-      b = hue2rgb(p, q, hNormalized - 1 / 3)
+    h = ((h % 360) + 360) % 360
+    // https://www.w3.org/TR/css-color-4/#hsl-to-rgb
+    const channel = (n: number): number => {
+      const k = (n + h / 30) % 12
+      const reach = s * Math.min(l, 1 - l)
+      return 255 * (l - reach * Math.max(-1, Math.min(k - 3, 9 - k, 1)))
     }
-
-    const color = new Color(r * 255, g * 255, b * 255, a)
+    const color = new Color(channel(0), channel(8), channel(4), a)
     // Cache the HSL value to avoid re-calculating it later
-    color.hslCached = { h: ((h % 360) + 360) % 360, s, l }
+    color.hslCached = { h, s, l }
     return color
   }
 
@@ -406,9 +394,14 @@ export class Color {
     return new Color(255 - this.r, 255 - this.g, 255 - this.b, this.a)
   }
 
+  /** This color with part of its HSL, or its alpha, replaced. */
+  private adjust(change: { h?: number; s?: number; l?: number; a?: number }) {
+    const { h, s, l, a } = { ...this._hsl, a: this.a, ...change }
+    return Color.fromHsl(h, clamp(0, s, 1), clamp(0, l, 1), a)
+  }
+
   get inverseLuminance(): Color {
-    const { h, s, l } = this._hsl
-    return Color.fromHsl(h, s, 1 - l, this.a)
+    return this.adjust({ l: 1 - this._hsl.l })
   }
 
   get opaque(): Color {
@@ -431,15 +424,12 @@ export class Color {
   }
 
   get rgb(): string {
-    const { r, g, b } = this
-    return `rgb(${r.toFixed(0)},${g.toFixed(0)},${b.toFixed(0)})`
+    return `rgb(${[this.r, this.g, this.b].map(whole)})`
   }
 
   get rgba(): string {
     const { r, g, b, a } = this
-    return `rgba(${r.toFixed(0)},${g.toFixed(0)},${b.toFixed(0)},${a.toFixed(
-      2
-    )})`
+    return `rgba(${[r, g, b].map(whole)},${a.toFixed(2)})`
   }
 
   get RGBA(): number[] {
@@ -450,27 +440,19 @@ export class Color {
     return [this.a, this.r / 255, this.g / 255, this.b / 255]
   }
 
-  private hslCached?: HslColor
+  private hslCached?: Hsl
 
-  get _hsl(): HslColor {
-    if (this.hslCached == null) {
-      this.hslCached = new HslColor(this.r, this.g, this.b)
-    }
-    return this.hslCached
+  get _hsl(): Hsl {
+    return (this.hslCached ??= toHsl(this.r, this.g, this.b))
   }
 
   get hsl(): string {
     const { h, s, l } = this._hsl
-    return `hsl(${h.toFixed(0)}deg ${(s * 100).toFixed(0)}% ${(l * 100).toFixed(
-      0
-    )}%)`
+    return `hsl(${whole(h)}deg ${whole(s * 100)}% ${whole(l * 100)}%)`
   }
 
   get hsla(): string {
-    const { h, s, l } = this._hsl
-    return `hsl(${h.toFixed(0)}deg ${(s * 100).toFixed(0)}% ${(l * 100).toFixed(
-      0
-    )}% / ${(this.a * 100).toFixed(0)}%)`
+    return this.hsl.replace(')', ` / ${whole(this.a * 100)}%)`)
   }
 
   get mono(): Color {
@@ -479,7 +461,8 @@ export class Color {
   }
 
   get brightness(): number {
-    return bt601(this.r, this.g, this.b)
+    // http://www.itu.int/rec/R-REC-BT.601
+    return (0.299 * this.r + 0.587 * this.g + 0.114 * this.b) / 255
   }
 
   get html(): string {
@@ -487,50 +470,37 @@ export class Color {
   }
 
   toString(): string {
-    return this.a === 1
-      ? '#' + hex2(this.r) + hex2(this.g) + hex2(this.b)
-      : '#' +
-          hex2(this.r) +
-          hex2(this.g) +
-          hex2(this.b) +
-          // round (hex2 already rounds) to match the r/g/b channels — floor
-          // biased alpha down (0.5 -> 7f instead of 80)
-          hex2(255 * this.a)
+    // hex2 rounds alpha as it does r, g and b: floor biased it down (0.5 -> 7f)
+    const channels = [this.r, this.g, this.b]
+    if (this.a !== 1) channels.push(255 * this.a)
+    return '#' + channels.map(hex2).join('')
   }
 
   brighten(amount: number): Color {
-    const { h, s, l } = this._hsl
-    const lClamped = clamp(0, l + amount * (1 - l), 1)
-    return Color.fromHsl(h, s, lClamped, this.a)
+    const { l } = this._hsl
+    return this.adjust({ l: l + amount * (1 - l) })
   }
 
   darken(amount: number): Color {
-    const { h, s, l } = this._hsl
-    const lClamped = clamp(0, l * (1 - amount), 1)
-    return Color.fromHsl(h, s, lClamped, this.a)
+    return this.adjust({ l: this._hsl.l * (1 - amount) })
   }
 
   saturate(amount: number): Color {
-    const { h, s, l } = this._hsl
-    const sClamped = clamp(0, s + amount * (1 - s), 1)
-    return Color.fromHsl(h, sClamped, l, this.a)
+    const { s } = this._hsl
+    return this.adjust({ s: s + amount * (1 - s) })
   }
 
   desaturate(amount: number): Color {
-    const { h, s, l } = this._hsl
-    const sClamped = clamp(0, s * (1 - amount), 1)
-    return Color.fromHsl(h, sClamped, l, this.a)
+    return this.adjust({ s: this._hsl.s * (1 - amount) })
   }
 
   rotate(amount: number): Color {
-    const { h, s, l } = this._hsl
-    const hClamped = (h + 360 + amount) % 360
-    return Color.fromHsl(hClamped, s, l, this.a)
+    return this.adjust({ h: this._hsl.h + amount })
   }
 
+  // through HSL, which carries a grey's hue: it has none in r, g and b
   opacity(alpha: number): Color {
-    const { h, s, l } = this._hsl
-    return Color.fromHsl(h, s, l, alpha)
+    return this.adjust({ a: alpha })
   }
 
   swatch(): Color {
@@ -579,14 +549,6 @@ export class Color {
     )
   }
 
-  // Computed color variable management
-  private static computedColorStylesheet: HTMLStyleElement | null = null
-  private static computedColors: Map<
-    string,
-    { varName: string; scale: number; method: string }
-  > = new Map()
-  private static recomputeQueued = false
-
   /**
    * Register a computed color variable. Called by vars proxy when a computed
    * color like `vars.primaryColor50b` is accessed.
@@ -597,8 +559,8 @@ export class Color {
     scale: number,
     method: string
   ): void {
-    if (!Color.computedColors.has(outputVar)) {
-      Color.computedColors.set(outputVar, {
+    if (!computedColors.has(outputVar)) {
+      computedColors.set(outputVar, {
         varName: sourceVar,
         scale,
         method,
@@ -612,64 +574,44 @@ export class Color {
    * Called when observant stylesheets change.
    */
   static queueRecompute(): void {
-    if (Color.recomputeQueued) return
-    Color.recomputeQueued = true
+    if (recomputeQueued) return
+    recomputeQueued = true
     queueMicrotask(() => {
-      Color.recomputeQueued = false
-      Color.recomputeColors()
+      recomputeQueued = false
+      recomputeColors()
     })
   }
+}
 
-  /**
-   * Recompute all registered computed color variables and update the stylesheet.
-   */
-  private static recomputeColors(): void {
-    if (Color.computedColors.size === 0) return
+// what the suffix of a computed variable (`vars.primary50b`) asks for
+const adjustments: Record<string, (color: Color, scale: number) => Color> = {
+  b: (color, scale) =>
+    scale > 0 ? color.brighten(scale) : color.darken(-scale),
+  s: (color, scale) =>
+    scale > 0 ? color.saturate(scale) : color.desaturate(-scale),
+  h: (color, scale) => color.rotate(scale * 100),
+  o: (color, scale) => color.opacity(scale),
+}
 
-    const rules: string[] = []
-    for (const [
-      outputVar,
-      { varName, scale, method },
-    ] of Color.computedColors) {
-      try {
-        const baseColor = Color.fromVar(varName)
-        let computedColor: Color
-
-        switch (method) {
-          case 'b': // brighten
-            computedColor =
-              scale > 0 ? baseColor.brighten(scale) : baseColor.darken(-scale)
-            break
-          case 's': // saturate
-            computedColor =
-              scale > 0
-                ? baseColor.saturate(scale)
-                : baseColor.desaturate(-scale)
-            break
-          case 'h': // hue
-            computedColor = baseColor.rotate(scale * 100)
-            break
-          case 'o': // alpha/opacity
-            computedColor = baseColor.opacity(scale)
-            break
-          default:
-            continue
-        }
-        rules.push(`  ${outputVar}: ${computedColor.rgba};`)
-      } catch (_e) {
-        // Skip if source color can't be resolved
-      }
+/**
+ * Recompute all registered computed color variables and update the stylesheet.
+ */
+const recomputeColors = (): void => {
+  const rules: string[] = []
+  for (const [outputVar, { varName, scale, method }] of computedColors) {
+    try {
+      const { rgba } = adjustments[method](Color.fromVar(varName), scale)
+      rules.push(`  ${outputVar}: ${rgba};`)
+    } catch (_e) {
+      // Skip if the source color can't be resolved, or the suffix is unknown
     }
-
-    if (rules.length === 0) return
-
-    const cssText = `:root {\n${rules.join('\n')}\n}`
-
-    if (Color.computedColorStylesheet === null) {
-      Color.computedColorStylesheet = document.createElement('style')
-      Color.computedColorStylesheet.id = 'tosijs-computed-colors'
-      document.head.append(Color.computedColorStylesheet)
-    }
-    Color.computedColorStylesheet.textContent = cssText
   }
+  if (rules.length === 0) return
+
+  if (computedColorStylesheet === undefined) {
+    computedColorStylesheet = document.createElement('style')
+    computedColorStylesheet.id = 'tosijs-computed-colors'
+    document.head.append(computedColorStylesheet)
+  }
+  computedColorStylesheet.textContent = `:root {\n${rules.join('\n')}\n}`
 }

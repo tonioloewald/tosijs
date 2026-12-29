@@ -146,6 +146,17 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
   it again did nothing. A WebMCP host that threw while unregistering a tool
   stopped it the same way; the other tools are unregistered now, and the one it
   kept is named in a `console.error` (#4252).
+- **`Color.fromCss()` reads `oklch()`, `oklab()`, `lab()`, `lch()`,
+  `color-mix()` and wide-gamut colors.** It took their numbers for r, g and b,
+  so `oklch(0.7 0.15 200)`, a bright teal, came out nearly black, and
+  `contrasting()`, `brighten()` and the accessibility audit went wrong with it.
+  A color outside sRGB is clipped to it (#5446).
+- **`Color.fromCss()` reads `rgb()` and `hsl()` without a browser.** On a
+  server or in a worker `hsl(120, 100%, 50%)` was `#786432`. In a page it no
+  longer adds an element and forces a style recalculation for each one
+  (#5446).
+- **`Color.fromCss()`, `Color.fromVar()` and `getCssVar()` work in a `<head>`
+  script.** They threw before `<body>` was parsed (#6071).
 - **`describe()` lists the map in document order.** It was four walks over
   the page (bound elements, then handlers, then editable regions, then links)
   and listed by walk; it is one now (#5447).

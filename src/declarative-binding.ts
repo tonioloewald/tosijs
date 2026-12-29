@@ -166,7 +166,8 @@ test('markup binds, writes back, calls, and refuses an ungranted href', async ()
 })
 ```
 */
-import { bind, on, delegationRoot } from './bind'
+import { bind, on } from './bind'
+import { pageRoot } from './page-root'
 import { bindings } from './bindings'
 import { tosiPath } from './metadata'
 import { setAttr } from './elements-types'
@@ -394,7 +395,7 @@ export const enableDeclarativeBinding = (
       hydrateOne(descendant)
   }
 
-  const root = options.root ?? delegationRoot()
+  const root = options.root ?? pageRoot()
   const observer = new MutationObserver((mutations) => {
     for (const mutation of mutations)
       for (const node of Array.from(mutation.addedNodes))

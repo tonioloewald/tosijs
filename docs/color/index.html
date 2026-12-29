@@ -24,7 +24,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="../doc-system.css?v=ee3685f4f18d" data-tosi-doc-system />
+  <link rel="stylesheet" href="../doc-system.css?v=735cd50db2ae" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Color — tosijs</title>
   <meta name="description" content="The Color class: parse CSS colors, do color math (brighten, saturate, blend, mix), convert between HSL and RGB, generate contrasting colors." />
@@ -36,13 +36,13 @@
   <meta property="og:description" content="The Color class: parse CSS colors, do color math (brighten, saturate, blend, mix), convert between HSL and RGB, generate contrasting colors." />
   <meta property="og:url" content="https://tosijs.net/color/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Color","description":"The Color class: parse CSS colors, do color math (brighten, saturate, blend, mix), convert between HSL and RGB, generate contrasting colors.","url":"https://tosijs.net/color/","inLanguage":"en","dateModified":"2026-11-29T15:43:17+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Color","description":"The Color class: parse CSS colors, do color math (brighten, saturate, blend, mix), convert between HSL and RGB, generate contrasting colors.","url":"https://tosijs.net/color/","inLanguage":"en","dateModified":"2026-12-29T15:04:56.647Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Building the DOM","item":"https://tosijs.net/building-the-dom/"},{"@type":"ListItem","position":2,"name":"CSS","item":"https://tosijs.net/css/"},{"@type":"ListItem","position":3,"name":"Color","item":"https://tosijs.net/color/"}]}</script>
   <link rel="icon" href="../favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="../docs.json?v=c876a9926bac" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="../docs.json?v=dc98fd26bc78" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="color.ts">
 <h1 id="color">Color</h1>
 <p><code>tosijs</code> includes a lightweight, powerful <code>Color</code> class for manipulating colors.
@@ -221,7 +221,10 @@ rather than a BT.601 <code>brightness</code> value where &quot;yellow&quot; is r
 the color at the specified element and then returns a <code>Color</code> instance with that
 value. It will accept both bare variable names (<code>--foo-bar</code>) and wrapped (<code>var(--foo-bar)</code>).</p>
 <p><code>Color.fromCss(cssColor: string): Color</code> produces a <code>Color</code> instance from any
-css color definition the browser can handle.</p>
+css color definition the browser can handle, <code>oklch()</code>, <code>lab()</code> and
+<code>color-mix()</code> included. A <code>Color</code> is sRGB, so a color outside it is clipped.
+Named colors, hex, <code>rgb()</code> and <code>hsl()</code> need no browser, and work in a worker or
+on a server.</p>
 <p><code>Color.fromHsl(h: number, s: number, l: number, a = 1)</code> produces a <code>Color</code>
 instance from HSL/HSLA values. The HSL values are cached internally and
 used for internal calculations to reduce precision problems that occur
@@ -333,6 +336,6 @@ computations in rgb.</p>
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="../iife.js?v=ee3685f4f18d"></script>
+  <script src="../iife.js?v=735cd50db2ae"></script>
 </body>
 </html>

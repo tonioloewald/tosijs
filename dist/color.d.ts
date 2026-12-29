@@ -1,10 +1,9 @@
 import { CSSSystemColor } from './css-system-color';
 export declare const relativeLuminance: (r: number, g: number, b: number) => number;
-declare class HslColor {
+interface Hsl {
     h: number;
     s: number;
     l: number;
-    constructor(r: number, g: number, b: number);
 }
 export declare class Color {
     r: number;
@@ -18,6 +17,8 @@ export declare class Color {
     static white: Color;
     constructor(r: number, g: number, b: number, a?: number);
     get inverse(): Color;
+    /** This color with part of its HSL, or its alpha, replaced. */
+    private adjust;
     get inverseLuminance(): Color;
     get opaque(): Color;
     contrasting(amount?: number): Color;
@@ -26,7 +27,7 @@ export declare class Color {
     get RGBA(): number[];
     get ARGB(): number[];
     private hslCached?;
-    get _hsl(): HslColor;
+    get _hsl(): Hsl;
     get hsl(): string;
     get hsla(): string;
     get mono(): Color;
@@ -44,9 +45,6 @@ export declare class Color {
     static blendHue(a: number, b: number, t: number): number;
     mix(otherColor: Color, t: number): Color;
     colorMix(otherColor: Color, t: number): Color;
-    private static computedColorStylesheet;
-    private static computedColors;
-    private static recomputeQueued;
     /**
      * Register a computed color variable. Called by vars proxy when a computed
      * color like `vars.primaryColor50b` is accessed.
@@ -57,9 +55,5 @@ export declare class Color {
      * Called when observant stylesheets change.
      */
     static queueRecompute(): void;
-    /**
-     * Recompute all registered computed color variables and update the stylesheet.
-     */
-    private static recomputeColors;
 }
 export {};

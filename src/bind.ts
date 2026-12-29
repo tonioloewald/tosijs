@@ -374,6 +374,7 @@ import {
   ValueElement,
 } from './xin-types'
 import { ListBinding, getListItem } from './list-binding'
+import { pageRoot } from './page-root'
 
 const { document, MutationObserver } = globalThis
 
@@ -469,13 +470,6 @@ export function hydrateInsertedSubtree(node: Element): void {
   })
 }
 
-// The element the hydration observer and the delegated listeners hang on.
-// <body> where it exists; a classic <script> in <head> runs before <body> is
-// parsed, and document.body is null there (tosijs #3511: observe(null) threw
-// and aborted the whole bundle). <html> exists in <head> and contains <body>.
-export const delegationRoot = (): Element =>
-  document.body ?? document.documentElement
-
 // this is just to allow bind to be testable in node
 if (MutationObserver != null) {
   const observer = new MutationObserver((mutationsList) => {
@@ -487,7 +481,7 @@ if (MutationObserver != null) {
       })
     })
   })
-  observer.observe(delegationRoot(), { subtree: true, childList: true })
+  observer.observe(pageRoot(), { subtree: true, childList: true })
 }
 
 observe(
@@ -667,8 +661,8 @@ const handleChange = (event: Event): void => {
 }
 
 if (globalThis.document != null) {
-  delegationRoot().addEventListener('change', handleChange, true)
-  delegationRoot().addEventListener('input', handleChange, true)
+  pageRoot().addEventListener('change', handleChange, true)
+  pageRoot().addEventListener('input', handleChange, true)
 }
 
 interface BindingOptions {
@@ -933,7 +927,7 @@ export function on<E extends HTMLElement, K extends EventType>(
   eventBindings[eventType].add(eventHandler as TosiEventHandler)
   if (!handledEventTypes.has(eventType)) {
     handledEventTypes.add(eventType)
-    delegationRoot().addEventListener(eventType, handleBoundEvent, true)
+    pageRoot().addEventListener(eventType, handleBoundEvent, true)
     listenOnShadowRoots(eventType)
   }
   return () => {

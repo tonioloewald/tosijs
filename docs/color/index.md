@@ -193,7 +193,10 @@ the color at the specified element and then returns a `Color` instance with that
 value. It will accept both bare variable names (`--foo-bar`) and wrapped (`var(--foo-bar)`).
 
 `Color.fromCss(cssColor: string): Color` produces a `Color` instance from any
-css color definition the browser can handle.
+css color definition the browser can handle, `oklch()`, `lab()` and
+`color-mix()` included. A `Color` is sRGB, so a color outside it is clipped.
+Named colors, hex, `rgb()` and `hsl()` need no browser, and work in a worker or
+on a server.
 
 `Color.fromHsl(h: number, s: number, l: number, a = 1)` produces a `Color`
 instance from HSL/HSLA values. The HSL values are cached internally and

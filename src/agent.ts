@@ -243,7 +243,8 @@ import {
 import { contractViolation, ownContract } from './contract-check'
 import { bindings } from './bindings'
 import { propBindingKey } from './elements'
-import { closestAcrossShadow, delegationRoot } from './bind'
+import { closestAcrossShadow } from './bind'
+import { pageRoot } from './page-root'
 import { webmcpAdapter, WebMCPAdapterOptions } from './webmcp'
 import type { BoxedScalar, TosiProps } from './xin-types'
 
@@ -1703,9 +1704,9 @@ export function enableAgentInterface(
        * A harvest added later inherits this gate by construction.
        */
       if (typeof document !== 'undefined' && !closed) {
-        // delegationRoot(), not document.body: <body> is null while a classic
+        // pageRoot(), not document.body: <body> is null while a classic
         // <script> in <head> runs (#3511), and bind.ts already answers this
-        const walkRoot: Element = options.scope ?? delegationRoot()
+        const walkRoot: Element = options.scope ?? pageRoot()
         const seen = new Set<Element>()
         const recordFor = (el: Element): AgentWiringRecord | undefined => {
           if (seen.has(el)) return undefined

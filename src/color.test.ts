@@ -317,6 +317,53 @@ test('alpha hex is rounded, not floored (medium backlog)', () => {
   expect(c.toString().toLowerCase()).toBe('#00000080')
 })
 
+// Read by tosijs itself: no element is made, so they work in a worker, on a
+// server, and before <body> is parsed. hsl() without a browser used to come
+// back with its numbers as r, g and b (#5446)
+test('hex, rgb(), hsl() and color(srgb) are parsed without the page', () => {
+  const { createElement } = document
+  document.createElement = (() => {
+    throw new Error('asked the page')
+  }) as any
+  try {
+    const cases: [string, number, number, number, number][] = [
+      ['#1af', 17, 170, 255, 1],
+      ['#1af8', 17, 170, 255, 136 / 255],
+      ['#102030', 16, 32, 48, 1],
+      ['#10203080', 16, 32, 48, 128 / 255],
+      ['rgb(1, 2, 3)', 1, 2, 3, 1],
+      ['rgba(1, 2, 3, 0.5)', 1, 2, 3, 0.5],
+      ['rgb(1 2 3 / 50%)', 1, 2, 3, 0.5],
+      ['  RGB( 10% 20% 100% )  ', 25.5, 51, 255, 1],
+      ['hsl(120, 100%, 50%)', 0, 255, 0, 1],
+      ['hsl(120deg 100% 25%)', 0, 127.5, 0, 1],
+      ['hsla(240, 100%, 50%, 0.25)', 0, 0, 255, 0.25],
+      ['hsl(-120 100 50 / 25%)', 0, 0, 255, 0.25],
+      ['hsl(0 150% 50%)', 255, 0, 0, 1],
+      ['color(srgb 1 0.5 0)', 255, 127.5, 0, 1],
+      ['color(srgb 1.09 -0.22 1e-7 / 0.5)', 255, 0, 0, 0.5],
+    ]
+    for (const [css, r, g, b, a] of cases) {
+      const color = Color.fromCss(css)
+      const got = [color.r, color.g, color.b, color.a]
+      expect([css, ...got.map((n) => Number(n.toFixed(3)))]).toEqual([
+        css,
+        ...[r, g, b, a].map((n) => Number(n.toFixed(3))),
+      ])
+    }
+    // whole numbers stay whole
+    for (let n = 0; n < 256; n++)
+      expect(Color.fromCss(`rgb(${n},0,0)`).r).toBe(n)
+  } finally {
+    document.createElement = createElement
+  }
+})
+
+test("opacity() keeps a grey's hue", () => {
+  const faded = Color.fromHsl(200, 0, 0.5).opacity(0.5)
+  expect(faded.saturate(1).hsl).toBe('hsl(200deg 100% 50%)')
+})
+
 test('named CSS colors parse without a DOM (css-colors table wired in)', () => {
   expect(Color.fromCss('red').toString().toLowerCase()).toBe('#ff0000')
   expect(Color.fromCss('rebeccapurple').toString().toLowerCase()).toBe(

@@ -13,7 +13,6 @@ export declare const touchElement: (element: Element, changedPath?: string) => v
  * wiring (there is a ```test doc fence for that).
  */
 export declare function hydrateInsertedSubtree(node: Element): void;
-export declare const delegationRoot: () => Element;
 export declare const closestAcrossShadow: (el: Element | null, selector: string) => Element | null;
 interface BindingOptions {
     [key: string]: any;

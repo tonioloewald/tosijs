@@ -400,7 +400,7 @@ describe('review regressions', () => {
   })
 
   // #5447: describe() took its root from document.body, which is null while a
-  // classic <script> in <head> runs (bind.ts's delegationRoot() already knew),
+  // classic <script> in <head> runs (pageRoot() knows),
   // and asked the root `matches()`, which a ShadowRoot passed from plain JS
   // does not have. Both threw.
   test('describe() survives a missing <body> and a ShadowRoot scope', async () => {

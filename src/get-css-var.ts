@@ -1,6 +1,8 @@
+import { pageRoot } from './page-root'
+
 export function getCssVar(
   variableName: string,
-  atElement = document.body
+  atElement = pageRoot()
 ): string {
   const computedStyle = getComputedStyle(atElement)
   if (variableName.endsWith(')') && variableName.startsWith('var(')) {

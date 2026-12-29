@@ -41,7 +41,7 @@ export default defineConfig({
     {
       name: 'webkit',
       use: { ...devices['Desktop Safari'] },
-      testMatch: /(virtual-list-.*|locale-case|form-control)\.pw\.ts/,
+      testMatch: /(virtual-list-.*|locale-case|form-control|color)\.pw\.ts/,
     },
   ],
   webServer: {
