@@ -21,8 +21,9 @@ import { enableAgentInterface } from './agent'
  * value comes out of a proxy. The guard it tests is in getByPath, where every
  * compound path and every `.value` resolves; remove it and this goes red.
  *
- * Reads through an inherited `constructor` are the open residual (board
- * #4271) and are pinned at the bottom.
+ * `constructor` and `prototype` are data as an object's own keys and nothing
+ * otherwise (#4271), so the last test asks the same of them, and counts a
+ * built-in CONSTRUCTOR as a hand-out too: `Object.prototype` is one step on.
  */
 
 const BUILT_INS = new Map<unknown, string>([
@@ -75,7 +76,7 @@ const PARENTS = [
   `${ROOT}.count`,
   `${ROOT}.bare`,
   `${ROOT}.act`,
-  // getByPath takes another branch for anything whose `length` is 0
+  // the read walk used to take another branch for these (until 1.10.15)
   `${ROOT}.empty`,
   `${ROOT}.zeroLength`,
   `${ROOT}.blank`,
@@ -327,28 +328,49 @@ describe('no read returns a built-in prototype', () => {
     expect(builtInNamed(() => 1)).toBe(undefined)
   })
 
-  // STILL OPEN (board #4271): an inherited `constructor` is readable, and
-  // through it the prototype. States the right answer and fails on purpose,
-  // so it goes red when someone closes it.
-  test.failing('nor through an inherited constructor (#4271)', () => {
+  test('nor through a constructor or prototype the parent does not have (#4271)', () => {
+    const CONSTRUCTORS = [Object, Array, Function, String, Number, Boolean]
+    const spellings = (name: string) => [`.${name}`, `[${name}]`, `[=${name}]`]
+    const segments = [
+      ...spellings('constructor'),
+      ...spellings('prototype'),
+      ...spellings('constructor').flatMap((first) =>
+        [...spellings('prototype'), ...spellings('constructor')].map(
+          (second) => first + second
+        )
+      ),
+    ]
     const found: string[] = []
-    for (const [how, ask] of [
-      [
-        'boxed.map.constructor.prototype.value',
-        () => (boxed as any)[ROOT].map.constructor.prototype.value,
-      ],
-      [
-        'boxed.map.constructor.value',
-        () => (boxed as any)[ROOT].map.constructor.value,
-      ],
-      [
-        "xin['map.constructor.prototype']",
-        () => (xin as any)[`${ROOT}.map.constructor.prototype`],
-      ],
-    ] as Array<[string, () => unknown]>) {
-      const got = ask()
-      if (builtInNamed(got) !== undefined || got === Object) found.push(how)
+    let asked = 0
+    const look = (how: string, value: unknown) => {
+      asked++
+      const name = CONSTRUCTORS.includes(value as any)
+        ? (value as any).name
+        : builtInNamed(value)
+      if (name !== undefined) found.push(`${how} is ${name}`)
     }
+    for (const parent of PARENTS)
+      for (const segment of segments)
+        for (const tail of ['', '.value', '.x', '.prototype', '[=prototype]']) {
+          const path = parent + segment + tail
+          const boundaries = [parent.length, parent.length + segment.length]
+          for (const { how, ask } of probesFor(path, boundaries)) {
+            let got: unknown
+            try {
+              got = ask()
+            } catch {
+              continue
+            }
+            for (const [label, extract] of EXTRACTIONS)
+              try {
+                look(`${how} → ${label}`, extract(got))
+              } catch {
+                // refused
+              }
+          }
+          look(`getByPath('${path}')`, getByPath(registry, path))
+        }
     expect(found).toEqual([])
+    expect(asked).toBeGreaterThan(20000)
   })
 })

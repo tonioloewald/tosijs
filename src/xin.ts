@@ -923,8 +923,6 @@ Or if you want explicit cleanup control:
 */
 
 import {
-  TosiProxyObject,
-  TosiProxyTarget,
   TosiObject,
   TosiProxy,
   BoxedProxy,
@@ -953,6 +951,7 @@ import {
   assertSafeLeafKey,
   isContainer,
   byIdSegment,
+  isInheritedBuiltIn,
 } from './by-path'
 import { getBind, getOn, registry, setXinProxy } from './registry'
 import { ElementsProxy } from './elements-types'
@@ -1025,16 +1024,24 @@ const extendPath = (path = '', prop = ''): string => {
 // always read from/written to the registry
 const boxedScalarTarget = {}
 
-function box<T>(x: T, path: string): T {
-  // Objects and functions don't need boxing - they get proxied directly
-  if (isContainer(x)) {
-    return x
-  }
-  // For scalars, use the shared target - path is captured in the handler closure
-  return new Proxy<TosiProxyTarget, TosiObject>(
-    boxedScalarTarget,
-    regHandler(path, true)
-  ) as T
+/**
+ * What a read hands out for `value` at `path`: a proxy over an object, an array
+ * or a function (bound to `owner`, whose method it is), and for anything else a
+ * box, or the value itself where scalars aren't boxed. The get trap made this
+ * choice in seven places (#5443).
+ */
+const wrap = (
+  value: any,
+  path: string,
+  boxScalars: boolean,
+  owner?: any
+): any => {
+  const container = isContainer(value)
+  if (!container && !boxScalars) return value
+  let target = container ? tosiValue(value) : boxedScalarTarget
+  if (owner !== undefined && typeof target === 'function')
+    target = target.bind(owner)
+  return new Proxy(target, regHandler(path, boxScalars))
 }
 
 const listElement = () => new Proxy({}, regHandler('^', true))
@@ -1377,12 +1384,14 @@ const regHandler = (
       const val = getValue()
       // A box held from before its path held an object (a field of an
       // optional record, read while the record lacked it) answers a key the
-      // way a fresh read would, so its children are boxes too.
-      if (isContainer(val) && typeof _prop === 'string') {
-        return new Proxy<TosiObject, TosiProxyObject>(
-          tosiValue(val),
-          regHandler(path, boxScalars)
-        )[_prop]
+      // way a fresh read would, so its children are boxes too. An array
+      // answers a symbol so as well: `for…of` over a held box asked for the
+      // iterator, got the raw array's, and handed out raw rows (#5390).
+      if (
+        isContainer(val) &&
+        (typeof _prop === 'string' || Array.isArray(val))
+      ) {
+        return wrap(val, path, boxScalars)[_prop]
       }
 
       // Delegate to underlying primitive for unrecognized properties
@@ -1400,7 +1409,7 @@ const regHandler = (
       // branch below), so `record.seller.for.tosi` binds before `seller`
       // exists (#5320). Building-Apps.md promises this.
       if (val == null && typeof _prop === 'string') {
-        return box(undefined, extendPath(path, _prop))
+        return wrap(undefined, extendPath(path, _prop), true)
       }
 
       return undefined
@@ -1452,20 +1461,18 @@ const regHandler = (
     if (compoundProp !== null) {
       const [, basePath, subPath] = compoundProp
       const currentPath = extendPath(path, basePath)
-      const value = tosiValue(getByPath(target, basePath))
-      // isContainer, as every other branch asks: a function is one (#5443)
-      if (isContainer(value)) {
-        return new Proxy<TosiObject, TosiProxyObject>(
-          value,
-          regHandler(currentPath, boxScalars)
-        )[subPath]
-      }
-      // Not a container: a box at the base answers the rest of the path the
-      // way a chained read does, so `boxed['a.missing.deeper']` is a box like
-      // `a.missing.deeper` (#5320; the 1.11.1 review found this branch
-      // returning raw undefined). The decision stays in the boxed-scalar
-      // branch above instead of being written out a third time.
-      return boxScalars ? (box(value, currentPath) as any)[subPath] : value
+      const value = getByPath(target, basePath)
+      // the last key of a path in one string, which no walk checks: without
+      // this a binding to `row.constructor` rendered `function Object() {…}`
+      // (#4383). Reached by property (`row.constructor`) it is JavaScript's
+      const leaf = subPath.startsWith('[=') ? subPath.slice(2, -1) : subPath
+      if (isContainer(value) && isInheritedBuiltIn(value, leaf))
+        return wrap(undefined, extendPath(currentPath, subPath), boxScalars)
+      // The base answers the rest of the path the way a chained read does, so
+      // `boxed['a.missing.deeper']` is a box like `a.missing.deeper` (#5320)
+      return isContainer(value) || boxScalars
+        ? wrap(value, currentPath, boxScalars)[subPath]
+        : value
     }
     if (prop.startsWith('[') && prop.endsWith(']')) {
       prop = prop.substring(1, prop.length - 1)
@@ -1500,21 +1507,12 @@ const regHandler = (
             ? (target as TosiArray).find(
                 (candidate: any) => `${candidate}` === prop.slice(1)
               )
-            : byIdSegment(target, prop)
+            : byIdSegment(target as any[], prop)
       } else {
         // we're working around Typescript's incorrect understanding of arrays
         value = (target as TosiArray)[prop as unknown as number]
       }
-      if (isContainer(value)) {
-        value = tosiValue(value)
-        const currentPath = extendPath(path, prop)
-        return new Proxy<TosiObject, TosiProxyObject>(
-          typeof value === 'function' ? value.bind(target) : value,
-          regHandler(currentPath, boxScalars)
-        ) as TosiValue
-      } else {
-        return boxScalars ? box(value, extendPath(path, prop)) : value
-      }
+      return wrap(value, extendPath(path, prop), boxScalars, target)
     } else if (Array.isArray(target)) {
       const value = target[prop as unknown as number]
       return typeof value === 'function'
@@ -1530,28 +1528,17 @@ const regHandler = (
             if (result != null && typeof result === 'object') {
               if (prop === 'find' || prop === 'findLast' || prop === 'at') {
                 const index = target.indexOf(result)
-                if (index !== -1) {
-                  return new Proxy<TosiProxyTarget, TosiObject>(
-                    result,
-                    regHandler(extendPath(path, String(index)), boxScalars)
-                  )
-                }
+                if (index !== -1)
+                  return wrap(result, extendPath(path, `${index}`), boxScalars)
               }
             }
             return result
           }
-        : isContainer(value)
-        ? new Proxy<TosiProxyTarget, TosiObject>(
-            tosiValue(value),
-            regHandler(extendPath(path, prop), boxScalars)
-          )
-        : boxScalars
-        ? box(value, extendPath(path, prop))
-        : value
+        : wrap(value, extendPath(path, prop), boxScalars)
     } else {
       // not an array, and `target[prop]` is undefined (the first branch
       // took every other case)
-      return boxScalars ? box(undefined, extendPath(path, prop)) : undefined
+      return wrap(undefined, extendPath(path, prop), boxScalars)
     }
   },
   set(target, prop: string | symbol, value: any) {

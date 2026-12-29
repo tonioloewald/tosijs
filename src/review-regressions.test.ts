@@ -517,3 +517,27 @@ describe('review regressions', () => {
     expect(getValue(inp)).toBe(1500)
   })
 })
+
+test('for…of over an array box held from before the array existed gives proxied rows (#5390)', async () => {
+  const { heldRows } = tosi({ heldRows: {} as any })
+  await updates()
+  const held = heldRows.items
+  heldRows.items = [{ n: 1 }, { n: 2 }]
+  await updates()
+  const paths: string[] = []
+  for (const row of held) paths.push(row.n.path)
+  expect(paths).toEqual(['heldRows.items[0].n', 'heldRows.items[1].n'])
+  expect([...held].map((row: any) => row.n.value)).toEqual([1, 2])
+})
+
+test('a binding to a key the row does not have renders nothing, constructor included (#4383)', async () => {
+  tosi({ tableCell: { row: { name: 'Ada' } } })
+  const { div } = elements
+  const cells = ['name', 'constructor', 'prototype'].map((key) =>
+    div({ bindText: `tableCell.row.${key}` })
+  )
+  document.body.append(...cells)
+  await updates()
+  expect(cells.map((cell) => cell.textContent)).toEqual(['Ada', '', ''])
+  for (const cell of cells) cell.remove()
+})

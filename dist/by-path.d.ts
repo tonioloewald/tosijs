@@ -38,16 +38,23 @@ export declare function assertSafeKey(key: string): void;
  * own-property check).
  */
 export declare function assertSafeLeafKey(key: string): void;
+/**
+ * `constructor` and `prototype` are data only as an object's OWN keys (#4271).
+ * Every object inherits a `constructor`, so a read of one it doesn't have
+ * found `Object` itself, and through it `Object.prototype`, for the app to
+ * change; and a table column called "constructor" rendered `function
+ * Object() {…}` (#4383). Inherited, they read as `undefined`. Any other
+ * inherited member still reads: a getter on a class is legal state.
+ */
+export declare const isInheritedBuiltIn: (obj: any, key: string) => boolean;
 export declare const builtOnWrite: () => boolean;
 /**
- * The row an id segment (`idPath=value`) names, for a READ, for the proxy's
- * get trap. It and `getByPath` both find the row through `idSegmentIndex`, so
- * the two cannot disagree about which row an id means. The value is everything after
- * the FIRST `=`, so an id that contains one (base64 padding) stays whole. The
- * proxy split on every `=` and searched the array itself, and `[id=YWJj=]`
- * named the row whose id is `YWJj`.
+ * The row a selector (`idPath=value`) names, for the proxy's get trap. The
+ * value is everything after the FIRST `=`, so an id that contains one (base64
+ * padding) stays whole. The proxy split on every `=` and searched the array
+ * itself, and `[id=YWJj=]` named the row whose id is `YWJj`.
  */
-export declare function byIdSegment(array: any[] | TosiObject, segment: string): any;
+export declare function byIdSegment(array: any[], segment: string): any;
 /** read a path */
 declare function getByPath(obj: TosiObject | TosiArray, path: string): any;
 /** write a path; true if anything changed. Throws on a path it cannot write */

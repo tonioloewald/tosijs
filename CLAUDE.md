@@ -452,7 +452,10 @@ came out of it:
   still talking to the library: `xin` returns raw strings, and
   `'Ada'['__proto__']` is JavaScript, not tosijs.
 
-Still open on this axis: a read through an inherited `constructor` (#4271).
+Closed on the same axis (2026-12-29, #4271): a path read of an inherited
+`constructor` or `prototype` is `undefined` (`isInheritedBuiltIn` in
+`by-path.ts`); an object's own keys of those names are data. By property,
+`xin.user.constructor` is still JavaScript's.
 
 **The agent surface is a user interface, not a security layer** (owner,
 2026-12-05; `DECISIONS.md`; tosijs#32 and #52 closed as out of scope). The
@@ -488,8 +491,8 @@ what the two attempts taught is general:
   redaction, a per-operation cache with app code running inside it. Three
   rounds of hardening for a boundary the surface does not claim.
 - **What survived is in the engine: `getByPath` and `setByPath` are one walk**
-  (`walk()` in `by-path.ts`, 1.10.15), except that `[=key]` still takes its
-  own step in `byIdPath` (board card). They had drifted: the read walk took
+  (`walk()` in `by-path.ts`, 1.10.15), and `[=key]` is a key in it, not a
+  step of its own (#4796). They had drifted: the read walk took
   anything with `length: 0` for an empty array. `by-path.test.ts` generates
   20,000 distinct paths and requires each of the 4,871 the write accepts to
   read back. Its first generator, an LCG taken `% n`, produced 347 distinct

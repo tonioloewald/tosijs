@@ -42,6 +42,9 @@ should be the module names.
   - rename a member of your own called `isDisabled`.
 - **Resetting a form gives a component its `value` attribute back**, where it
   used to be emptied. For another value, give the component a `defaultValue`.
+- **A path to an inherited `constructor` or `prototype` reads as
+  `undefined`**: `xin['user.constructor']`, a binding to it, or `.value` on its
+  box. For a value's class, ask the value: `app.user.value.constructor`.
 - **An accessibility audit can report contrast errors it used to skip.**
   `auditAccessibility()` never measured text on a background with no blue in it:
   black, red, yellow, green. If a test asserts `report.failed` is 0, it may now

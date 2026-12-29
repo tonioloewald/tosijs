@@ -30,6 +30,18 @@ const obj = {
   ],
 } as TosiObject
 
+// Whole numbers below `n`, the same ones each run (mulberry32). Not a multiply
+// and a remainder: in doubles that cycles, and twice a loop here claimed 20,000
+// paths and had tried 347, then 102. Count the distinct ones.
+const randomFrom =
+  (seed: number) =>
+  (n: number): number => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), seed | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n)
+  }
+
 test('getByPath works', () => {
   expect(getByPath(obj, '')).toBe(obj)
   expect(getByPath(obj, 'foo')).toBe(17)
@@ -339,21 +351,17 @@ describe('the prototype guard covers EVERY segment syntax', () => {
    * 1.10.9: `x[=constructor].y` wrote onto Object and `x[=__proto__] = {...}`
    * swapped a prototype, through agent.write, share and sync. The table is
    * every syntax pathParts emits, against every forbidden name, descending and
-   * at the leaf; a new syntax belongs in KINDS and in the table.
+   * at the leaf; a new syntax belongs in KINDS and in the table. (`[=key]` is
+   * emitted as a key since #4796, so the walk has no second place to guard.)
    */
-  const KINDS = ['keys', 'index', 'key', 'idPath'] as const
+  const KINDS = ['keys', 'index', 'idPath'] as const
   const kindOf = (part: string | string[]): (typeof KINDS)[number] =>
-    Array.isArray(part)
-      ? 'keys'
-      : part.startsWith('=')
-      ? 'key'
-      : part.includes('=')
-      ? 'idPath'
-      : 'index'
+    Array.isArray(part) ? 'keys' : part.includes('=') ? 'idPath' : 'index'
 
   test('pathParts emits exactly these syntaxes', () => {
     const parts = pathParts('a.b[0][=k][id=1].c')
     expect([...new Set(parts.map(kindOf))].sort()).toEqual([...KINDS].sort())
+    expect(parts).toEqual([['a', 'b'], '0', ['k'], 'id=1', ['c']])
   })
 
   const descend = (name: string) => [`r.${name}.x`, `r[=${name}].x`]
@@ -403,6 +411,33 @@ describe('the prototype guard covers EVERY segment syntax', () => {
     setByPath(root, 'r[=toString].x', 1)
     expect((root.r as any).toString).toEqual({ x: 1 })
     expect((Object.prototype.toString as any).x).toBeUndefined()
+  })
+
+  test('an inherited constructor or prototype reads as undefined, an own one as data (#4271)', () => {
+    class Named {
+      get twice() {
+        return 2
+      }
+    }
+    const root = {
+      obj: {},
+      own: { constructor: 'c', prototype: { x: 1 } },
+      list: [{}],
+      text: 'Ada',
+      made: new Named(),
+      act() {},
+    } as TosiObject
+    for (const parent of ['obj', 'list', 'list[0]', 'text', 'made', 'act'])
+      for (const name of ['constructor', 'prototype'])
+        for (const path of [`${parent}.${name}`, `${parent}[=${name}]`]) {
+          expect([path, getByPath(root, path)]).toEqual([path, undefined])
+          expect(getByPath(root, `${path}.prototype`)).toBeUndefined()
+        }
+    expect(getByPath(root, 'constructor')).toBeUndefined()
+    expect(getByPath(root, 'own.constructor')).toBe('c')
+    expect(getByPath(root, 'own[=prototype].x')).toBe(1)
+    // other inherited members are legal state
+    expect(getByPath(root, 'made.twice')).toBe(2)
   })
 
   test('[=key] still reads and writes ordinary keys', () => {
@@ -600,15 +635,7 @@ describe('one walk: a read and a write of a path reach the same place (1.10.15)'
       'x',
       'new',
     ]
-    // mulberry32: an LCG taken `% n` over a product past 2^53 collapsed to
-    // 347 distinct paths here (1.10.15 review, F2)
-    let seed = 0x1015b2
-    const rand = (n: number): number => {
-      seed = (seed + 0x6d2b79f5) | 0
-      let t = Math.imul(seed ^ (seed >>> 15), seed | 1)
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-      return ((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n) | 0
-    }
+    const rand = randomFrom(0x1015b2)
     const segment = (): string => {
       const s = SEGMENTS[rand(SEGMENTS.length)]
       switch (rand(5)) {
@@ -661,4 +688,90 @@ describe('one walk: a read and a write of a path reach the same place (1.10.15)'
     // 20,000 distinct paths; 4,871 of them land and read back (fixed seed)
     expect(landed).toBeGreaterThan(4800)
   })
+})
+
+/*
+ * `[=key]` IS THE DOTTED KEY, SPELLED ANOTHER WAY (#4796). It had a step of its
+ * own in the walk, and the two had drifted: writing `undefined` through one
+ * changed nothing and said it had, so an inbound share or sync delta was lost;
+ * writing the value already there said it had changed; and `m[=k].x` with `m`
+ * missing made `m` an ARRAY, whose keys JSON drops.
+ *
+ * So every operation is done twice, on two copies of a tree, once with the path
+ * dotted and once with each key respelled at random. The answer, the error and
+ * the tree must be the same.
+ */
+test('a path means the same however its keys are spelled', () => {
+  const random = randomFrom(4796)
+  const pick = <T>(from: T[]): T => from[random(from.length)]
+  const tree = (depth: number): any => {
+    const kind = depth === 0 ? 0 : random(5)
+    if (kind === 0) return pick<any>([1, 'text', null, undefined, 0, ''])
+    if (kind === 1)
+      return Array.from({ length: random(3) }, (_, id) => ({
+        id,
+        v: tree(depth - 1),
+      }))
+    const made: any = {}
+    for (const key of ['a', 'b', 'length'])
+      if (random(3) > 0) made[key] = tree(depth - 1)
+    return made
+  }
+  // structuredClone keeps `undefined`, which JSON would not
+  const outcome = (root: any, act: (root: any) => any) => {
+    const copy = structuredClone(root)
+    try {
+      const answer = act(copy)
+      return { answer, copy }
+    } catch (error) {
+      return { threw: (error as Error).constructor.name, copy }
+    }
+  }
+  const seen = new Set<string>()
+  const did: Record<string, number> = {}
+  for (let round = 0; round < 20000; round++) {
+    const root = { a: tree(3), b: tree(3) }
+    const steps = [pick(['a', 'b'])]
+    for (let i = random(4); i > 0; i--)
+      steps.push(pick(['a', 'b', 'c', 'length', '[0]', '[1]', '[id=0]']))
+    const spell = (respell: boolean) =>
+      steps
+        .map((step, at) =>
+          step.startsWith('[')
+            ? step
+            : respell && at > 0 && random(2)
+            ? `[=${step}]`
+            : (at > 0 ? '.' : '') + step
+        )
+        .join('')
+    const [dotted, other] = [spell(false), spell(true)]
+    if (dotted === other) continue
+    seen.add(other)
+    const value = pick<any>([undefined, 1, 'text', { x: 1 }, null])
+    const same = getByPath(root, dotted)
+    for (const [name, act] of Object.entries({
+      read: (path: string) => (on: any) => getByPath(on, path),
+      write: (path: string) => (on: any) => setByPath(on, path, value),
+      rewrite: (path: string) => (on: any) =>
+        setByPath(on, path, getByPath(on, path)),
+      remove: (path: string) => (on: any) => deleteByPath(on, path),
+    })) {
+      const expected = outcome(root, act(dotted))
+      const got = outcome(root, act(other))
+      expect([name, dotted, other, got]).toEqual([
+        name,
+        dotted,
+        other,
+        expected,
+      ])
+      if (!('threw' in expected)) did[name] = (did[name] ?? 0) + 1
+      // what was there already is not a change
+      if (name === 'rewrite' && same !== undefined && 'answer' in got)
+        expect([other, got.answer]).toEqual([other, false])
+    }
+  }
+  // or the loop proved nothing
+  expect(seen.size).toBeGreaterThan(1000)
+  for (const name of ['read', 'write', 'rewrite', 'remove'])
+    expect([name, did[name] > 3000]).toEqual([name, true])
 })

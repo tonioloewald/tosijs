@@ -14,8 +14,9 @@ const seq = (): string =>
 export const id = (): string => now36() + seq()
 
 const _delete_ = Symbol('delete')
-const _newObject_ = Symbol('new-object')
 
+// keys (`a.b`, or `[=b]`, which is a key spelled as an id segment), or what is
+// in a bracket: an index or an `idPath=value` selector
 type Part = string | string[]
 type PartArray = Part[]
 
@@ -40,7 +41,8 @@ function pathParts(path: string | PartArray): PartArray {
           parts.push(part.split('.'))
         }
         index = path.indexOf(']') + 1
-        parts.push(path.slice(1, index - 1))
+        const inside = path.slice(1, index - 1)
+        parts.push(inside.startsWith('=') ? [inside.slice(1)] : inside)
         // handle paths dereferencing array element like foo[0].id
         if (path.slice(index, index + 1) === '.') {
           index += 1
@@ -164,6 +166,17 @@ export function assertSafeLeafKey(key: string): void {
   if (key === '__proto__') throw new UnsafePathError(key)
 }
 
+/**
+ * `constructor` and `prototype` are data only as an object's OWN keys (#4271).
+ * Every object inherits a `constructor`, so a read of one it doesn't have
+ * found `Object` itself, and through it `Object.prototype`, for the app to
+ * change; and a table column called "constructor" rendered `function
+ * Object() {…}` (#4383). Inherited, they read as `undefined`. Any other
+ * inherited member still reads: a getter on a class is legal state.
+ */
+export const isInheritedBuiltIn = (obj: any, key: string): boolean =>
+  (key === 'constructor' || key === 'prototype') && !Object.hasOwn(obj, key)
+
 // whether the last setByPath built a missing container on its way down: a
 // write through a missing record, which the proxy warns about (owner,
 // 2026-12-20). A write through null throws instead (#5480)
@@ -195,94 +208,29 @@ function byKey(obj: TosiObject, key: string, valueToInsert?: any): any {
 }
 
 /**
- * The key an id segment reads: a `[=key]`'s key, or the index of the row a
- * `[field=value]` selector names (undefined if none). Shared by `byIdPath`
- * and the walk, so a read and a write agree on which row a selector means.
+ * The index of the row a `[idPath=value]` selector names (undefined if none),
+ * so a read and a write agree on which row that is.
  */
-function idSegmentIndex(
-  array: any[] | TosiObject,
-  idPath: string,
-  idValue: string
-): any {
-  if (idPath === '') {
-    // `__proto__` is refused for a READ too (1.10.13), like every other use
-    // of it: see getByPath. `constructor` and `prototype` stay readable here,
-    // because refusing them made a [=constructor] data key writable but
-    // unreadable (so share and sync silently stopped sending it).
-    assertSafeLeafKey(idValue)
-    return idValue
-  }
+function selectedIndex(array: any[], idPath: string, idValue: string): any {
   for (const key of idPath.split('.')) assertSafeKey(key)
-  return keyToIndex(array as any[], idPath, idValue)
-}
-
-function byIdPath(
-  array: any[] | TosiObject,
-  idPath: string,
-  idValue: string,
-  valueToInsert?: any
-): any {
-  // `[=key]` is a KEY, spelled as an id-path, so it takes the same guard as
-  // a dotted key. It took none: `x[=constructor].y = 1` wrote onto Object,
-  // `x[=constructor].assign` replaced Object.assign, and `x[=__proto__] =
-  // {...}` swapped a prototype, through agent.write, share and sync alike
-  // (found in the 1.10.10 review; in every release since the 1.8.0 guard).
-  // Descending goes through byKey, which is where the dotted form is guarded.
-  if (idPath === '' && valueToInsert === _newObject_)
-    return byKey(array as TosiObject, idValue, {})
-  let idx = idSegmentIndex(array, idPath, idValue)
-  if (valueToInsert === _delete_) {
-    // true if something was deleted. A `[=key]` deletes its key (it called
-    // splice on an object, and threw). A selector removes its row, and one
-    // that names nothing removes nothing: splice(undefined, 1) is splice(0, 1)
-    if (idx === undefined) return false
-    if (idPath === '') {
-      return Object.hasOwn(array, idx) && delete (array as TosiObject)[idx]
-    }
-    ;(array as any[]).splice(idx, 1)
-    idPathMaps.delete(array)
-    return true
-  } else if (valueToInsert === _newObject_) {
-    // descending through [idPath=value]: an existing item or nothing
-  } else if (valueToInsert !== undefined) {
-    if (idx !== undefined) {
-      array[idx as number] = valueToInsert
-    } else if (
-      idPath !== '' &&
-      (getByPath(valueToInsert, idPath) as string) + '' === idValue + ''
-    ) {
-      array.push(valueToInsert)
-      idx = array.length - 1
-    } else {
-      throw new Error(`byIdPath insert failed at [${idPath}=${idValue}]`)
-    }
-  }
-  // a selector that matches no row names nothing: not `array['undefined']`
-  return idx === undefined ? undefined : array[idx as number]
+  return keyToIndex(array, idPath, idValue)
 }
 
 /**
- * The row an id segment (`idPath=value`) names, for a READ, for the proxy's
- * get trap. It and `getByPath` both find the row through `idSegmentIndex`, so
- * the two cannot disagree about which row an id means. The value is everything after
- * the FIRST `=`, so an id that contains one (base64 padding) stays whole. The
- * proxy split on every `=` and searched the array itself, and `[id=YWJj=]`
- * named the row whose id is `YWJj`.
+ * The row a selector (`idPath=value`) names, for the proxy's get trap. The
+ * value is everything after the FIRST `=`, so an id that contains one (base64
+ * padding) stays whole. The proxy split on every `=` and searched the array
+ * itself, and `[id=YWJj=]` named the row whose id is `YWJj`.
  */
-export function byIdSegment(array: any[] | TosiObject, segment: string): any {
+export function byIdSegment(array: any[], segment: string): any {
   const at = segment.indexOf('=')
-  return byIdPath(array, segment.slice(0, at), segment.slice(at + 1))
+  const idx = selectedIndex(array, segment.slice(0, at), segment.slice(at + 1))
+  return idx === undefined ? undefined : array[idx]
 }
 
 function expectArray(obj: any): void {
   if (!Array.isArray(obj)) {
     throw makeError('setByPath failed: expected array, found', obj)
-  }
-}
-
-function expectObject(obj: any): void {
-  if (!isContainer(obj)) {
-    throw makeError('setByPath failed: expected Object, found', obj)
   }
 }
 
@@ -308,15 +256,15 @@ const arrayIndex = (part: string): number => {
 
 /**
  * THE ONE WALK (1.10.15). `getByPath` and `setByPath` are this function,
- * reading and writing. They were two walks, and they drifted: a shortcut only
- * the read walk had (anything with `length: 0` read `[=key]` as
- * `[Number(key)]`) made `box[=foo]` read nothing on an object with a
- * `length` of 0, where a write lands on `box.foo`. Now each step's container
- * and key are found by the same code, and reading and writing differ only
- * where they must:
+ * reading and writing. They were two walks, and they drifted. Now each step's
+ * container and key are found by the same code, and `[=key]` IS a key: it had
+ * a step of its own, which reported writes it had not made and built an array
+ * for `m[=k].x` to put a key on (#4796). Reading and writing differ only where
+ * they must:
  *
  * - on the way down, a read refuses `__proto__` and follows inherited
- *   members (a getter on a class is legal state); a write refuses
+ *   members (a getter on a class is legal state) but for `constructor` and
+ *   `prototype` (isInheritedBuiltIn); a write refuses
  *   `__proto__`, `constructor` and `prototype`, descends only into its own
  *   members, and creates a container that is missing (`byKey`);
  * - at the last step, a read returns the value; a write assigns, deletes or
@@ -341,26 +289,27 @@ function walk(
   for (let i = 0; found != null && i <= lastPart; i++) {
     const part = parts[i]
     if (Array.isArray(part)) {
-      if (write) {
-        if (part.length === 0)
-          throw new Error(`setByPath failed, bad path ${path}`)
-        expectObject(found)
-      }
+      if (write && part.length === 0)
+        throw new Error(`setByPath failed, bad path ${path}`)
       for (let j = 0; found != null && j < part.length; j++) {
         const key = part[j]
         const last = i === lastPart && j === part.length - 1
+        if (write && !isContainer(found)) {
+          // a delete has nothing to delete under a scalar
+          if (val === _delete_) return false
+          throw makeError('setByPath failed: expected Object, found', found)
+        }
         if (!write || last) {
           // `__proto__` IS NEVER A SEGMENT, FOR A READ EITHER. A read can
           // hand out: compound paths, a boxed scalar's `.value` and an
           // accessor's `.value` all resolve here, so `a.map.__proto__.value`
           // returned Object.prototype itself (1.10.10, 1.10.11, 1.10.13).
-          // `constructor` and `prototype` are data keys in real apps, and an
-          // inherited one is #4271. (assertSafeLeafKey's rule, written inline:
-          // this is the hottest loop in the library.)
+          // (assertSafeLeafKey's rule, written inline: this is the hottest
+          // loop in the library.)
           if (key === '__proto__') throw new UnsafePathError(key)
         }
         if (!write) {
-          found = found[key]
+          found = isInheritedBuiltIn(found, key) ? undefined : found[key]
         } else if (last) {
           if (val !== _delete_) {
             if (found[key] === val) return false
@@ -377,8 +326,9 @@ function walk(
           found = byKey(found, key)
         } else {
           // descend, creating what is missing: an object when the next
-          // segment is a key, an array when it is a bracket
-          found = byKey(found, key, j < part.length - 1 ? {} : [])
+          // segment is a key, an array when it is an index or a selector
+          const keyNext = j < part.length - 1 || Array.isArray(parts[i + 1])
+          found = byKey(found, key, keyNext ? {} : [])
           if (found == null) {
             throw new Error(
               `setByPath failed at "${key}" in "${path}": not a container`
@@ -392,31 +342,37 @@ function walk(
       if (at > -1) {
         const idPath = part.slice(0, at)
         const idValue = part.slice(at + 1)
-        if (write) {
-          if (at === 0) expectObject(found)
-          else expectArray(found)
-          if (last) {
-            const deleted = byIdPath(found, idPath, idValue, val)
-            return val !== _delete_ || deleted
+        if (write) expectArray(found)
+        // a selector over something that is not a list names nothing (it threw
+        // a TypeError from inside the id map, so observe() and when() on a
+        // placeholder failed raw)
+        const idx = Array.isArray(found)
+          ? selectedIndex(found, idPath, idValue)
+          : undefined
+        if (write && last) {
+          if (idx === undefined) {
+            // it names no row: a delete, or a write of nothing, has nothing to
+            // do, and a row that has that id is added
+            if (val === _delete_ || val === undefined) return false
+            if (`${getByPath(val, idPath)}` !== idValue)
+              throw new Error(
+                `setByPath failed: no row at [${idPath}=${idValue}], and the ` +
+                  'value is not one'
+              )
+            found.push(val)
+          } else if (val === _delete_) {
+            found.splice(idx, 1)
+            idPathMaps.delete(found)
+          } else if (found[idx] === val) {
+            return false
+          } else {
+            found[idx] = val
           }
-          // descending: `[=key]` is a key (created if missing, except by a
-          // delete); a selector names an existing row or nothing
-          found =
-            at === 0 && val === _delete_
-              ? byKey(found, idValue)
-              : byIdPath(found, idPath, idValue, _newObject_)
-        } else {
-          // a selector over something that is not a list names nothing (it
-          // threw a TypeError from inside the id map, so observe() and when()
-          // on a placeholder failed raw); a `[=key]` reads any container
-          const idx =
-            idPath !== '' && !Array.isArray(found)
-              ? undefined
-              : idSegmentIndex(found, idPath, idValue)
-          // a selector that names nothing reads undefined, not a property
-          // that happens to be called "undefined"
-          found = idx === undefined ? undefined : found[idx]
+          return true
         }
+        // a selector that names nothing reads undefined, not a property that
+        // happens to be called "undefined"
+        found = idx === undefined ? undefined : found[idx]
       } else {
         // a malformed index names no row (see arrayIndex). Not `found[-1]`:
         // that would read a property called "-1" if something had one

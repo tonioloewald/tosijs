@@ -9,7 +9,7 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
 ## [Unreleased]
 
 Follow-ups to an outside audit of the 1.11.1 code (#5442, #5447, #5449,
-#5450) and to 1.11.1's own review. Eight change what you get, towards what
+#5450) and to 1.11.1's own review. Nine change what you get, towards what
 the docs promise (marked Breaking), and two change what TypeScript accepts; the
 [Migration guide](https://tosijs.net/Migration/) has what to check.
 
@@ -69,6 +69,20 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
   black, which reported errors on readable text and is now skipped, saying so;
   and translucent text was measured as if it were opaque, so faint text passed.
   `contrastRatio()` returns `null` for a background that isn't opaque (#4251).
+- **Breaking: a path to a `constructor` or `prototype` an object doesn't have
+  reads as `undefined`.** Every object inherits a `constructor`, so
+  `boxed['user.constructor'].value` was `Object`, and one step on was
+  `Object.prototype`, for an app to change by mistake or for someone else's
+  key. A table with a column named `constructor` showed
+  `function Object() { [native code] }`. Your own keys with those names read as
+  before, and so do getters on your classes (#4271, #4383).
+- **`[=key]` in a path is the dotted key, for every operation.** Writing
+  `undefined` through one changed nothing and said it had, so a share or sync
+  delta could be lost; and `m[=k].x` with no `m` made `m` an array, whose keys
+  JSON drops (#4796).
+- **`for…of` over an array box you held from before the array existed gives
+  proxied rows**, as a fresh read does. It gave raw ones, whose changes
+  nothing heard (#5390).
 - **Breaking: a contract `type` list naming no type refuses every value.**
   `type: []` and `type: [1]` dropped their non-string entries and then
   checked nothing, so they accepted everything; a misspelt string type
