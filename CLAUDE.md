@@ -507,8 +507,9 @@ what the two attempts taught is general:
   serves the interface (curation, what the screen shows) or treats the agent
   as an adversary, and if a review asks for one, ask the review the same.
 
-Known and not done: a write to a parent path still skips an inline contract
-(#4288).
+A write to a parent path asks the inline contracts below it, with the value each
+path would then have (#4288, 2026-12-29). What the new value leaves out is not
+asked about: otherwise removing a row from a list would be refused.
 
 ### Two rules about redaction, both paid for in 1.10.2
 

@@ -1689,10 +1689,7 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
   static _describedAttributes(): Record<string, any> | undefined {
     const resolved = this._resolveInitAttributes()
     const parent = Object.getPrototypeOf(this) as typeof Component
-    const inheritedDescribed =
-      typeof parent?._describedAttributes === 'function'
-        ? parent._describedAttributes()
-        : undefined
+    const inheritedDescribed = parent?._describedAttributes?.()
     const declared = ownContract(this)?.attributes
     if (resolved == null && inheritedDescribed == null) return declared
     const described: Record<string, any> = {}

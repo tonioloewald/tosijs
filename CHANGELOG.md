@@ -202,6 +202,10 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
   (#5446).
 - **`Color.fromCss()`, `Color.fromVar()` and `getCssVar()` work in a `<head>`
   script.** They threw before `<body>` was parsed (#6071).
+- **`agent.write()` to a parent path asks the inline contracts below it.**
+  `write('app.form', { level: 'seven' })` was accepted where
+  `write('app.form.level', 'seven')` was refused. What the new value leaves
+  out, a row or a field, has nothing to check (#4288).
 - **`describe()` lists the map in document order.** It was four walks over
   the page (bound elements, then handlers, then editable regions, then links)
   and listed by walk; it is one now (#5447).

@@ -69,9 +69,7 @@ boundary:
 
 Not covered, and out of scope (tosijs#32 and #52):
 
-- another spelling of a declared action's or a contracted field's place;
-- a write to a parent path, which skips an inline contract on a field beneath
-  it (#4288).
+- another spelling of a declared action's or a contracted field's place.
 
 Reports about this surface most likely to be real:
 
@@ -154,10 +152,10 @@ Known and still open, so not news if you find them:
 - **A read through an inherited `constructor`** returns the built-in
   constructor, and from it the prototype (`boxed.x.constructor.prototype.value`).
   Writes through the proxy are refused; the hand-out is to code that mutates
-  what it read.
+  what it read. Fixed after 1.11.1 (#4271).
 - **A write to a parent path skips an inline contract** on a field beneath
   it: `agent.write('app.form', {...})` where an element binds `app.form.level`
-  with a contract.
+  with a contract. Fixed after 1.11.1 (#4288).
 
 Since 1.10.15 the first of these is out of scope rather than open, and
 since 1.11.0 no path is withheld by spelling at all; the "most likely to be

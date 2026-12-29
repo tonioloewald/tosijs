@@ -229,7 +229,8 @@ import {
   pendingUpdates,
 } from './path-listener'
 import { pendingRenders } from './component'
-import { setByPath } from './by-path'
+import { getByPath, setByPath } from './by-path'
+import { findRoot } from './inbound'
 import { xin } from './xin'
 import {
   BOUND_CLASS,
@@ -239,6 +240,7 @@ import {
   anyInlineContracts,
   tosiValue,
   tosiPath,
+  boundElementsIn,
 } from './metadata'
 import { contractViolation, ownContract } from './contract-check'
 import { bindings } from './bindings'
@@ -1186,11 +1188,10 @@ const describeElement = (el: Element): AgentWiringRecord => {
   const record: AgentWiringRecord = {
     tag: el.tagName.toLowerCase(),
   }
-  if (el.id) record.id = el.id
-  const part = el.getAttribute('part')
-  if (part) record.part = part
-  const role = el.getAttribute('role')
-  if (role) record.role = role
+  for (const name of ['id', 'part', 'role'] as const) {
+    const value = el.getAttribute(name)
+    if (value) record[name] = value
+  }
   /*
    * DECIDED ONCE, FROM THE ELEMENT, BEFORE ANY CONTENT-BEARING ATTRIBUTE IS
    * READ. A secret control, or anything inside a `data-tosi-secret` region,
@@ -1260,24 +1261,15 @@ const describeElement = (el: Element): AgentWiringRecord => {
   if (description) record.description = description
   // `:disabled` as well as the property: a control in a disabled fieldset is
   // disabled, and its own `disabled` stays false (#6112)
-  if (
-    (el as any).disabled === true ||
-    el.matches(':disabled') ||
-    el.getAttribute('aria-disabled') === 'true'
-  ) {
-    record.disabled = true
-  }
-  if (
-    (el as any).required === true ||
-    el.getAttribute('aria-required') === 'true'
-  ) {
-    record.required = true
-  }
+  const is = (state: string): boolean =>
+    (el as any)[state] === true || el.getAttribute(`aria-${state}`) === 'true'
+  if (is('disabled') || el.matches(':disabled')) record.disabled = true
+  if (is('required')) record.required = true
   // live validity — the same truth :invalid styling and screen readers get:
   // the platform's ValidityState (native controls AND form-associated
   // components via ElementInternals) or an explicit aria-invalid
   if (
-    el.getAttribute('aria-invalid') === 'true' ||
+    is('invalid') ||
     ((el as any).willValidate === true && (el as any).validity?.valid === false)
   ) {
     record.invalid = true
@@ -1303,25 +1295,43 @@ const inlineContractPath = (
   return first
 }
 
-// resolve the inline contract governing a path, if any element declares one:
-// scanned from the live bound elements at write time — deliberately NOT a
-// path→element index (virtual lists thrash those; the DOM is the registry)
-const inlineSchemaFor = (
+/**
+ * What an inline contract has against writing `value` at `path`, if anything:
+ * the path it governs, and why. It is asked about its own path and about any
+ * path above, with the value its path would then have; a write to a parent used
+ * to go past it (#4288). What the new value leaves out has nothing to check: a
+ * row gone from a list, a form set to null, a field not given. (A contract is
+ * about a value. Whether there must be one is `required`, on the record.)
+ *
+ * Scanned from the live bound elements at write time — deliberately NOT a
+ * path→element index (virtual lists thrash those; the DOM is the registry).
+ */
+const inlineViolation = (
   path: string,
+  value: any,
+  governs: (path: string) => boolean,
   inScope: (path: string) => boolean
-): Record<string, any> | undefined => {
+): { at: string; why: string } | undefined => {
   // the common case, answered without touching the DOM: no element on this
   // page has ever declared an inline contract, so there is nothing to find
   if (!anyInlineContracts()) return undefined
-  const doc = (globalThis as any).document
-  if (doc?.getElementsByClassName == null) return undefined
-  for (const el of Array.from(
-    doc.getElementsByClassName(BOUND_CLASS)
-  ) as Element[]) {
+  const after = { root: value }
+  const asked = new Set<string>()
+  for (const el of boundElementsIn(document.documentElement)) {
     const schema = elementContract(el)
     if (schema == null) continue
-    const { dataBindings } = getElementBindings(el)
-    if (inlineContractPath(dataBindings, inScope) === path) return schema
+    const at = inlineContractPath(getElementBindings(el).dataBindings, inScope)
+    if (at === undefined || !extendsPath(path, at) || !governs(at)) continue
+    // the first contract for a path is the one describe() shows
+    if (asked.has(at)) continue
+    asked.add(at)
+    const below = `root${at.slice(path.length)}`
+    const proposed = getByPath(after, below)
+    // (a path through null reads null, so ask what the value would be in)
+    const record = getByPath(after, below.replace(/[.[][^.[]*$/, ''))
+    if (at !== path && (proposed === undefined || record == null)) continue
+    const why = contractViolation(proposed, schema)
+    if (why != null) return { at, why }
   }
   return undefined
 }
@@ -1384,9 +1394,8 @@ const boundValue = (path: string, twoWay: boolean, secret = false): string => {
 // name a binding by identity: the shared bindings collection first, then the
 // element-prop binding cache; textContent surfaces under the friendlier `text`
 const bindingName = (binding: any): string | undefined => {
-  for (const key of Object.keys(bindings)) {
-    if ((bindings as any)[key] === binding) return key
-  }
+  const known = Object.keys(bindings).find((key) => bindings[key] === binding)
+  if (known) return known
   const propKey = propBindingKey(binding)
   return propKey === 'textContent' ? 'text' : propKey
 }
@@ -1441,10 +1450,9 @@ export function enableAgentInterface(
     typeof expose === 'object' && expose !== null ? expose : undefined
   // resolved ONCE, at enable time, so a bad entry fails while you are still
   // looking at the manifest — not later, from a read that names the wrong file
-  const roots = manifest?.roots?.map((ref) => toPath(ref, 'expose.roots'))
-  const exposedActions = manifest?.actions?.map((ref) =>
-    toPath(ref, 'expose.actions')
-  )
+  const roots = manifest?.roots?.map((ref) => toPath(ref, 'expose.roots')) ?? []
+  const exposedActions =
+    manifest?.actions?.map((ref) => toPath(ref, 'expose.actions')) ?? []
   const contract = manifest?.contract
   // contracted roots (the describe() keys) are read ONCE at enable time so
   // sub-path writes can be routed to a whole-root proposal
@@ -1461,7 +1469,7 @@ export function enableAgentInterface(
    * now there is one expression.
    */
   const supersededByCuration = (path: string): boolean =>
-    contract != null && contractRoots.some((root) => extendsPath(root, path))
+    findRoot(contractRoots, path) !== undefined
 
   const manifestMode = manifest != null
   /**
@@ -1554,10 +1562,9 @@ export function enableAgentInterface(
     capabilities: [...AGENT_CAPABILITIES],
   }
 
+  const exposed = [...roots, ...exposedActions]
   const inScope = (path: string): boolean =>
-    !scoped ||
-    (roots ?? []).some((root) => extendsPath(root, path)) ||
-    (exposedActions ?? []).some((action) => extendsPath(action, path))
+    !scoped || findRoot(exposed, path) !== undefined
 
   // writes are gated on declared ROOTS only: a declared action is callable,
   // not writable — otherwise `actions: ['app.checkout']` would let an agent
@@ -1570,10 +1577,10 @@ export function enableAgentInterface(
   // wiped every one of them (SEC-9). So a write is refused when it lands ON
   // a declared action, UNDER one, or on an ancestor that CONTAINS one.
   const hitsDeclaredAction = (path: string): boolean =>
-    (exposedActions ?? []).some((action) => overlapsPath(action, path))
+    exposedActions.some((action) => overlapsPath(action, path))
   const writable = (path: string): boolean =>
     !hitsDeclaredAction(path) &&
-    (!scoped || (roots ?? []).some((root) => extendsPath(root, path)))
+    (!scoped || findRoot(roots, path) !== undefined)
 
   const assertScope = (path: string): void => {
     if (!inScope(path)) {
@@ -1629,8 +1636,8 @@ export function enableAgentInterface(
   // running a while (which is the documented usage: enable once and leave).
   // Let it grow 10% past the cap, then trim back to it in one move.
   const trimAt = Math.max(maxLog + 1, Math.ceil(maxLog * 1.1))
-  const record = (entry: AgentLogEntry): void => {
-    ledger.push(entry)
+  const record = (path: string, note?: string): void => {
+    ledger.push({ seq: ++seq, path, ...(note !== undefined && { note }) })
     if (ledger.length >= trimAt) {
       const excess = ledger.length - maxLog
       dropped += excess
@@ -1644,7 +1651,7 @@ export function enableAgentInterface(
   const ledgerListener: Listener = observe(
     () => true,
     (path: string) => {
-      if (inScope(path)) record({ seq: ++seq, path })
+      if (inScope(path)) record(path)
     }
   )
   const subscriptions = new Set<Listener>()
@@ -1679,12 +1686,11 @@ export function enableAgentInterface(
       // `scoped`, not `manifestMode`: with no manifest `roots` is undefined,
       // so the closed posture lists nothing rather than enumerating every
       // root name (and its type) in the registry.
-      const rootNames = scoped ? (roots ?? []).slice() : Object.keys(registry)
+      const rootNames = scoped ? roots : Object.keys(registry)
       const rootSummary: Record<string, string> = {}
       for (const root of rootNames) {
-        rootSummary[root] = Array.isArray(tosiValue(xin[root]))
-          ? 'array'
-          : typeof tosiValue(xin[root])
+        const value = tosiValue(xin[root])
+        rootSummary[root] = Array.isArray(value) ? 'array' : typeof value
       }
 
       // wiring: every data-bound element (enumerable via the marker class),
@@ -1708,6 +1714,15 @@ export function enableAgentInterface(
         // <script> in <head> runs (#3511), and bind.ts already answers this
         const walkRoot: Element = options.scope ?? pageRoot()
         const seen = new Set<Element>()
+        const place = (
+          record: AgentWiringRecord,
+          el: Element
+        ): AgentWiringRecord['bounds'] => {
+          const measured = measureBounds(el, viewportView)
+          if (measured?.fixed) record.viewportFixed = true
+          if (measured) record.bounds = measured.bounds
+          return record.bounds
+        }
         const recordFor = (el: Element): AgentWiringRecord | undefined => {
           if (seen.has(el)) return undefined
           seen.add(el)
@@ -1863,17 +1878,15 @@ export function enableAgentInterface(
           if (record.tag.includes('-')) {
             const cls = (globalThis as any).customElements?.get?.(record.tag)
             const own = ownContract(cls)
-            const declared =
-              own !== undefined ? own : components?.[record.tag] ?? undefined
+            // (`static contract = null` opts out of the app's own map of them)
+            const declared = own !== undefined ? own : components?.[record.tag]
             if (declared != null) {
               record.component = declared
+              wired = true
             }
             // a self-DECLARED component is an affordance by declaration:
             // carrying a contract announces it to the surface, shadow
             // internals or not
-            if (record.component != null) {
-              wired = true
-            }
             // ATTRIBUTES, HOWEVER THEY WERE DECLARED (tosijs#29). Reading them
             // off `static contract` alone meant a component using
             // `static initAttributes` — the terse form nearly every component
@@ -1886,13 +1899,10 @@ export function enableAgentInterface(
             // every custom element on the page. This only fills in the surface
             // of something already in the map.
             if (wired) {
-              const described =
-                typeof (cls as any)?._describedAttributes === 'function'
-                  ? (cls as any)._describedAttributes()
-                  : undefined
+              const described = cls?._describedAttributes?.()
               if (described != null && Object.keys(described).length > 0) {
                 record.component = {
-                  ...(record.component ?? {}),
+                  ...record.component,
                   attributes: described,
                 }
               }
@@ -1909,13 +1919,8 @@ export function enableAgentInterface(
             return undefined
           }
           // geometry: the layout is part of the semantics
-          const measured = measureBounds(el, viewportView)
-          if (measured != null) {
-            record.bounds = measured.bounds
-            if (measured.fixed) record.viewportFixed = true
-          } else if (viewportView) {
-            return undefined // the camera doesn't record what it can't see
-          }
+          // (the camera doesn't record what it can't see)
+          if (!place(record, el) && viewportView) return undefined
           if (
             options.styles === true &&
             typeof (globalThis as any).getComputedStyle === 'function'
@@ -1988,17 +1993,8 @@ export function enableAgentInterface(
             const record = describeElement(el)
             record.structural = true
             if (/^H[1-6]$/.test(el.tagName)) harvestText(record, el, 60)
-            const measured = measureBounds(el, viewportView)
-            if (
-              measured == null ||
-              measured.bounds.width === 0 ||
-              measured.bounds.height === 0
-            ) {
-              continue
-            }
-            record.bounds = measured.bounds
-            if (measured.fixed) record.viewportFixed = true
-            wiring.push(withKey(el, record))
+            const box = place(record, el)
+            if (box?.width && box.height) wiring.push(withKey(el, record))
           }
         }
       }
@@ -2008,7 +2004,7 @@ export function enableAgentInterface(
       // fall through to walking the registry for them.
       const actions: string[] = []
       if (scoped) {
-        actions.push(...(exposedActions ?? []))
+        actions.push(...exposedActions)
       } else {
         const walk = (value: any, path: string, depth: number): void => {
           if (depth > 3 || value == null || typeof value !== 'object') return
@@ -2029,7 +2025,7 @@ export function enableAgentInterface(
         roots: rootSummary,
         wiring,
         actions,
-        exposure: manifestMode ? 'manifest' : exposeAll ? 'all' : 'closed',
+        exposure: posture,
         writable: writesAllowed,
       }
       // inline declarations fill the contract; top-level curation OVERRIDES
@@ -2067,62 +2063,48 @@ export function enableAgentInterface(
           `agent interface: "${path}" is callable, not writable (declare it under roots to allow writes)`
         )
       }
+      // refusals are audit events: what an agent TRIED matters as much as what
+      // it did
+      const reject = (why: string, error: Error): never => {
+        record(path, `write rejected: ${why}`)
+        throw error
+      }
       if (contract != null) {
         // route the WRITE, not the schema: judge a sub-path write as the
         // whole contracted root it would produce (clone + hypothetical
         // apply) — closes the sub-path bypass, and root-level cross-field
         // constraints and $predicates see the edit in context
-        let proposal: { root: string; proposed: any } | undefined
         const root = contractRoots
           .filter((contractRoot) => extendsPath(contractRoot, path))
           .sort((a, b) => b.length - a.length)[0]
+        let proposal: { root: string; proposed: any } | undefined
         if (root != null) {
-          if (path === root) {
-            proposal = { root, proposed: value }
-          } else {
-            const wrapper = { root: serialize(xin[root]) }
-            const relative = path.slice(root.length)
-            setByPath(
-              wrapper,
-              relative.startsWith('[')
-                ? `root${relative}`
-                : `root.${relative.replace(/^\./, '')}`,
-              value
-            )
-            proposal = { root, proposed: wrapper.root }
-          }
+          const after = { root: path === root ? value : serialize(xin[root]) }
+          if (path !== root)
+            setByPath(after, `root${path.slice(root.length)}`, value)
+          proposal = { root, proposed: after.root }
         }
         const verdict = contract.check(path, value, proposal)
-        if (verdict !== true) {
-          // refusals are audit events: what an agent TRIED matters as much
-          // as what it did
-          record({
-            seq: ++seq,
-            path,
-            note: `write rejected: ${verdict.message}`,
-          })
-          throw verdict
-        }
+        if (verdict !== true) reject(verdict.message, verdict)
       }
       // inline contracts gate wherever top-level curation does NOT cover the
       // path — declared at the element, enforced at the surface. Curation
       // always wins: an expose.contract root supersedes ("curate away") any
       // inline declarations beneath it.
-      if (!supersededByCuration(path)) {
-        const schema = inlineSchemaFor(path, inScope)
-        if (schema != null) {
-          const err = contractViolation(value, schema)
-          if (err != null) {
-            record({
-              seq: ++seq,
-              path,
-              note: `write rejected: ${err}`,
-            })
-            throw new TypeError(
-              `agent interface: inline contract violation at "${path}": ${err}`
-            )
-          }
-        }
+      const refusal = inlineViolation(
+        path,
+        value,
+        (at) => !supersededByCuration(at),
+        inScope
+      )
+      if (refusal) {
+        const { at, why } = refusal
+        reject(
+          at === path ? why : `${at}: ${why}`,
+          new TypeError(
+            `agent interface: inline contract violation at "${at}": ${why}`
+          )
+        )
       }
       xin[path] = value
     },
@@ -2181,7 +2163,7 @@ export function enableAgentInterface(
       assertMutable('call', actionPath)
       // typed like every other refusal (tosijs #53): these two were plain
       // Errors, so a caller could not tell "not callable" from "the action threw"
-      if (manifestMode && !(exposedActions ?? []).includes(actionPath)) {
+      if (manifestMode && !exposedActions.includes(actionPath)) {
         throw refuse(
           'scope',
           `agent interface: action "${actionPath}" is not exposed (manifest mode)`
@@ -2200,11 +2182,10 @@ export function enableAgentInterface(
       // told us exactly what an agent is allowed to do was the one where the
       // log went blank. Arguments are deliberately not recorded: they are
       // arbitrary caller data and can carry secrets.
-      record({
-        seq: ++seq,
-        path: actionPath,
-        note: `call: ${args.length} arg${args.length === 1 ? '' : 's'}`,
-      })
+      record(
+        actionPath,
+        `call: ${args.length} arg${args.length === 1 ? '' : 's'}`
+      )
       const result = fn(...args)
       // a returned promise is work this surface started, so settled() can
       // wait for it. An action that starts async work WITHOUT returning it
@@ -2261,13 +2242,10 @@ export function enableAgentInterface(
       ): AgentSettled => {
         release(listener)
         const waitedMs = Date.now() - start
-        record({
-          seq: ++seq,
-          path: '',
-          note: `settled: ${
-            settled ? 'settled' : 'timeout'
-          } after ${waitedMs}ms`,
-        })
+        record(
+          '',
+          `settled: ${settled ? 'settled' : 'timeout'} after ${waitedMs}ms`
+        )
         const result: AgentSettled = {
           settled,
           waitedMs,
@@ -2347,15 +2325,11 @@ export function enableAgentInterface(
         return Promise.reject(e)
       }
       if (alreadySatisfied) {
-        record({ seq: ++seq, path, note: 'when: already satisfied' })
+        record(path, 'when: already satisfied')
         // the value the predicate accepted, as read() would return it
         return Promise.resolve(current)
       }
-      record({
-        seq: ++seq,
-        path,
-        note: `when: armed ${String(predicate).slice(0, 80)}`,
-      })
+      record(path, `when: armed ${String(predicate).slice(0, 80)}`)
       return new Promise((resolve, reject) => {
         const pending = { reject }
         pendingWhens.add(pending)
@@ -2374,7 +2348,7 @@ export function enableAgentInterface(
             return
           }
           if (satisfied) {
-            record({ seq: ++seq, path, note: 'when: resolved' })
+            record(path, 'when: resolved')
             settle(() => resolve(value))
           }
         })

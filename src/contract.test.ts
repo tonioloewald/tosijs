@@ -709,6 +709,63 @@ describe('inline element contracts', () => {
     el.remove()
   })
 
+  test('a write to a parent path is held to the contracts below it (#4288)', async () => {
+    const { elements } = await import('./elements')
+    const { div, input, template } = elements
+    tosi({
+      above: {
+        gate: { level: 3, other: 'x' },
+        rows: [
+          { id: 'a', n: 1 },
+          { id: 'b', n: 2 },
+        ],
+      },
+    })
+    const contract = { type: 'integer' }
+    const level = input({ bindValue: 'above.gate.level', contract } as any)
+    const list = div(
+      { bindList: { value: 'above.rows', idPath: 'id' } } as any,
+      template(input({ bindValue: '^.n', contract } as any))
+    )
+    document.body.append(level, list)
+    await updates()
+    const agent = (current = enableAgentInterface({
+      global: false,
+      expose: 'all',
+    }))
+    const { rows } = agent.read('above')
+    const refused = (path: string, value: any, at: string) => {
+      const before = agent.read('above')
+      const logged = agent.log().length
+      expect(() => agent.write(path, value)).toThrow(
+        `inline contract violation at "${at}"`
+      )
+      expect(agent.read('above')).toEqual(before)
+      const entry = agent.log()[logged]
+      expect([entry.path, entry.note?.includes(at)]).toEqual([path, true])
+    }
+    const field = 'above.gate.level'
+    refused('above.gate', { level: 'seven', other: 'x' }, field)
+    refused('above', { gate: { level: 'eight' }, rows }, field)
+    refused('above.rows', [{ id: 'a', n: 'one' }], 'above.rows[id=a].n')
+    // null is a value, and not an integer
+    refused('above.gate', { level: null }, field)
+
+    // what keeps to them is written
+    agent.write('above.gate', { level: 7, other: 'y' })
+    expect(agent.read(field)).toBe(7)
+    // and so is what leaves it out: a field, a row, all of them, the form
+    agent.write('above.gate', { other: 'z' })
+    agent.write('above.rows', [{ id: 'b', n: 5 }])
+    expect(agent.read('above.rows')).toEqual([{ id: 'b', n: 5 }])
+    agent.write('above.rows', [])
+    agent.write('above.gate', null)
+    expect(agent.read('above')).toEqual({ gate: null, rows: [] })
+    agent.write('above', { gate: null, rows: [] })
+    level.remove()
+    list.remove()
+  })
+
   test('on an element with two bindings, write() gates the path describe() names (#5447)', async () => {
     // describe() gives the contract to the two-way binding; write() asked
     // "is this path any of the element's bindings", so the one-way label was
