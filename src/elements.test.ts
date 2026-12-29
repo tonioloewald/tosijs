@@ -4,6 +4,7 @@ import { elements, svgElements, mathML, bindParts } from './elements'
 import { elementToBindings } from './metadata'
 import { updates } from './path-listener'
 import { xin, boxed } from './xin'
+import { Component } from './component'
 
 test('element creation works', () => {
   const { div, input } = elements
@@ -853,5 +854,103 @@ describe('all three call sites apply positional arguments identically', () => {
     ])
     fromCreate.remove()
     fromFragment.remove()
+  })
+})
+
+describe('several style props are one style (#5445)', () => {
+  const { span } = elements
+  const styleOf = (...props: any[]) => {
+    const { border, fontSize, color } = (span(...props) as HTMLElement).style
+    return { border, fontSize, color }
+  }
+
+  test('entries add up, and the last one of a name wins', () => {
+    expect(
+      styleOf(
+        { style: { border: '1px solid red', color: 'red' } },
+        { style: { fontSize: '15px', color: 'blue' } }
+      )
+    ).toEqual({ border: '1px solid red', fontSize: '15px', color: 'blue' })
+  })
+
+  test('the props passed in are left alone', () => {
+    const shared = { style: { border: '1px solid red' } }
+    span(shared, { style: { fontSize: '15px' } })
+    expect(shared).toEqual({ style: { border: '1px solid red' } })
+  })
+
+  test('a bound entry in one survives the other', async () => {
+    const { twoStyles } = tosi({ twoStyles: { size: '10px' } })
+    const el = span(
+      { style: { fontSize: twoStyles.size } },
+      { style: { color: 'red' } }
+    )
+    document.body.append(el)
+    await updates()
+    expect([el.style.fontSize, el.style.color]).toEqual(['10px', 'red'])
+    twoStyles.size = '12px'
+    await updates()
+    expect(el.style.fontSize).toBe('12px')
+    el.remove()
+  })
+
+  test('a string replaces, as it does alone', () => {
+    const el = span({ style: { color: 'red' } }, { style: 'border: 0' })
+    expect(el.getAttribute('style')).toBe('border: 0')
+  })
+})
+
+describe('a value with no text form is a property, never an attribute (#2464)', () => {
+  class TakesValues extends Component {
+    static preferredTagName = 'takes-values'
+    test?: any = undefined
+    private _rows: any
+    get rows(): any {
+      return this._rows
+    }
+    set rows(value: any) {
+      this._rows = value
+    }
+  }
+  const takesValues = TakesValues.elementCreator() as any
+
+  test('for a field or an accessor that is still undefined, or not there', () => {
+    const values = [() => 1, [1, { a: 1 }], { a: 1 }, new Map()]
+    for (const value of values)
+      for (const key of ['test', 'rows', 'unheardOf']) {
+        // (a Map is a props bag as an argument, and a value under a key)
+        const el = takesValues({ [key]: value })
+        expect(el[key]).toBe(value)
+        expect(el.getAttributeNames()).toEqual([])
+      }
+  })
+
+  test('what has a text form is still an attribute', () => {
+    const { a, div } = elements
+    expect(
+      a({ dataTo: new URL('https://tosijs.net/') } as any).dataset.to
+    ).toBe('https://tosijs.net/')
+    expect(div({ dataN: 5 }).getAttribute('data-n')).toBe('5')
+    expect(takesValues({ test: 'text' }).getAttribute('test')).toBe('text')
+  })
+
+  test('an array is, where its items joined with commas mean something', () => {
+    const { circle, polygon } = svgElements
+    expect(
+      circle({ strokeDasharray: [4, 2] } as any).getAttribute(
+        'stroke-dasharray'
+      )
+    ).toBe('4,2')
+    expect(
+      polygon({ points: [0, 0, 1, 1] } as any).getAttribute('points')
+    ).toBe('0,0,1,1')
+    expect(elements.div({ dataIds: [1, 2] }).dataset.ids).toBe('1,2')
+    expect(takesValues({ dataIds: [1, 2] }).dataset.ids).toBe('1,2')
+  })
+
+  test('and `class` still takes a list or a map', () => {
+    const { div } = elements
+    expect(div({ class: ['a', 'b c'] }).className).toBe('a b c')
+    expect(div({ class: { a: true, b: false } }).className).toBe('a')
   })
 })

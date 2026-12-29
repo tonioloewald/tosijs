@@ -1240,6 +1240,14 @@ const attrTypeMismatchWarned = new Set<string>()
 // Reflect an attribute property write into the attribute, by the type of its
 // default, and queue a render; false when nothing changed. Shared by the
 // declared-attribute accessors and the deprecated instance initAttributes().
+/** what an attribute's text means, for one declared with this default */
+const parseAttr = (def: any, text: string): any =>
+  typeof def === 'boolean'
+    ? true
+    : typeof def === 'number'
+    ? parseFloat(text)
+    : text
+
 const reflectAttr = (
   el: any,
   kabob: string,
@@ -1937,19 +1945,12 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
       Object.defineProperty(this, attributeName, {
         enumerable: false,
         get() {
-          if (typeof attributes[attributeName] === 'boolean') {
-            return this.hasAttribute(attributeKabob)
-          } else {
-            if (this.hasAttribute(attributeKabob)) {
-              return typeof attributes[attributeName] === 'number'
-                ? parseFloat(this.getAttribute(attributeKabob))
-                : this.getAttribute(attributeKabob)
-            } else if (attributeValues[attributeName] !== undefined) {
-              return attributeValues[attributeName]
-            } else {
-              return attributes[attributeName]
-            }
-          }
+          const def = attributes[attributeName]
+          const text = this.getAttribute(attributeKabob)
+          if (text !== null) return parseAttr(def, text)
+          if (typeof def === 'boolean') return false
+          const written = attributeValues[attributeName]
+          return written !== undefined ? written : def
         },
         set(value) {
           const def = attributes[attributeName]
@@ -2285,23 +2286,25 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
       this.constructor as typeof Component
     )._resolveInitAttributes()
     if (!initAttrs) return
-    const guarded = new Set(Object.keys(initAttrs).map(camelToKabob))
+    const guarded = new Map(
+      Object.keys(initAttrs).map((name) => [camelToKabob(name), name])
+    )
     const queue: Array<['set', string, string] | ['remove', string]> = []
     this._pendingAttrOps = queue
     const proto = HTMLElement.prototype
-    ;(this as any).setAttribute = (name: string, value: any) => {
-      if (guarded.has(name)) {
-        queue.push(['set', name, String(value)])
-      } else {
-        proto.setAttribute.call(this, name, value)
-      }
+    // Until the queue is drained the property answers for the attribute: a
+    // creator's `myPart({ mode: 'x' })` read back the default (#5441)
+    ;(this as any).setAttribute = (kabob: string, value: any) => {
+      const name = guarded.get(kabob)
+      if (name === undefined) return proto.setAttribute.call(this, kabob, value)
+      queue.push(['set', kabob, String(value)])
+      this._attrValues?.set(name, parseAttr(initAttrs[name], String(value)))
     }
-    ;(this as any).removeAttribute = (name: string) => {
-      if (guarded.has(name)) {
-        queue.push(['remove', name])
-      } else {
-        proto.removeAttribute.call(this, name)
-      }
+    ;(this as any).removeAttribute = (kabob: string) => {
+      const name = guarded.get(kabob)
+      if (name === undefined) return proto.removeAttribute.call(this, kabob)
+      queue.push(['remove', kabob])
+      this._attrValues?.delete(name)
     }
     queueMicrotask(() => this._drainPendingAttrOps())
   }
@@ -2543,75 +2546,31 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
         // setAttribute calls remain observable. The fallback covers the
         // window between a property assignment and its (possibly deferred)
         // DOM reflection.
-        // tosijs#24 applies to ALL THREE declared types, not just string.
-        // rc.2 wired the typed override into the string branch only, while
-        // the error message and the CHANGELOG both claimed the fix
-        // unscoped — so `el.count = false` on a number-declared attribute
-        // read back NaN/null, and `el.flag = 'off'` on a boolean-declared
-        // one read back `true`. Worse for the boolean case: 'off' is a
-        // perfectly reasonable thing for a caller to write and it inverted
-        // the meaning. The warning is warn-once per tag+attr, so instances
-        // 2..N got it silently.
-        const typedOverride = (): any => {
-          const override = this._attrTypedOverride?.get(attrName)
-          return override !== undefined &&
-            override.reflected === this.getAttribute(attrKabob)
-            ? { value: override.value }
-            : undefined
-        }
-        if (typeof defaultValue === 'boolean') {
-          if (this.hasAttribute(attrKabob)) {
-            return typedOverride()?.value ?? true
-          }
-          if (this._attrValues!.has(attrName))
-            return this._attrValues!.get(attrName)
-          return false
-        } else if (this.hasAttribute(attrKabob)) {
-          if (typeof defaultValue === 'number') {
-            return (
-              typedOverride()?.value ??
-              parseFloat(this.getAttribute(attrKabob)!)
-            )
-          }
-          // tosijs#24, the half that was still broken: the setter reflects a
-          // type-contradicting write to the attribute as a STRING, and this
-          // getter preferred the attribute — so `el.mode = false` on a
-          // string-declared attribute read back the truthy string "false",
-          // and `if (this.mode)` was still wrong. That is the exact bug the
-          // error message claims not to have ("applied as given — nothing is
-          // coerced"). Hand back the typed value the caller actually wrote,
-          // for as long as the attribute still holds what we reflected for it.
-          //
-          // The attribute still wins for any EXTERNAL setAttribute, which is
-          // what keeps outside writes observable. Residual ambiguity, stated
-          // rather than hidden: the DOM stores only strings, so an external
-          // `setAttribute('mode', 'false')` is indistinguishable from our own
-          // reflection of `false` and keeps the typed value.
-          const override = this._attrTypedOverride?.get(attrName)
-          if (
-            override !== undefined &&
-            override.reflected === this.getAttribute(attrKabob)
-          ) {
-            return override.value
-          }
-          return this.getAttribute(attrKabob)
-        } else if (this._attrValues!.has(attrName)) {
-          return this._attrValues!.get(attrName)
-        } else {
-          return defaultValue
-        }
+        const text = this.getAttribute(attrKabob)
+        if (text === null)
+          return this._attrValues!.has(attrName)
+            ? this._attrValues!.get(attrName)
+            : defaultValue
+        // tosijs#24: the DOM holds only strings, so a write whose type isn't
+        // the declared one (`el.mode = false` on a string attribute) read back
+        // as the truthy string "false". Hand back what was written, for as
+        // long as the attribute still holds what we reflected for it: an
+        // outside setAttribute wins, unless it wrote that same text, which
+        // nothing can tell apart. All three declared types ask this.
+        const override = this._attrTypedOverride?.get(attrName)
+        if (override?.reflected === text) return override.value
+        return parseAttr(defaultValue, text)
       },
       set: (value: any) => {
+        // before anything below changes the answer (#5441)
+        const current = dynamic(this)[attrName]
         // Remember a type-contradicting write so the getter can hand back what
         // was WRITTEN rather than the string it reflected as. Hoisted above the
         // per-type branches deliberately: rc.2 recorded this only in the string
         // branch, which is why the number and boolean cases still coerced while
         // the message promised they did not. Any type-AGREEING write clears it.
-        if (
-          value != null &&
-          typeof value !== typeof defaultValue &&
-          typeof value !== 'object'
-        ) {
+        const mismatch = value != null && typeof value !== typeof defaultValue
+        if (mismatch && typeof value !== 'object') {
           this._attrTypedOverride ??= new Map()
           this._attrTypedOverride.set(attrName, {
             reflected:
@@ -2628,11 +2587,7 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
         // the attribute was removed and the DEFAULT read back, so a feature
         // the author explicitly turned off stayed on. Apply the write as
         // given (coercion would be magic), but say so, loudly, once.
-        if (
-          value != null &&
-          typeof value !== typeof defaultValue &&
-          typeof defaultValue !== 'object'
-        ) {
+        if (mismatch) {
           const key = `${this.tagName.toLowerCase()}.${attrName}`
           if (!attrTypeMismatchWarned.has(key)) {
             attrTypeMismatchWarned.add(key)
@@ -2648,19 +2603,15 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
             )
           }
         }
-        if (
-          reflectAttr(
-            this,
-            attrKabob,
-            defaultValue,
-            value,
-            dynamic(this)[attrName]
-          )
-        )
+        if (reflectAttr(this, attrKabob, defaultValue, value, current)) {
           this._attrValues!.set(
             attrName,
-            typeof defaultValue === 'boolean' ? !!value : value
+            typeof defaultValue === 'boolean' ? value ?? false : value
           )
+        } else if (value !== current) {
+          // the same text, and another value: `false`, then `'false'`
+          this.queueRender()
+        }
       },
     })
     this._installedAttrAccessors!.add(attrName)

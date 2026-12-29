@@ -43,6 +43,26 @@ export declare const positionalWarning: (kind: PositionalKind, tagName: string) 
  * is what makes position correct by construction rather than by remembering.
  */
 export declare const applyPositional: (item: any, tagName: string, append: (node: any) => void, mergeProps?: (props: any) => void) => void;
+/**
+ * Fold one props object into another — `bind` ACCUMULATES, style objects
+ * merge entry by entry, and everything else is last-write-wins.
+ *
+ * Last-write-wins is right for scalar props and WRONG for `bind`: since
+ * `.tosi.listBinding()` started emitting `bind` instead of the deprecated
+ * `bindList`, a plain `Object.assign` silently destroyed one of two bindings.
+ * Both orders failed without a word — caller's bind first dropped the caller's
+ * binding, listBinding first destroyed the ENTIRE LIST, template unconsumed.
+ *
+ * The same went for `style`, which the docs above promise is merged: of
+ * `span({ style: { border } }, { style: { fontSize } })` only the last was
+ * applied (#5445).
+ *
+ * EXPORTED AND SHARED because there are TWO addresses that fold props this
+ * way: `create()` here and `Component.hydrate()`. The first fix landed only
+ * here, so the identical bug survived in hydrate() — where host props in a
+ * content array are documented to apply "just as they would be applied to the
+ * element being created by div()". One helper, so they cannot drift again.
+ */
 export declare const mergeElementProps: (target: any, item: any) => void;
 export declare const elementSet: (elt: HTMLElement, key: string, value: any) => void;
 /**

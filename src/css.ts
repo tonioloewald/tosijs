@@ -519,17 +519,12 @@ import { warnDeprecated, tosiPath, tosiValue } from './metadata'
 import { observe, unobserve } from './xin'
 import type { Listener } from './path-listener'
 
-// Callbacks to notify when any observant stylesheet regenerates
-const stylesheetChangeCallbacks: Set<() => void> = new Set()
-
-// Register Color.queueRecompute as a listener (done lazily to avoid circular import issues)
-let colorListenerRegistered = false
-function ensureColorListener(): void {
-  if (!colorListenerRegistered) {
-    colorListenerRegistered = true
-    stylesheetChangeCallbacks.add(() => Color.queueRecompute())
-  }
-}
+// Callbacks to notify when any observant stylesheet regenerates. Computed color
+// variables always follow (in an arrow: Color may not have been evaluated yet
+// when this runs, in a circular import)
+const stylesheetChangeCallbacks = new Set<() => void>([
+  () => Color.queueRecompute(),
+])
 
 export function onStylesheetChange(callback: () => void): () => void {
   stylesheetChangeCallbacks.add(callback)
@@ -537,7 +532,6 @@ export function onStylesheetChange(callback: () => void): () => void {
 }
 
 function notifyStylesheetChange(): void {
-  ensureColorListener()
   for (const callback of stylesheetChangeCallbacks) {
     callback()
   }
@@ -811,19 +805,17 @@ export interface ThemePreferences {
   forcedColors: boolean
 }
 
+const CONTRASTS = ['more', 'less', 'custom'] as const
+const contrastQuery = (level: string): string => `(prefers-contrast: ${level})`
+
 export function getThemePreferences(): ThemePreferences {
   const mq = (query: string) =>
     typeof matchMedia !== 'undefined' && matchMedia(query).matches
 
   return {
     colorScheme: mq('(prefers-color-scheme: dark)') ? 'dark' : 'light',
-    contrast: mq('(prefers-contrast: more)')
-      ? 'more'
-      : mq('(prefers-contrast: less)')
-      ? 'less'
-      : mq('(prefers-contrast: custom)')
-      ? 'custom'
-      : 'no-preference',
+    contrast:
+      CONTRASTS.find((level) => mq(contrastQuery(level))) ?? 'no-preference',
     reducedMotion: mq('(prefers-reduced-motion: reduce)'),
     reducedTransparency: mq('(prefers-reduced-transparency: reduce)'),
     forcedColors: mq('(forced-colors: active)'),
@@ -839,9 +831,7 @@ export function onThemePreferencesChange(
 
   const queries = [
     '(prefers-color-scheme: dark)',
-    '(prefers-contrast: more)',
-    '(prefers-contrast: less)',
-    '(prefers-contrast: custom)',
+    ...CONTRASTS.map(contrastQuery),
     '(prefers-reduced-motion: reduce)',
     '(prefers-reduced-transparency: reduce)',
     '(forced-colors: active)',

@@ -1059,12 +1059,8 @@ const selectorToFieldPath = (selector: (item: any) => any): string => {
   return resultPath.substring(2)
 }
 
-const findByField = (target: any[], fieldPath: string, value: any): number => {
-  for (let i = 0; i < target.length; i++) {
-    if (`${getByPath(target[i], fieldPath)}` === `${value}`) return i
-  }
-  return -1
-}
+const findByField = (target: any[], fieldPath: string, value: any): number =>
+  target.findIndex((item) => `${getByPath(item, fieldPath)}` === `${value}`)
 
 const makeListMethods = (path: string) => {
   const getLiveArray = (): any[] => {
@@ -1098,8 +1094,7 @@ const makeListMethods = (path: string) => {
         return proxiedItem
       }
       boxed[path].push(newValue)
-      const updated = getLiveArray()
-      return boxed[path][updated.length - 1]
+      return boxed[path][getLiveArray().length - 1]
     },
 
     listRemove(selector: any, value: any) {

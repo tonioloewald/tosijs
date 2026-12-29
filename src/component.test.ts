@@ -3,6 +3,7 @@ import {
   test,
   describe,
   beforeAll,
+  afterAll,
   beforeEach,
   afterEach,
 } from 'bun:test'
@@ -2907,6 +2908,90 @@ describe('the value attribute and a component with its own value accessor (#4254
     document.body.append(el)
     expect('_value' in el).toBe(false)
     expect(Object.keys(el)).not.toContain('_value')
+    el.remove()
+  })
+})
+
+describe('a declared attribute says what was written, at once and once it lands (#5441)', () => {
+  class SaysWhat extends Component {
+    static preferredTagName = 'says-what'
+    static initAttributes = { flag: false, mode: 'on', count: 1 }
+    declare flag: any
+    declare mode: any
+    declare count: any
+    renders = 0
+    render() {
+      this.renders++
+    }
+  }
+  const saysWhat = SaysWhat.elementCreator() as any
+  const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+  let complaint: typeof console.error
+  beforeAll(() => {
+    // writing another type than the declared one is reported (tosijs#24)
+    complaint = console.error
+    console.error = () => {}
+  })
+  afterAll(() => {
+    console.error = complaint
+  })
+
+  test('a creator is believed before the attribute is there', async () => {
+    for (const [name, value] of [
+      ['mode', 'hi'],
+      ['mode', 'on'],
+      ['count', 5],
+      ['flag', true],
+      ['flag', 'off'],
+      ['mode', false],
+      ['count', 'many'],
+    ] as [string, any][]) {
+      const el = saysWhat({ [name]: value })
+      expect([name, el[name]]).toEqual([name, value])
+      await Promise.resolve()
+      expect([name, el[name]]).toEqual([name, value])
+      // reflected even where it is the default, for CSS to match
+      expect([name, el.hasAttribute(name)]).toEqual([name, true])
+    }
+  })
+
+  test('nothing given is the default', async () => {
+    for (const nothing of [null, undefined]) {
+      const el = saysWhat({ mode: nothing, count: nothing, flag: nothing })
+      const read = () => [el.mode, el.count, el.flag]
+      expect(read()).toEqual(['on', 1, false])
+      await Promise.resolve()
+      expect(read()).toEqual(['on', 1, false])
+      expect(el.hasAttribute('mode')).toBe(false)
+    }
+  })
+
+  test('a change of value renders, though the text is the same', async () => {
+    const el = saysWhat()
+    document.body.append(el)
+    await frame()
+    const rendersFor = async (write: () => void) => {
+      await frame()
+      const before = el.renders
+      write()
+      await frame()
+      return el.renders - before
+    }
+    el.flag = true
+    expect(await rendersFor(() => (el.flag = 'off'))).toBe(1)
+    expect(el.flag).toBe('off')
+    expect(await rendersFor(() => (el.flag = 'off'))).toBe(0)
+    el.mode = false
+    expect(await rendersFor(() => (el.mode = 'false'))).toBe(1)
+    expect(el.mode).toBe('false')
+    el.count = '5'
+    expect(await rendersFor(() => (el.count = 5))).toBe(1)
+    expect(el.count).toBe(5)
+    // an outside write still wins
+    el.setAttribute('mode', 'outside')
+    expect(el.mode).toBe('outside')
+    el.removeAttribute('mode')
+    expect(el.mode).toBe('on')
     el.remove()
   })
 })

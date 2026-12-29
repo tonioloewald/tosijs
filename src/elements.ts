@@ -530,10 +530,7 @@ const appliedClasses = new WeakMap<Element, Set<string>>()
 
 const hasWritableProperty = (obj: any, key: string): boolean => {
   const desc = nearestDescriptor(obj, key)
-  return (
-    desc === undefined ||
-    ('set' in desc ? desc.set !== undefined : desc.writable === true)
-  )
+  return desc === undefined || desc.set !== undefined || desc.writable === true
 }
 
 // `bound` is true from a binding's toDOM (render time) and false from
@@ -562,8 +559,46 @@ const elementProp = (
     } else {
       elt.setAttribute('style', value)
     }
+  } else if (key === 'class') {
+    // 'foo bar', ['foo', 'bar baz'], or { foo: true, bar: false }, which adds
+    // foo and removes bar. `|| ''` makes null, undefined and false add NO class
+    // (`cond && 'active'`), not one named "null"; extra whitespace is nothing
+    const entries: [any, any][] = Array.isArray(value)
+      ? value.map((names) => [names, true])
+      : value != null && typeof value === 'object'
+      ? Object.entries(value)
+      : [[value, true]]
+    // classes this binding wants ON, and (boolean-map only) explicitly OFF
+    const on = new Set<string>()
+    const off = new Set<string>()
+    for (const [names, isOn] of entries)
+      for (const name of String(names || '').split(/\s+/))
+        if (name) (isOn ? on : off).add(name)
+    // A BOUND class diffs against what it applied last time, so it
+    // REPLACES rather than accumulates (a change from 'red' to 'blue' must
+    // not leave 'red blue'). Only classes it added are candidates for
+    // removal: a static `class`, `-tosi-data` and the rest are untouched,
+    // and a static class is never recorded (it was, so the first bound
+    // update stripped it, #5442).
+    if (bound) {
+      for (const name of appliedClasses.get(elt) ?? [])
+        if (!on.has(name)) off.add(name)
+      appliedClasses.set(elt, on)
+    }
+    elt.classList.remove(...off)
+    elt.classList.add(...on)
   } else {
     const attr = camelToKabob(key)
+    // A function or a plain object has no text form worth having, so it is
+    // never an attribute: `myPart({ test: (x) => … })` set `test="(x) => …"`
+    // and left the property alone wherever that was still undefined (#2464).
+    // Nor is an array, on a custom element; elsewhere, and under data- and
+    // aria-, "4,2" is what `strokeDasharray: [4, 2]` means
+    const text =
+      value == null ||
+      renderableAsText(value) ||
+      (Array.isArray(value) &&
+        (!elt.tagName.includes('-') || /^(data|aria)-/.test(attr)))
 
     // Check if declared in observedAttributes (works for third-party web components)
     const observedAttrs = (elt.constructor as any).observedAttributes as
@@ -572,7 +607,7 @@ const elementProp = (
     const isObservedAttr =
       observedAttrs?.includes(key) || observedAttrs?.includes(attr)
 
-    if (isObservedAttr) {
+    if (isObservedAttr && text) {
       // tosijs#24: only treat a boolean VALUE as an HTML boolean attribute
       // when the attribute is actually boolean-TYPED. Writing `false` to an
       // attribute declared `'on' | 'off'` used to land here and REMOVE the
@@ -607,7 +642,7 @@ const elementProp = (
     }
     // read once: a getter can be costly, and asking twice could differ
     const present = (elt as { [key: string]: any })[key] !== undefined
-    if (present && hasWritableProperty(elt, key)) {
+    if ((present || !text) && hasWritableProperty(elt, key)) {
       // a writable property, on any element: `textContent` on an SVG <text>
       // too (it used to become an attribute named textContent, #5442)
       ;(elt as { [key: string]: any })[key] = value
@@ -619,43 +654,6 @@ const elementProp = (
       // SVG attribute fell through to the kebab-case fallback below, and
       // every icon drew at the default 300px width.
       elt.setAttribute(key, value)
-    } else if (attr === 'class') {
-      // `v || ''` collapses null/undefined/false — idiomatic conditional
-      // "no class" (`cond ? 'active' : undefined`, `cond && 'active'`, or an
-      // explicit null) — to an empty string, so it adds NO class rather than a
-      // literal "null"/"undefined"/"false". Also tolerates extra whitespace.
-      const splitClasses = (v: any): string[] =>
-        String(v || '')
-          .split(/\s+/)
-          .filter(Boolean)
-      // classes this binding wants ON, and (boolean-map only) explicitly OFF
-      const on = new Set<string>()
-      const off = new Set<string>()
-      if (Array.isArray(value)) {
-        // ['foo', 'bar'] (each entry may itself be space-separated)
-        for (const entry of value)
-          for (const c of splitClasses(entry)) on.add(c)
-      } else if (value != null && typeof value === 'object') {
-        // { foo: true, bar: false } adds foo, removes bar
-        for (const [key, isOn] of Object.entries(value))
-          for (const c of splitClasses(key)) (isOn ? on : off).add(c)
-      } else {
-        // 'foo bar baz' (and null/undefined/false/'' -> no class)
-        for (const c of splitClasses(value)) on.add(c)
-      }
-      // A BOUND class diffs against what it applied last time, so it
-      // REPLACES rather than accumulates (a change from 'red' to 'blue' must
-      // not leave 'red blue'). Only classes it added are candidates for
-      // removal: a static `class`, `-tosi-data` and the rest are untouched,
-      // and a static class is never recorded (it was, so the first bound
-      // update stripped it, #5442).
-      if (bound) {
-        const prev = appliedClasses.get(elt)
-        if (prev) for (const c of prev) if (!on.has(c)) elt.classList.remove(c)
-        appliedClasses.set(elt, on)
-      }
-      for (const c of off) elt.classList.remove(c)
-      for (const c of on) elt.classList.add(c)
     } else {
       // (an `elt[attr]` property branch stood here: attr is key when key has
       // no capital, which the branch above asked, and kebab-case otherwise,
@@ -669,39 +667,15 @@ const elementProp = (
 const propBindingCache: Record<string, TosiBinding> = Object.create(null)
 // reverse lookup: which element prop does this (cached) prop binding drive?
 // used by the agent surface to name bindings in describe() output
-export const propBindingKey = (binding: TosiBinding): string | undefined => {
-  for (const key of Object.keys(propBindingCache)) {
-    if (propBindingCache[key] === binding) return key
-  }
-  return undefined
-}
-const elementPropBinding = (key: string): TosiBinding => {
-  if (!propBindingCache[key]) {
-    propBindingCache[key] = {
-      toDOM(element, value) {
-        elementProp(element as HTMLElement, key, value, true)
-      },
-    }
-  }
-  return propBindingCache[key]
-}
+export const propBindingKey = (binding: TosiBinding): string | undefined =>
+  Object.keys(propBindingCache).find((key) => propBindingCache[key] === binding)
+const elementPropBinding = (key: string): TosiBinding =>
+  (propBindingCache[key] ??= {
+    toDOM(element, value) {
+      elementProp(element as HTMLElement, key, value, true)
+    },
+  })
 
-/**
- * Fold one props object into another — `bind` ACCUMULATES, everything else is
- * last-write-wins.
- *
- * Last-write-wins is right for scalar props and WRONG for `bind`: since
- * `.tosi.listBinding()` started emitting `bind` instead of the deprecated
- * `bindList`, a plain `Object.assign` silently destroyed one of two bindings.
- * Both orders failed without a word — caller's bind first dropped the caller's
- * binding, listBinding first destroyed the ENTIRE LIST, template unconsumed.
- *
- * EXPORTED AND SHARED because there are TWO addresses that fold props this
- * way: `create()` here and `Component.hydrate()`. The first fix landed only
- * here, so the identical bug survived in hydrate() — where host props in a
- * content array are documented to apply "just as they would be applied to the
- * element being created by div()". One helper, so they cannot drift again.
- */
 /**
  * Is this a CONFIG BAG rather than a value?
  *
@@ -711,20 +685,27 @@ const elementPropBinding = (key: string): TosiBinding => {
  * properties, which preserves the existing behaviour for class instances used
  * as config (`div(new Settings())` sets its fields as attributes).
  */
+// a style given entry by entry: not a string, and not a style bound whole
+const isStyleMap = (style: any): boolean =>
+  style != null && typeof style === 'object' && !isBindable(style)
+
 const isPropsBag = (item: any): boolean => {
   if (typeof item !== 'object') return false
   // A MAP IS A PROPS BAG — a cleaner one than an object literal, in fact: no
   // prototype to collide with, insertion-ordered, and it cannot accidentally
   // inherit anything. Allowed, never required.
-  if (item instanceof Map) return true
   const proto = Object.getPrototypeOf(item)
-  if (proto === Object.prototype || proto === null) return true
-  return Object.keys(item).length > 0
+  return (
+    item instanceof Map ||
+    proto === Object.prototype ||
+    proto === null ||
+    Object.keys(item).length > 0
+  )
 }
 
 /** does this value know how to render itself as text? */
-const renderableAsText = (item: any): boolean => {
-  if (Array.isArray(item)) return false
+const renderableAsText = (item: any): boolean =>
+  !Array.isArray(item) &&
   // A FUNCTION IS NEVER A VALUE YOU MEANT TO SHOW. `Function.prototype
   // .toString` is not `Object.prototype`'s, so functions passed the text test
   // and rendered their own SOURCE into the DOM — silently, and in the release
@@ -732,12 +713,9 @@ const renderableAsText = (item: any): boolean => {
   //   div(span)                  -> the factory's source, from a forgotten ()
   //   div(class Foo { … })       -> the whole class body, method bodies and all
   // Falls through to the "neither a child nor a props object" warning instead.
-  if (typeof item === 'function') return false
-  const toString = (item as any).toString
-  return (
-    typeof toString === 'function' && toString !== Object.prototype.toString
-  )
-}
+  typeof item !== 'function' &&
+  typeof item.toString === 'function' &&
+  item.toString !== Object.prototype.toString
 
 /**
  * WHAT IS THIS POSITIONAL ARGUMENT? One answer, for the two places that ask.
@@ -780,8 +758,7 @@ export const classifyPositional = (item: any): PositionalKind => {
   if (Array.isArray(item)) return 'array'
   // null/undefined stay the nothing-signal conditional children rely on:
   // merged (a no-op) and silent.
-  if (item == null) return 'props'
-  if (isPropsBag(item)) return 'props'
+  if (item == null || isPropsBag(item)) return 'props'
   if (renderableAsText(item)) return 'text'
   return 'unusable'
 }
@@ -861,14 +838,33 @@ export const applyPositional = (
   }
 }
 
+/**
+ * Fold one props object into another — `bind` ACCUMULATES, style objects
+ * merge entry by entry, and everything else is last-write-wins.
+ *
+ * Last-write-wins is right for scalar props and WRONG for `bind`: since
+ * `.tosi.listBinding()` started emitting `bind` instead of the deprecated
+ * `bindList`, a plain `Object.assign` silently destroyed one of two bindings.
+ * Both orders failed without a word — caller's bind first dropped the caller's
+ * binding, listBinding first destroyed the ENTIRE LIST, template unconsumed.
+ *
+ * The same went for `style`, which the docs above promise is merged: of
+ * `span({ style: { border } }, { style: { fontSize } })` only the last was
+ * applied (#5445).
+ *
+ * EXPORTED AND SHARED because there are TWO addresses that fold props this
+ * way: `create()` here and `Component.hydrate()`. The first fix landed only
+ * here, so the identical bug survived in hydrate() — where host props in a
+ * content array are documented to apply "just as they would be applied to the
+ * element being created by div()". One helper, so they cannot drift again.
+ */
 export const mergeElementProps = (target: any, item: any): void => {
-  if (item?.bind != null && target.bind != null) {
-    target.bind = ([] as any[]).concat(target.bind, item.bind)
-    const { bind: _accumulated, ...rest } = item
-    Object.assign(target, rest)
-    return
-  }
+  const { bind, style } = target
   Object.assign(target, item)
+  if (item?.bind != null && bind != null)
+    target.bind = [].concat(bind, item.bind)
+  if (isStyleMap(style) && isStyleMap(item?.style))
+    target.style = { ...style, ...item.style }
 }
 
 export const elementSet = (elt: HTMLElement, key: string, value: any) => {
@@ -944,7 +940,7 @@ export const elementSet = (elt: HTMLElement, key: string, value: any) => {
       throw new Error(`bad binding`)
     }
   } else if (key.match(/^bind[A-Z]/) != null) {
-    const bindingType = key.substring(4, 5).toLowerCase() + key.substring(5)
+    const bindingType = key[4].toLowerCase() + key.slice(5)
     /*
      * NO `bind*` SHORTCUT IS DEPRECATED. (1.9.1 — removed, not narrowed.)
      *
@@ -967,13 +963,11 @@ export const elementSet = (elt: HTMLElement, key: string, value: any) => {
      * types say exactly that.
      */
     const binding = bindings[bindingType]
-    if (binding !== undefined) {
-      bind(elt, value, binding)
-    } else {
+    if (binding === undefined)
       throw new Error(
         `${key} is not allowed, bindings.${bindingType} is not defined`
       )
-    }
+    bind(elt, value, binding)
   } else if (isBindable(value)) {
     // a proxy, or a .tosi.as() take, as a bare property binding
     bind(elt, value, elementPropBinding(key))
@@ -985,32 +979,24 @@ export const elementSet = (elt: HTMLElement, key: string, value: any) => {
 const create = (tagType: string, ...contents: ElementPart[]): HTMLElement => {
   if (templates[tagType] === undefined) {
     const [tag, namespace] = tagType.split('|')
-    if (namespace === undefined) {
-      templates[tagType] = globalThis.document.createElement(tag)
-    } else {
-      templates[tagType] = globalThis.document.createElementNS(namespace, tag)
-    }
+    const { document } = globalThis
+    templates[tagType] = namespace
+      ? document.createElementNS(namespace, tag)
+      : document.createElement(tag)
   }
   const elt = templates[tagType].cloneNode() as HTMLElement
+  const inside = elt instanceof HTMLTemplateElement ? elt.content : elt
   const elementProps: ElementProps = {}
   for (const item of contents) {
     applyPositional(
       item,
       elt.tagName,
-      (node) => {
-        if (elt instanceof HTMLTemplateElement) {
-          elt.content.append(node)
-        } else {
-          elt.append(node)
-        }
-      },
+      (node) => inside.append(node),
       (props) => mergeElementProps(elementProps, props)
     )
   }
-  for (const key of Object.keys(elementProps)) {
-    const value: any = elementProps[key]
-    elementSet(elt, key, value)
-  }
+  for (const key of Object.keys(elementProps))
+    elementSet(elt, key, elementProps[key])
   return elt
 }
 
@@ -1030,67 +1016,39 @@ const fragment = (...contents: ElementPart[]): DocumentFragment => {
   return frag
 }
 
+// a proxy that makes the creator of each element it is asked for, and keeps it
+const creators = (tagTypeOf: (tagName: string) => string): unknown =>
+  new Proxy({ fragment } as StringMap, {
+    get: (made, name: string) =>
+      (made[name] ??= (...contents: ElementPart[]) =>
+        create(tagTypeOf(name), ...contents)),
+    set() {
+      throw new Error('You may not add new properties to elements')
+    },
+  })
+
 /**
  * elements is a proxy that produces ElementCreators, e.g.
  * elements.div() creates <div> elements and
  * elements.myElement() creates <my-element> elements.
  */
-export const elements = new Proxy(
-  { fragment },
-  {
-    get(target, tagName: string) {
-      tagName = camelToKabob(tagName)
-      if ((target as StringMap)[tagName] === undefined) {
-        ;(target as StringMap)[tagName] = (...contents: ElementPart[]) =>
-          create(tagName, ...contents)
-      }
-      return (target as StringMap)[tagName]
-    },
-    set() {
-      throw new Error('You may not add new properties to elements')
-    },
-  }
-) as unknown as ElementsProxy
+export const elements = creators(camelToKabob) as ElementsProxy
 
 interface SVGElementsProxy {
   [key: string]: ElementCreator<SVGElement>
 }
 
-export const svgElements = new Proxy(
-  { fragment },
-  {
-    get(target, tagName: string) {
-      if ((target as StringMap)[tagName] === undefined) {
-        ;(target as StringMap)[tagName] = (...contents: ElementPart[]) =>
-          create(`${tagName}|${SVG}`, ...contents)
-      }
-      return (target as StringMap)[tagName]
-    },
-    set() {
-      throw new Error('You may not add new properties to elements')
-    },
-  }
-) as unknown as SVGElementsProxy
+export const svgElements = creators(
+  (tagName) => `${tagName}|${SVG}`
+) as SVGElementsProxy
 
 interface MathMLElementsProxy {
   [key: string]: ElementCreator<MathMLElement>
 }
 
-export const mathML = new Proxy(
-  { fragment },
-  {
-    get(target, tagName: string) {
-      if ((target as StringMap)[tagName] === undefined) {
-        ;(target as StringMap)[tagName] = (...contents: ElementPart[]) =>
-          create(`${tagName}|${MATH}`, ...contents)
-      }
-      return (target as StringMap)[tagName]
-    },
-    set() {
-      throw new Error('You may not add new properties to elements')
-    },
-  }
-) as unknown as MathMLElementsProxy
+export const mathML = creators(
+  (tagName) => `${tagName}|${MATH}`
+) as MathMLElementsProxy
 
 const boundParts = new WeakSet<Element>()
 

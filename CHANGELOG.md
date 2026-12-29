@@ -93,6 +93,18 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
   failed every one. Now a list's items have `aria-posinset` and
   `aria-setsize`; in a container you made a `grid`, `table` or `treegrid` they
   are `row`s with `aria-rowindex`. A `role` in your template is kept (#3638).
+- **An element creator gives a function, an object or an array to the
+  property.** If a component's field was still `undefined`, or had an accessor
+  that returned it, `myPart({ test: (x) => … })` set an attribute holding the
+  function's source and left the property alone. An array on an ordinary
+  element, or under `data-` or `aria-`, is still an attribute, so
+  `strokeDasharray: [4, 2]` works as before (#2464).
+- **Several `style` props on one element are merged**, as the docs say. Only
+  the last was applied (#5445).
+- **A component's declared attribute reads back what was written.**
+  `myPart({ mode: 'x' }).mode` was the default until the end of the tick, and
+  two writes that change the value but not its text (`true` then `'off'`,
+  `false` then `'false'`) didn't render (#5441).
 - **`list.tosi.as(total)` runs when a row changes.** Editing an item in place
   left a total or a count of done items as it was. It runs once however many
   rows changed together (#5281).
