@@ -1160,7 +1160,7 @@ import { throttle } from './throttle'
 import {
   cloneWithBindings,
   elementToBindings,
-  BOUND_CLASS,
+  boundElementsIn,
   DataBinding,
   tosiValue,
   tosiPath,
@@ -1240,13 +1240,7 @@ function updateRelativeBindings(
   path: string,
   from = '^'
 ): void {
-  const boundElements = Array.from(element.getElementsByClassName(BOUND_CLASS))
-  // getElementsByClassName covers descendants only — prepend the element itself
-  // if it too is bound (classList.contains, not matches(): no selector to parse)
-  if (element.classList.contains(BOUND_CLASS)) {
-    boundElements.unshift(element)
-  }
-  for (const boundElement of boundElements) {
+  for (const boundElement of boundElementsIn(element)) {
     const bindings = elementToBindings.get(boundElement) as DataBinding[]
     for (const binding of bindings) {
       binding.path = repoint(binding.path, from, path)
@@ -1295,11 +1289,8 @@ const nonVirtualWarning = (
   namespaced: boolean
 ): string => {
   const path = tosiPath(array)
-  // no template literal nested in a template literal: tjs convert cannot
-  // tokenize one (the debug/safe build failed on it)
-  const what = path ? 'list `' + path + '`' : 'a list'
   return (
-    `tosijs: ${what} renders all ` +
+    `tosijs: ${path ? `list \`${path}\`` : 'a list'} renders all ` +
     `${array.length} items into ${describeListElement(el)}. ` +
     (namespaced
       ? 'SVG cannot virtualize; '
@@ -1309,17 +1300,28 @@ const nonVirtualWarning = (
   )
 }
 
+// one of the two spacers a list's rows sit between
+const createSpacer = (): HTMLElement => {
+  const spacer = document.createElement('div')
+  spacer.classList.add('virtual-list-padding')
+  spacer.setAttribute('role', 'presentation')
+  spacer.setAttribute('aria-hidden', 'true')
+  return spacer
+}
+
 // An item's id under `idPath`, which may be nested (`meta.id`, #5387); a flat
 // key skips the path engine because this runs for every row on every update.
 // update() and _findAnchor() each had a copy. (A bracketed idPath such as
 // `keys[0]` cannot work anyway: a row path `rows[keys[0]=a]` does not parse,
 // #5450.)
-const getItemId = (item: any, idPath: string): any =>
-  item == null
-    ? undefined
-    : idPath.includes('.')
-    ? getByPath(item, idPath)
-    : item[idPath]
+const getItemId = (item: any, idPath: string): string =>
+  String(
+    item == null
+      ? undefined
+      : idPath.includes('.')
+      ? getByPath(item, idPath)
+      : item[idPath]
+  )
 
 export class ListBinding {
   boundElement: Element
@@ -1407,35 +1409,24 @@ export class ListBinding {
       this.listTop = null
       this.listBottom = null
     } else {
-      this.listTop = document.createElement('div')
-      this.listBottom = document.createElement('div')
-      this.listTop.classList.add('virtual-list-padding')
-      this.listBottom.classList.add('virtual-list-padding')
-      this.listTop.setAttribute('role', 'presentation')
-      this.listBottom.setAttribute('role', 'presentation')
-      this.listTop.setAttribute('aria-hidden', 'true')
-      this.listBottom.setAttribute('aria-hidden', 'true')
-      // Insert padding where the template was — between headers and footers
-      if (insertionRef != null) {
-        this.boundElement.insertBefore(this.listTop, insertionRef)
-        this.boundElement.insertBefore(this.listBottom, insertionRef)
-      } else {
-        this.boundElement.append(this.listTop)
-        this.boundElement.append(this.listBottom)
-      }
+      this.listTop = createSpacer()
+      this.listBottom = createSpacer()
+      // where the template was, between headers and footers; before null is
+      // at the end
+      boundElement.insertBefore(this.listTop, insertionRef)
+      boundElement.insertBefore(this.listBottom, insertionRef)
     }
+    const { style } = boundElement as HTMLElement
     if (itemsPerRow > 1) {
-      this.boundElement.classList.add('tosi-virtual-grid')
-      const style = (this.boundElement as HTMLElement).style
+      boundElement.classList.add('tosi-virtual-grid')
       if (style != null) {
         style.setProperty('--tosi-columns', String(itemsPerRow))
         style.display = style.display || 'grid'
         style.gridTemplateColumns =
           style.gridTemplateColumns || `repeat(var(--tosi-columns), 1fr)`
       }
-      if (this.listTop != null && this.listBottom != null) {
-        this.listTop.style.gridColumn = `1 / -1`
-        this.listBottom.style.gridColumn = `1 / -1`
+      for (const spacer of [this.listTop, this.listBottom]) {
+        if (spacer != null) spacer.style.gridColumn = '1 / -1'
       }
     }
     // @ts-expect-error storing binding ref on element
@@ -1454,7 +1445,6 @@ export class ListBinding {
     // A variable-height list keeps its own rows in place; the browser's
     // scroll anchoring (Chromium, Firefox) would move scrollTop as well
     // when the top spacer changes, and the two fight.
-    const style = (boundElement as HTMLElement).style
     if (
       virtual.minHeight != null &&
       !_inWindow &&
@@ -1706,35 +1696,31 @@ export class ListBinding {
     }
     this.array = array
     this._followWindow()
+    const { boundElement, listTop, listBottom, options } = this
     if (
       array.length > NON_VIRTUAL_WARN_THRESHOLD &&
       !this._warnedNonVirtual &&
-      this.options.virtual == null &&
-      !this.options.nonVirtualReason
+      options.virtual == null &&
+      !options.nonVirtualReason
     ) {
       this._warnedNonVirtual = true
       if (settings.quiet !== true) {
-        console.warn(
-          nonVirtualWarning(this.boundElement, array, this.isNamespaced)
-        )
+        console.warn(nonVirtualWarning(boundElement, array, this.isNamespaced))
       }
     }
     if (!isSlice) this._filteredCache = undefined
 
-    const { hiddenProp, visibleProp } = this.options
+    const { hiddenProp, visibleProp } = options
     const arrayPath: string = tosiPath(array) as string
 
     const slice = this.visibleSlice()
     const isEmpty = slice.items.length === 0
-    this.boundElement.classList.toggle('-tosi-empty-list', isEmpty)
+    boundElement.classList.toggle('-tosi-empty-list', isEmpty)
     // the pre-1.10.9 name, kept until 2.0 so existing stylesheets keep working
-    this.boundElement.classList.toggle('-xin-empty-list', isEmpty)
+    boundElement.classList.toggle('-xin-empty-list', isEmpty)
     // Announce total item count to assistive tech for virtual lists
-    if (this.options.virtual != null) {
-      this.boundElement.setAttribute(
-        'aria-rowcount',
-        String(slice.items.length)
-      )
+    if (options.virtual != null) {
+      boundElement.setAttribute('aria-rowcount', String(slice.items.length))
     }
     const previousSlice = this._previousSlice
     const { firstItem, lastItem, topBuffer, bottomBuffer } = slice
@@ -1745,18 +1731,15 @@ export class ListBinding {
       previousSlice != null &&
       firstItem === previousSlice.firstItem &&
       lastItem === previousSlice.lastItem
-    if (
-      sliceUnchanged &&
-      slice.interpolation == null &&
-      topBuffer === previousSlice!.topBuffer &&
-      bottomBuffer === previousSlice!.bottomBuffer
-    ) {
-      return
-    }
-    // Variable-height mode: same rows; only the drift correction can apply
-    if (sliceUnchanged && slice.interpolation != null) {
-      this._layoutVariable(slice, null, false)
-      return
+    if (sliceUnchanged) {
+      // Variable-height mode: same rows; only the drift correction can apply
+      if (slice.interpolation != null)
+        return this._layoutVariable(slice, null, false)
+      if (
+        topBuffer === previousSlice!.topBuffer &&
+        bottomBuffer === previousSlice!.bottomBuffer
+      )
+        return
     }
     this._previousSlice = slice
 
@@ -1766,19 +1749,18 @@ export class ListBinding {
     // the browser clamps scrollTop the moment it does, before the top
     // spacer grows to make up for the rows removed above (this stalled
     // scrolling short of the end). _layoutVariable sets the real height.
-    if (anchor != null && this.listBottom != null && this._layout != null) {
+    if (anchor != null && listBottom != null && this._layout != null) {
       const { B, edges } = this._layout
       const V = slice.interpolation!.viewportHeight
-      this.listBottom.style.height =
-        String(B + edges[edges.length - 1] + V) + 'px'
+      listBottom.style.height = String(B + edges[edges.length - 1] + V) + 'px'
     }
 
     let removed = 0
     let moved = 0
     let created = 0
 
-    const { idPath } = this.options
-    const itemsPerRow = this.options.virtual?.itemsPerRow ?? 1
+    const { idPath } = options
+    const itemsPerRow = options.virtual?.itemsPerRow ?? 1
 
     // Build a set of visible ids for the removal phase
     let visibleIds: Set<string> | undefined
@@ -1786,48 +1768,49 @@ export class ListBinding {
       visibleIds = new Set()
       for (let i = firstItem; i <= lastItem; i++) {
         const item = slice.items[i]
-        if (item !== undefined) {
-          visibleIds.add(String(getItemId(item, idPath)))
+        if (item === undefined) continue
+        const id = getItemId(item, idPath)
+        // duplicate idPath values silently collapse to one row (both items
+        // map to the same element group) — warn once rather than lose data
+        // without a trace
+        if (visibleIds.has(id) && !warnedDuplicateListId) {
+          warnedDuplicateListId = true
+          console.error(
+            `tosijs list binding: duplicate idPath value "${id}" (idPath: "${idPath}"). ` +
+              'id-path values must be unique — items sharing an id collapse to a single ' +
+              'row and updates target the wrong item. Warned once per session.'
+          )
         }
+        visibleIds.add(id)
       }
     }
 
-    // Track which items we've already processed for removal (avoids
-    // removing the same group multiple times when itemsPerRow > 1)
-    const removedProxies = new Set()
-    for (const element of Array.from(this.boundElement.children)) {
-      if (element === this.listTop || element === this.listBottom) {
-        continue
-      }
+    for (const element of Array.from(boundElement.children)) {
       // @ts-expect-error if it's there it's there
       const proxy = element[LIST_INSTANCE_REF]
       if (proxy == null) {
-        // Static content (e.g. pinned header rows) — leave it alone
+        // Static content (e.g. pinned header rows, the spacers): leave it
         continue
       } else if (proxy === true) {
         // Scalar list item — no identity tracking, always remove and rebuild
         element.remove()
         removed++
       } else {
-        if (removedProxies.has(proxy)) continue
+        // already gone, with the rest of its group (itemsPerRow > 1)
+        if (element.parentNode == null) continue
         let shouldRemove: boolean
         if (idPath != null) {
-          shouldRemove = !visibleIds!.has(String(getItemId(proxy, idPath)))
+          shouldRemove = !visibleIds!.has(getItemId(proxy, idPath))
         } else {
           const idx = slice.items.indexOf(proxy)
           shouldRemove = idx < firstItem || idx > lastItem
         }
         if (shouldRemove) {
-          removedProxies.add(proxy)
-          const group = this.itemToElement.get(proxy)
-          if (group != null) {
-            for (const el of group) el.remove()
-          } else {
-            element.remove()
-          }
+          for (const el of this.itemToElement.get(proxy) ?? [element])
+            el.remove()
           this.itemToElement.delete(proxy)
           if (idPath != null) {
-            this.idToElement.delete(String(getItemId(proxy, idPath)))
+            this.idToElement.delete(getItemId(proxy, idPath))
           }
           removed++
         }
@@ -1835,78 +1818,41 @@ export class ListBinding {
     }
 
     // (variable-height spacers are set by _layoutVariable, after measuring)
-    if (
-      this.listTop != null &&
-      this.listBottom != null &&
-      slice.interpolation == null
-    ) {
-      this.listTop.style.height = String(topBuffer) + 'px'
-      this.listBottom.style.height = String(bottomBuffer) + 'px'
+    if (listTop != null && listBottom != null && slice.interpolation == null) {
+      listTop.style.height = String(topBuffer) + 'px'
+      listBottom.style.height = String(bottomBuffer) + 'px'
     }
 
     // build a complete new set of elements in the right order
     const elements: Element[] = []
-    const seenIds = idPath != null ? new Set<string>() : null
     for (let i = firstItem; i <= lastItem; i++) {
       const item = slice.items[i]
       if (item === undefined) {
         continue
       }
-      if (seenIds != null && idPath != null) {
-        // duplicate idPath values silently collapse to one row (both items
-        // map to the same element group) — warn once rather than lose data
-        // without a trace
-        const id = String(getItemId(item, idPath))
-        if (seenIds.has(id)) {
-          if (!warnedDuplicateListId) {
-            warnedDuplicateListId = true
-            console.error(
-              `tosijs list binding: duplicate idPath value "${id}" (idPath: "${idPath}"). ` +
-                'id-path values must be unique — items sharing an id collapse to a single ' +
-                'row and updates target the wrong item. Warned once per session.'
-            )
-          }
-        } else {
-          seenIds.add(id)
-        }
-      }
+      const id = idPath != null ? getItemId(item, idPath) : ''
       const rawItem = tosiValue(item)
       const isObj = typeof rawItem === 'object' && rawItem !== null
       let group = isObj ? this.itemToElement.get(rawItem) : undefined
-      // When WeakMap misses (new object ref) but idPath matches an
-      // existing element group, reuse it and augment the WeakMap
-      if (group == null && idPath != null) {
-        const id = String(getItemId(item, idPath))
-        group = this.idToElement.get(id)
-        if (group != null && isObj) {
-          this.itemToElement.set(rawItem, group)
-          for (const el of group) {
-            // @ts-expect-error storing binding ref on element
-            el[LIST_INSTANCE_REF] = rawItem
-          }
-        }
-      }
       if (group == null) {
-        created++
-        group = this.templates.map(
-          (tmpl) => cloneWithBindings(tmpl) as HTMLElement
-        )
-        if (isObj) {
-          this.itemToElement.set(rawItem, group)
-        }
-        // Always mark list-created elements so the removal phase can
-        // distinguish them from static content (e.g. pinned header rows)
+        // a new object under an id that has a row already takes the row over
+        const kept = idPath != null ? this.idToElement.get(id) : undefined
+        group =
+          kept ??
+          this.templates.map((tmpl) => cloneWithBindings(tmpl) as HTMLElement)
+        if (isObj) this.itemToElement.set(rawItem, group)
         for (const el of group) {
+          // Always mark list-created elements so the removal phase can
+          // distinguish them from static content (e.g. pinned header rows)
           // @ts-expect-error storing binding ref on element
           el[LIST_INSTANCE_REF] = isObj ? rawItem : true
+          if (kept == null) boundElement.insertBefore(el, listBottom)
         }
-        for (const el of group)
-          this.boundElement.insertBefore(el, this.listBottom)
-        if (idPath != null) {
-          const idValue = getItemId(item, idPath) as string
-          const itemPath = `${arrayPath}[${idPath}=${idValue}]`
+        if (kept == null) created++
+        if (kept == null && idPath != null) {
+          const itemPath = `${arrayPath}[${idPath}=${id}]`
           for (const el of group) updateRelativeBindings(el, itemPath)
-          this.idToElement.set(String(idValue), group)
+          this.idToElement.set(id, group)
         }
       }
       // With no idPath a row's bindings name its INDEX (`list[2].n`), and a
@@ -1926,21 +1872,13 @@ export class ListBinding {
         }
       }
       // Update ARIA attributes for virtual lists
-      if (this.options.virtual != null) {
-        const rowIndex = String(i + 1)
-        if (itemsPerRow > 1) {
-          for (let col = 0; col < group.length; col++) {
-            const el = group[col]
-            el.setAttribute('role', 'gridcell')
-            el.setAttribute('aria-rowindex', rowIndex)
-            el.setAttribute('aria-colindex', String(col + 1))
-          }
-        } else {
-          for (const el of group) {
-            el.setAttribute('role', 'listitem')
-            el.setAttribute('aria-rowindex', rowIndex)
-          }
-        }
+      if (options.virtual != null) {
+        const grid = itemsPerRow > 1
+        group.forEach((el, col) => {
+          el.setAttribute('role', grid ? 'gridcell' : 'listitem')
+          el.setAttribute('aria-rowindex', String(i + 1))
+          if (grid) el.setAttribute('aria-colindex', String(col + 1))
+        })
       }
       elements.push(...group)
     }
@@ -1954,13 +1892,13 @@ export class ListBinding {
     // (namespaced) case listTop is null (no <template>/padding elements), and
     // the null anchor remains correct. (HTML-table list containers are not
     // supported.)
-    let insertionPoint: Element | null = this.listTop
+    let insertionPoint: Element | null = listTop
     for (const element of elements) {
       if (element.previousElementSibling !== insertionPoint) {
         moved++
-        this.boundElement.insertBefore(
+        boundElement.insertBefore(
           element,
-          insertionPoint?.nextElementSibling ?? this.listBottom
+          insertionPoint?.nextElementSibling ?? listBottom
         )
       }
       insertionPoint = element
@@ -2006,8 +1944,7 @@ export class ListBinding {
     // match by item, not by index: after a splice or unshift above, the row
     // at the same index is a different item
     const { idPath } = this.options
-    const key = (item: any) =>
-      idPath != null ? String(getItemId(item, idPath)) : item
+    const key = (item: any) => (idPath != null ? getItemId(item, idPath) : item)
     const keep = new Set<any>()
     for (let i = slice.firstItem; i <= slice.lastItem; i++) {
       const item = slice.items[i]
@@ -2146,11 +2083,14 @@ export class ListBinding {
   }
 
   /**
-   * Where a row starts, in the list's scroll coordinates, and its height:
-   * measured if it is built, estimated from the current layout if not.
-   * Variable-height mode only (scrollListItemIntoView).
+   * Where a row starts, in the list's scroll coordinates, and its height, for
+   * scrollListItemIntoView. Exact for fixed heights; for variable ones,
+   * measured if the row is built and estimated from the current layout if not,
+   * and `built` is false.
    */
   _rowPosition(row: number): { top: number; height: number; built: boolean } {
+    const { height, minHeight } = this.options.virtual!
+    if (minHeight == null) return { top: row * height, height, built: true }
     const estimate = this._rowEstimate()
     const L = this._layout
     if (L == null)
@@ -2182,8 +2122,8 @@ export const getListBinding = (
 ): ListBinding | undefined => {
   let listBinding = boundElement[LIST_BINDING_REF]
   if (value && listBinding === undefined) {
+    // which stores itself on the element
     listBinding = new ListBinding(boundElement, value, options)
-    boundElement[LIST_BINDING_REF] = listBinding
   }
   return listBinding
 }
@@ -2192,10 +2132,8 @@ export const getListBinding = (
 // in xin.ts needs it too, and had a copy
 export { getListInstance }
 
-export const getListItem = (element: Element): any => {
-  const instance = getListInstance(element)
-  return instance ? instance.item : undefined
-}
+export const getListItem = (element: Element): any =>
+  getListInstance(element)?.item
 
 export const deleteListItem = (element: Element): boolean => {
   const instance = getListInstance(element)
@@ -2262,13 +2200,7 @@ export const scrollListItemIntoView = (
     const { height: viewportHeight, columns } = binding._viewport()
     const itemRow = Math.floor(index / columns)
 
-    // where the row is: exact for fixed heights; for variable heights,
-    // measured if it is built and estimated if not
-    const variable = virtual.minHeight != null
-    const place = () =>
-      variable
-        ? binding._rowPosition(itemRow)
-        : { top: itemRow * virtual.height, height: virtual.height, built: true }
+    const place = () => binding._rowPosition(itemRow)
     // the scroll position that shows the row as asked; null if already shown
     const target = (): number | null => {
       const { top, height } = place()
@@ -2303,7 +2235,7 @@ export const scrollListItemIntoView = (
     // rebuilds the list all the way there, so the estimate goes stale before
     // it arrives (#1999 landed on #1887). Go there instantly, let the list
     // build and measure the row, then scroll to where it really is.
-    for (let i = 0; i < 3 && variable && !place().built; i++) {
+    for (let i = 0; i < 3 && !place().built; i++) {
       const estimate = target()
       if (estimate == null) break
       scroll(estimate, 'instant')

@@ -881,7 +881,9 @@ When ending a work session, work is **not** complete until `git push` succeeds
 **on a branch that has a remote**. Follow this workflow:
 
 1. **File remaining work** — add follow-ups to the virta board (see *Issue Tracking*).
-2. **Run quality gates** (if code changed) — `bun test`, linters, `bun run build`. If the
+2. **Run quality gates** (if code changed) — linters, `bun run build`, then `bun test`, in
+   that order: the tests that read `dist/` skip themselves inside a build, which has just
+   cleared it, so only a run after it asks them (CI does; #4242 went red there). If the
    change touches DOM/binding behavior, also `bun run test:browser` (the browser lane is
    not part of `bun run build`).
 3. **Push to remote** — this step is mandatory:

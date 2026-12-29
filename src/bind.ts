@@ -353,6 +353,7 @@ import {
   LIST_BINDING_REF,
   BOUND_CLASS,
   BOUND_SELECTOR,
+  boundElementsIn,
   XIN_PATH,
   XIN_VALUE,
   isTake,
@@ -453,21 +454,11 @@ function reportBindingError(
  * wiring (there is a ```test doc fence for that).
  */
 export function hydrateInsertedSubtree(node: Element): void {
-  // getElementsByClassName (class-bucket index) over querySelectorAll
-  // (whole-tree walk): same descendant set, measured faster; snapshot to
-  // an array because touchElement → toDOM may mutate the DOM mid-scan.
-  const inserted = Array.from(node.getElementsByClassName(BOUND_CLASS))
-  // DESCENDANTS ONLY — so an inserted node that is ITSELF bound was never
-  // hydrated. The same-tick bind()-then-append() case is rescued by the async
-  // touch drain, which is why nothing caught this; the trigger is a node bound
-  // while DETACHED and inserted later (a cached dialog, a re-attached view),
-  // which renders empty. list-binding.ts's updateRelativeBindings already
-  // carried this exact fix and comment — classList.contains, not matches():
-  // no selector to parse.
-  if (node.classList.contains(BOUND_CLASS)) {
-    inserted.unshift(node)
-  }
-  inserted.forEach((element) => {
+  // The node ITSELF too: one bound while DETACHED and inserted later (a cached
+  // dialog, a re-attached view) rendered empty when this asked only about its
+  // descendants, and the same-tick bind()-then-append() case, rescued by the
+  // async touch drain, hid it.
+  boundElementsIn(node).forEach((element) => {
     // same isolation as the dispatch loop above: a newly-inserted subtree must
     // hydrate every bound element even if one throws
     try {

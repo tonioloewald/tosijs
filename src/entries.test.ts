@@ -354,13 +354,16 @@ describe('entry points', () => {
    *
    * 1 kB is the slack `bin/bundles.ts` already specifies for the shipped
    * bundles.
+   *
+   * `bun run build` asks it too, of what it has just built. It has cleared
+   * dist/ by the time it runs this suite, so this skips itself there: a build
+   * passed three times over a breach that then failed in CI (#4242).
    */
   test.skipIf(!existsSync('dist/module.js'))(
     'no budget passes by a hair — every bundle keeps real headroom',
     async () => {
-      const { BUNDLES } = await import('../bin/bundles')
+      const { BUNDLES, MIN_HEADROOM } = await import('../bin/bundles')
       const { gzipSync } = await import('node:zlib')
-      const MIN_HEADROOM = 1024
       const tight: string[] = []
       for (const { naming, budget } of BUNDLES as any[]) {
         if (!existsSync(`dist/${naming}`)) continue

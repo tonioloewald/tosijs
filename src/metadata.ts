@@ -110,6 +110,18 @@ export const BOUND_CLASS = '-tosi-data'
 /** CSS selector form of {@link BOUND_CLASS} (`.-tosi-data`). */
 export const BOUND_SELECTOR = `.${BOUND_CLASS}`
 
+/**
+ * Every bound element in a subtree, `root` included if it is bound: a row whose
+ * own element carries the binding, a node bound while detached and inserted
+ * later. A snapshot, so a caller may change the DOM as it goes.
+ */
+export const boundElementsIn = (root: Element): Element[] => {
+  const bound = Array.from(root.getElementsByClassName(BOUND_CLASS))
+  // that covers descendants only (contains, not matches(): no selector to parse)
+  if (root.classList.contains(BOUND_CLASS)) bound.unshift(root)
+  return bound
+}
+
 export const XIN_PATH = Symbol.for('xin-path')
 export const XIN_VALUE = Symbol.for('xin-value')
 export const XIN_OBSERVE = 'xinObserve'

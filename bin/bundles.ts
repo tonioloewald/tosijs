@@ -36,6 +36,9 @@ export interface BundleSpec {
   target?: 'node'
 }
 
+/** What every budget keeps free. A full build and entries.test.ts enforce it. */
+export const MIN_HEADROOM = 1024
+
 /*
  * BUDGETS RAISED 2026-09-02, deliberately, in the commit that caused the
  * growth — the gate's own instruction. Every bundle grew 215–610 gz bytes

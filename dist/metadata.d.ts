@@ -10,6 +10,12 @@ import { TosiObject, TosiBinding, TosiEventHandler, TakeDescriptor, Unboxed } fr
 export declare const BOUND_CLASS = "-tosi-data";
 /** CSS selector form of {@link BOUND_CLASS} (`.-tosi-data`). */
 export declare const BOUND_SELECTOR = ".-tosi-data";
+/**
+ * Every bound element in a subtree, `root` included if it is bound: a row whose
+ * own element carries the binding, a node bound while detached and inserted
+ * later. A snapshot, so a caller may change the DOM as it goes.
+ */
+export declare const boundElementsIn: (root: Element) => Element[];
 export declare const XIN_PATH: unique symbol;
 export declare const XIN_VALUE: unique symbol;
 export declare const XIN_OBSERVE = "xinObserve";

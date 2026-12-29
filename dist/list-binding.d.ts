@@ -54,9 +54,10 @@ export declare class ListBinding {
     private _findAnchor;
     private _layoutVariable;
     /**
-     * Where a row starts, in the list's scroll coordinates, and its height:
-     * measured if it is built, estimated from the current layout if not.
-     * Variable-height mode only (scrollListItemIntoView).
+     * Where a row starts, in the list's scroll coordinates, and its height, for
+     * scrollListItemIntoView. Exact for fixed heights; for variable ones,
+     * measured if the row is built and estimated from the current layout if not,
+     * and `built` is false.
      */
     _rowPosition(row: number): {
         top: number;

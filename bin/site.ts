@@ -18,6 +18,7 @@ import {
   RETIRED_SOURCE,
   sourceFingerprint,
   FINGERPRINT_PATH,
+  MIN_HEADROOM,
 } from './bundles'
 import siteConfig from '../tosijs-site.config'
 import { buildSite, devServer, restampSite } from 'tosijs-ui/site'
@@ -546,6 +547,15 @@ async function buildLibrary(full = true) {
         `${file} is ${bytes} gzipped, over its ${budget} budget. Either the ` +
           'growth is worth it (raise the budget deliberately, in the same ' +
           'commit) or it is not.'
+      )
+    }
+    // the same question entries.test.ts asks, which skips itself in this
+    // build because dist/ is empty when the suite runs. A dev run may be tight
+    if (full && budget - bytes < MIN_HEADROOM) {
+      throw new Error(
+        `${file} has ${budget - bytes} bytes to spare under its ${budget} ` +
+          `budget; each keeps ${MIN_HEADROOM}. Look for duplication in what ` +
+          'grew, then ask the owner before raising the budget.'
       )
     }
   }
