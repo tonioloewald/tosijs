@@ -402,9 +402,9 @@ rounds of narrowing, because every probe reproduces it. Verified 2026-09-01.
   language (case mapping, #4239) is emulated in the unit suite by overriding
   the `toLocale*` string methods (`src/string-case.test.ts`) and asked of real
   engines in `tests/locale-case.pw.ts`, which sets `locale: 'tr-TR'`.
-  Playwright's locale changes case mapping in Firefox and WebKit and NOT in
-  Chromium (nor does launching it with `--lang`), so that spec skips on
-  Chromium rather than pass over nothing.
+  Playwright's locale changes case mapping in Firefox and WebKit, and in
+  Chromium only since Playwright 1.66 (2026-12-29); where it doesn't, that spec
+  skips rather than pass over nothing.
 - **`bindText` sets `textContent`, which DESTROYS appended children.** A
   fixture like `div({ bindText: x }, input({ type: 'hidden' }))` contains
   nothing by the time anything inspects it, so a containment test written this
