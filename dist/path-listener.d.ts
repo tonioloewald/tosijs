@@ -58,3 +58,4 @@ export declare const touch: (touchable: TosiTouchableType) => void;
 export declare const observe: (test: string | RegExp | PathTestFunction, callback: ObserverCallbackFunction) => Listener;
 export declare const stopFunction: (listener: Listener) => (() => void);
 export declare const unobserve: (listener: Listener | (() => void)) => void;
+export declare const removeListener: (listener: Listener) => boolean;

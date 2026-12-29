@@ -437,8 +437,9 @@ export const unobserve = (listener: Listener | (() => void)): void => {
 // Remove a listener if it is still registered. unobserve() throws when it is
 // not, so the drain in update(), retiring observers that asked to go
 // (#5388), checked `listeners.includes()` before each unobserve: two scans
-// for one removal, written out twice.
-const removeListener = (listener: Listener): boolean => {
+// for one removal, written out twice. The agent surface asks it too: a
+// subscription may have retired itself, which is not an error there (#4252).
+export const removeListener = (listener: Listener): boolean => {
   const index = listeners.indexOf(listener)
   if (index > -1) listeners.splice(index, 1)
   return index > -1

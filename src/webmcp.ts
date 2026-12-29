@@ -369,11 +369,11 @@ export const webmcpAdapter = (
 
   const tools = webmcpTools(agent, options)
   const namespace = `${toolName(options.prefix ?? 'tosi')}_`
-  const undo: Array<() => void> = []
+  const undo: Array<[name: string, withdraw: () => void]> = []
+  const held = hostRegistrations(mc)
   /** names the host is holding FOR US — the receipt must not claim more */
   const registered: string[] = []
   if (typeof mc.registerTool === 'function') {
-    const held = hostRegistrations(mc)
     const publishing = new Set(tools.map((tool) => tool.name))
     // NARROWING IS REVOCATION. Re-enabling with a tighter posture (dropping
     // tosi_write, or reads via the read gate) left the previous
@@ -439,15 +439,15 @@ export const webmcpAdapter = (
           refused(error)
         })
         if (handle != null && typeof handle.unregister === 'function') {
-          undo.push(() => handle.unregister())
+          undo.push([tool.name, () => handle.unregister()])
         } else if (canUnregister) {
-          undo.push(() => mc.unregisterTool(tool.name))
+          undo.push([tool.name, () => mc.unregisterTool(tool.name)])
         } else if (
           controller != null &&
           // a promise tied to the signal IS the host honouring it; no probe
           (isThenable(handle) || supportsAbortSignal(mc))
         ) {
-          undo.push(() => controller.abort())
+          undo.push([tool.name, () => controller.abort()])
         } else {
           held.ours.add(tool.name) // no way back: remember it's registered
         }
@@ -464,7 +464,7 @@ export const webmcpAdapter = (
     // the batch call has no per-tool result: it replaces the context
     // wholesale, so the set IS the receipt
     for (const tool of tools) registered.push(tool.name)
-    undo.push(() => mc.provideContext({ tools: [] }))
+    undo.push(['every tool', () => mc.provideContext({ tools: [] })])
   } else {
     return undefined
   }
@@ -495,8 +495,21 @@ export const webmcpAdapter = (
     // foreign. Revocation happens where the new posture is known — the
     // narrowing pass above — not on the way out.
     unregister: () => {
-      for (const fn of undo) fn()
-      undo.length = 0
+      // each on its own: one the host won't take back must not keep the
+      // others registered, or stop disable() part-way (#4252)
+      for (const [name, withdraw] of undo.splice(0)) {
+        try {
+          withdraw()
+        } catch (error) {
+          held.ours.add(name) // still there: the next surface takes it over
+          console.error(
+            `tosijs webmcp: the host would not unregister "${name}", so it ` +
+              'may still list it. It is late-bound: a call reaches the ' +
+              'current surface, and is refused when there is none.',
+            error
+          )
+        }
+      }
     },
   }
 }

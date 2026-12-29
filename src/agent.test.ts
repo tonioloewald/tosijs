@@ -8,7 +8,7 @@ import {
 } from './agent'
 import { tosi } from './xin-proxy'
 import { xin } from './xin'
-import { updates } from './path-listener'
+import { updates, listeners, OBSERVER_SHOULD_BE_REMOVED } from './path-listener'
 import { elements } from './elements'
 import { bind, on } from './bind'
 import { bindings } from './bindings'
@@ -2431,6 +2431,44 @@ describe('disable() revokes the capability, not just the global', () => {
     const agent = enableAgentInterface({ quiet: true, expose: 'all' })
     agent.disable()
     expect(() => agent.disable()).not.toThrow()
+  })
+
+  // A subscriber that retired itself was still on disable()'s list, and
+  // letting go of it threw, with the latch already set: the subscribers after
+  // it kept running, the global stayed, and nothing could finish the job (#4252)
+  test('it finishes when a subscriber has retired itself', async () => {
+    tosi({ retired: { a: 1, b: 1 } })
+    await updates()
+    const before = listeners.length
+    const agent = enableAgentInterface({
+      global: 'retiredAgent',
+      expose: 'all',
+      quiet: true,
+    })
+    let heard = 0
+    const offA = agent.observe('retired.a', () => OBSERVER_SHOULD_BE_REMOVED)
+    const offB = agent.observe('retired.b', () => heard++)
+    const waiting = agent.when('retired.b', () => false)
+    waiting.catch(() => {})
+    agent.write('retired.a', 2)
+    await updates()
+    expect(offA).not.toThrow() // the app's own cleanup, after the fact
+
+    const offAgain = agent.observe(
+      'retired.a',
+      () => OBSERVER_SHOULD_BE_REMOVED
+    )
+    agent.write('retired.a', 3)
+    await updates()
+    expect(() => agent.disable()).not.toThrow()
+    expect(listeners.length).toBe(before)
+    expect((globalThis as any).retiredAgent).toBeUndefined()
+    await expect(waiting).rejects.toThrow('disabled')
+    xin.retired.b = 2
+    await updates()
+    expect(heard).toBe(0)
+    expect(offAgain).not.toThrow()
+    expect(offB).not.toThrow()
   })
 })
 

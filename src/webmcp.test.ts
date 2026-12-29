@@ -221,6 +221,47 @@ describe('enableAgentInterface — one call, whole surface', () => {
     current = undefined
   })
 
+  test('a host that refuses to unregister one tool still loses the rest, and disable() finishes (#4252)', () => {
+    tosi({ mcpRefuse: { go() {} } })
+    const held = new Set<string>()
+    const host = {
+      registerTool(tool: any) {
+        if (held.has(tool.name)) throw new Error('duplicate')
+        held.add(tool.name)
+      },
+      unregisterTool(name: string) {
+        if (name === 'tosi_read') throw new Error('not now')
+        held.delete(name)
+      },
+    }
+    const said: string[] = []
+    const { error } = console
+    console.error = (...args: any[]) => said.push(args.join(' '))
+    try {
+      const agent = enableAgentInterface({
+        global: 'refusingHost',
+        expose: 'all',
+        webmcp: { modelContext: host },
+      })
+      expect(held.size).toBeGreaterThan(3)
+      expect(() => agent.disable()).not.toThrow()
+    } finally {
+      console.error = error
+    }
+    expect([...held]).toEqual(['tosi_read'])
+    expect((globalThis as any).refusingHost).toBeUndefined()
+    // the next surface takes the tool over, and does not register it again
+    current = enableAgentInterface({
+      global: false,
+      expose: 'all',
+      webmcp: { modelContext: host },
+    })
+    expect(current.webmcp!.tools).toContain('tosi_read')
+    expect(said.length).toBe(1)
+    expect(said[0]).toContain('tosi_read')
+    expect(said[0]).toContain('not now')
+  })
+
   test('webmcp: false keeps the surface off a detectable host; default finds it', () => {
     tosi({ mcpOptOut: { x: 1 } })
     const registered: string[] = []

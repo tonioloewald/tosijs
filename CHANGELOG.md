@@ -140,6 +140,12 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
 - **A `contenteditable` region whose value is withheld says
   `valueWithheld`**, as a form control does, instead of leaving `value` out
   (#5447).
+- **`agent.disable()` always finishes.** If a subscriber had retired itself by
+  returning `OBSERVER_SHOULD_BE_REMOVED`, `disable()` threw part-way: the
+  subscribers after it kept running, `globalThis.tosiAgent` stayed, and calling
+  it again did nothing. A WebMCP host that threw while unregistering a tool
+  stopped it the same way; the other tools are unregistered now, and the one it
+  kept is named in a `console.error` (#4252).
 - **`describe()` lists the map in document order.** It was four walks over
   the page (bound elements, then handlers, then editable regions, then links)
   and listed by walk; it is one now (#5447).

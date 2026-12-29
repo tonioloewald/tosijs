@@ -221,7 +221,7 @@ import { version } from './version'
 import { settings } from './settings'
 import {
   observe,
-  unobserve,
+  removeListener,
   extendsPath,
   overlapsPath,
   Listener,
@@ -1647,6 +1647,15 @@ export function enableAgentInterface(
     }
   )
   const subscriptions = new Set<Listener>()
+  // Let go of one, however it stands: it may have retired itself
+  // (OBSERVER_SHOULD_BE_REMOVED), or disable() may have been first, and an app
+  // may call its own cleanup after either. unobserve() throws on a listener it
+  // no longer has, so four callers each guarded against part of that, and
+  // disable() against none of it (#4252).
+  const release = (listener: Listener): void => {
+    subscriptions.delete(listener)
+    removeListener(listener)
+  }
 
   const read = (pathRef: AgentPathRef): any => {
     assertLive('read')
@@ -2162,20 +2171,7 @@ export function enableAgentInterface(
       if (!pattern) assertScope(path)
       const listener = observe(path, callback)
       subscriptions.add(listener)
-      let off = false
-      return () => {
-        if (off) return // idempotent: unobserve throws on a stranger
-        off = true
-        // ONLY UNOBSERVE WHAT IS STILL OURS. disable() unobserves every
-        // subscription and clears the set, but this closure still holds the
-        // listener — so an app following the documented reconfigure flow
-        // ("enableAgentInterface auto-disables the previous surface, then the
-        // app calls its own cleanup") threw 'unobserve failed, listener not
-        // found' on the first off() and skipped every teardown line after it.
-        // Same defect class disable()'s own comment says was fixed for
-        // double-disable.
-        if (subscriptions.delete(listener)) unobserve(listener)
-      }
+      return () => release(listener)
     },
 
     call(actionRef: AgentPathRef, ...args: any[]): any {
@@ -2262,7 +2258,7 @@ export function enableAgentInterface(
         settled: boolean,
         pending?: AgentSettled['pending']
       ): AgentSettled => {
-        if (subscriptions.delete(listener)) unobserve(listener)
+        release(listener)
         const waitedMs = Date.now() - start
         record({
           seq: ++seq,
@@ -2287,7 +2283,7 @@ export function enableAgentInterface(
       return (async () => {
         for (;;) {
           if (disabled) {
-            if (subscriptions.delete(listener)) unobserve(listener)
+            release(listener)
             throw refuse(
               'revoked',
               'agent interface: settled() refused — this surface was disabled while waiting.'
@@ -2364,8 +2360,7 @@ export function enableAgentInterface(
         pendingWhens.add(pending)
         const settle = (fn: () => void) => {
           pendingWhens.delete(pending)
-          subscriptions.delete(listener)
-          unobserve(listener)
+          release(listener)
           fn()
         }
         const listener = observe(path, () => {
@@ -2430,19 +2425,17 @@ export function enableAgentInterface(
     version: surfaceVersion,
 
     disable(): void {
-      // IDEMPOTENT. A second disable() used to throw out of unobserve —
-      // after already unregistering WebMCP, so subscriptions, pending
-      // when()s and the global were left behind. The documented reconfigure
-      // flow (enableAgentInterface auto-disables the previous surface, then
-      // the app calls its own cleanup) hit this every time.
+      // IDEMPOTENT, and nothing below may throw: the latch is set first, so
+      // whatever a throw left behind stayed for good. The documented
+      // reconfigure flow (enableAgentInterface auto-disables the previous
+      // surface, then the app calls its own cleanup) calls it twice.
       if (disabled) return
       disabled = true
       webmcpRegistration?.unregister()
       webmcpRegistration = undefined
       delete surface.webmcp
-      unobserve(ledgerListener)
-      for (const listener of subscriptions) unobserve(listener)
-      subscriptions.clear()
+      removeListener(ledgerListener)
+      subscriptions.forEach(release)
       for (const pending of pendingWhens) {
         pending.reject(new Error('agent interface disabled'))
       }
