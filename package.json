@@ -94,7 +94,7 @@
     "@types/node": "^20.19.43",
     "@types/react": "^19.3.4",
     "bun-types": "^1.5.0",
-    "chokidar": "^4.0.3",
+    "chokidar": "^6.0.1",
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
     "haltija": "^1.13.4",
