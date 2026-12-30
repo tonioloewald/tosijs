@@ -34,13 +34,13 @@
   <meta property="og:description" content="tosijs/eslint finds the places where a box is used as if it were its value: if (app.flag), app.name === &#39;Ada&#39;, app.nick ?? &#39;none&#39;. An ESLint rule, and the same check as a function." />
   <meta property="og:url" content="https://tosijs.net/eslint/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"tosijs/eslint (box check)","description":"tosijs/eslint finds the places where a box is used as if it were its value: if (app.flag), app.name === 'Ada', app.nick ?? 'none'. An ESLint rule, and the same check as a function.","url":"https://tosijs.net/eslint/","inLanguage":"en","dateModified":"2026-12-30T17:09:45+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"tosijs/eslint (box check)","description":"tosijs/eslint finds the places where a box is used as if it were its value: if (app.flag), app.name === 'Ada', app.nick ?? 'none'. An ESLint rule, and the same check as a function.","url":"https://tosijs.net/eslint/","inLanguage":"en","dateModified":"2026-12-30T17:12:19.310Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Entry Points","item":"https://tosijs.net/entry-points/"},{"@type":"ListItem","position":2,"name":"tosijs/eslint (box check)","item":"https://tosijs.net/eslint/"}]}</script>
   <link rel="icon" href="../favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="../docs.json?v=2ff63bcb4e59" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="../docs.json?v=6ec956668f3c" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="eslint.md">
 <h1 id="tosijseslint-box-check">tosijs/eslint (box check)</h1>
 <!--{ "parent": "entry-points", "order": 3, "description": "tosijs/eslint finds the places where a box is used as if it were its value: if (app.flag), app.name === 'Ada', app.nick ?? 'none'. An ESLint rule, and the same check as a function." }-->
@@ -60,9 +60,12 @@ finds these and says what to write instead:</p>
 rows. <code>.value</code> there shows what the state was at that moment, for good. So
 inside an element creator the message gives you a
 <a href="/xin/#proxytosiastransformation">binding</a> instead:</p>
-<pre><code>li({ class: item.done ? &#39;done&#39; : &#39;todo&#39; })                             // wrong
-li({ class: item.done.value ? &#39;done&#39; : &#39;todo&#39; })                       // wrong: read once
-li({ class: item.done.tosi.as((value) =&gt; (value ? &#39;done&#39; : &#39;todo&#39;)) }) // follows each row
+<pre><code>// wrong: a box is always truthy
+li({ class: item.done ? &#39;done&#39; : &#39;todo&#39; })
+// wrong: read once, for all the rows
+li({ class: item.done.value ? &#39;done&#39; : &#39;todo&#39; })
+// right: each row follows its own item
+li({ class: item.done.tosi.as((value) =&gt; (value ? &#39;done&#39; : &#39;todo&#39;)) })
 </code></pre>
 <p>If the answer depends on two boxes, name both:
 <code>item.done.tosi.as(app.mode, (done, mode) =&gt; …)</code>. In an event handler

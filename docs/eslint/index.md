@@ -22,9 +22,12 @@ inside an element creator the message gives you a
 [binding](/xin/#proxytosiastransformation) instead:
 
 ```
-li({ class: item.done ? 'done' : 'todo' })                             // wrong
-li({ class: item.done.value ? 'done' : 'todo' })                       // wrong: read once
-li({ class: item.done.tosi.as((value) => (value ? 'done' : 'todo')) }) // follows each row
+// wrong: a box is always truthy
+li({ class: item.done ? 'done' : 'todo' })
+// wrong: read once, for all the rows
+li({ class: item.done.value ? 'done' : 'todo' })
+// right: each row follows its own item
+li({ class: item.done.tosi.as((value) => (value ? 'done' : 'todo')) })
 ```
 
 If the answer depends on two boxes, name both:
