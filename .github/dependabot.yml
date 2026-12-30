@@ -15,6 +15,12 @@ updates:
       # pinned: a bump of either is checked by hand (CLAUDE.md, Build System)
       - dependency-name: tosijs-ui
       - dependency-name: tosijs-floorplan
+      # nothing here imports these: tosijs-ui's doc system does, so they move
+      # when its peer range and its own copy do, with the tosijs-ui bump.
+      # A green CI run says nothing about chokidar, which only a watching dev
+      # server loads (board #4981)
+      - dependency-name: chokidar
+      - dependency-name: marked
     groups:
       # a major arrives as its own PR, because each is a decision
       dev-dependencies:
