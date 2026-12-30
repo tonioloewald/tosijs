@@ -4,7 +4,7 @@
 // suppress a share broadcast.
 import { deleteByPath, getByPath, pathParts, setByPath } from './by-path'
 import { registry } from './registry'
-import { nearestDescriptor, tosiPath } from './metadata'
+import { tosiPath } from './metadata'
 import { touch, updates, extendsPath, idPathTouchesFor } from './path-listener'
 
 export const findRoot = (
@@ -30,41 +30,46 @@ export const rootPath = (proxy: any, caller: string): string => {
 // stayed on this side as a key holding undefined. Two things look the same: a
 // row, which is set (removing one sends its list, see deleteProperty in
 // xin.ts), and a computed property, which sends what it returns when it is
-// touched. That one is left alone: deleting it took the getter with it
-const applyValue = (path: string, value: any): void => {
+// touched. That one is left alone: deleting it took the getter with it.
+// False when there was nothing to delete, so nothing to announce: a delete
+// passed round for good between share() and sync(), and a path that names
+// nothing (`x.__proto__`) reached every observer
+const applyValue = (path: string, value: any): boolean => {
   const holder = value === undefined ? pathParts(path) : []
   const keys = holder.at(-1)
   // the last key, which leaves the path to what holds it. A row has none
   const key = Array.isArray(keys) ? keys.pop() : undefined
-  if (key === undefined) setByPath(registry, path, value)
-  else if (nearestDescriptor(getByPath(registry, holder), key)?.writable)
-    deleteByPath(registry, path)
+  if (key === undefined) {
+    setByPath(registry, path, value)
+    return true
+  }
+  // its OWN property: `__proto__` is an inherited accessor, and deleteByPath
+  // is what refuses it. (Object() because what holds it may be missing)
+  const own = Object.getOwnPropertyDescriptor(
+    Object(getByPath(registry, holder)),
+    key
+  )
+  const computed = own !== undefined && !('value' in own)
+  return computed || deleteByPath(registry, path)
 }
 
 export const inboundTracker = () => {
-  const inbound = new Map<string, number>()
-  const add = (p: string) => inbound.set(p, (inbound.get(p) ?? 0) + 1)
-  const release = (p: string) => {
-    const n = (inbound.get(p) ?? 0) - 1
-    if (n <= 0) inbound.delete(p)
-    else inbound.set(p, n)
-  }
+  // for each delta being applied, the paths its touches will name
+  const inbound = new Set<string[]>()
   return {
     isInbound: (path: string): boolean =>
-      findRoot(inbound.keys(), path) !== undefined,
+      [...inbound].some((paths) => findRoot(paths, path) !== undefined),
     apply(path: string, value: any): void {
-      const tracked = [path]
-      add(path)
+      const paths = [path]
+      inbound.add(paths)
       try {
-        applyValue(path, value)
-        // touch(path) also touches the id-paths of the item it names, and
-        // outbound observers must recognise those as this delta's echo too.
-        // Asked of the function touch() uses, not a copy of it (#5393).
-        for (const idTouch of idPathTouchesFor(path)) {
-          tracked.push(idTouch)
-          add(idTouch)
+        if (applyValue(path, value)) {
+          // touch(path) also touches the id-paths of the item it names, and
+          // outbound observers must recognise those as this delta's echo too.
+          // Asked of the function touch() uses, not a copy of it (#5393).
+          paths.push(...idPathTouchesFor(path))
+          touch(path)
         }
-        touch(path)
       } catch (e) {
         // A REFUSED DELTA MUST NOT POISON THE CHANNEL. The path is registered
         // as inbound BEFORE the write so the echo suppressor can recognize it;
@@ -73,7 +78,7 @@ export const inboundTracker = () => {
         // matches by PREFIX, so every later LOCAL change to that subtree was
         // mistaken for an echo and silently never sent. setByPath REFUSES
         // unsafe path segments (1.8.0), and a peer or server supplies paths.
-        for (const p of tracked) release(p)
+        inbound.delete(paths)
         console.error(
           `tosijs: refused an inbound delta at "${path}" —`,
           e,
@@ -81,9 +86,7 @@ export const inboundTracker = () => {
         )
         return
       }
-      updates().then(() => {
-        for (const p of tracked) release(p)
-      })
+      updates().then(() => inbound.delete(paths))
     },
   }
 }

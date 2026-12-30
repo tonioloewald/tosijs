@@ -1,5 +1,5 @@
 import { test, expect, describe, beforeEach } from 'bun:test'
-import { xin, touch, updates } from './xin'
+import { xin, observe, touch, unobserve, updates } from './xin'
 import { tosi } from './xin-proxy'
 import { registry } from './registry'
 import { getByPath } from './by-path'
@@ -321,26 +321,43 @@ describe('sync', () => {
     const shape = () =>
       builtIns.map((it) => Object.getOwnPropertyNames(it).join())
     const before = shape()
-    const paths = ['', '.list', '.act', '.name', '.own', '.list[0]'].flatMap(
-      (base) =>
-        ['toString', 'constructor', '__proto__', 'prototype', 'push'].flatMap(
-          (key) =>
-            [`.${key}`, `[=${key}]`, `[${key}]`].flatMap((step) =>
-              ['', '.name', '.prototype', '.prototype.toString', '.length'].map(
-                (tail) => `sHost${base}${step}${tail}`
-              )
+    const bases = ['', '.list', '.act', '.name', '.own', '.list[0]', '.none']
+    const paths = bases.flatMap((base) =>
+      ['toString', 'constructor', '__proto__', 'prototype', 'push'].flatMap(
+        (key) =>
+          [`.${key}`, `[=${key}]`, `[${key}]`].flatMap((step) =>
+            ['', '.name', '.prototype', '.prototype.toString', '.length'].map(
+              (tail) => `sHost${base}${step}${tail}`
             )
-        )
+          )
+      )
     )
+    // nothing hears of a path that names nothing: one that ends in __proto__
+    // stayed in the agent's log, and agent.changes() threw on it from then on
+    const heard: string[] = []
+    const stop = observe(
+      (path) => path.startsWith('sHost'),
+      (path) => {
+        heard.push(path)
+      }
+    )
+    await updates()
+    heard.length = 0
     const quiet = console.error
-    console.error = () => {}
+    const refused: string[] = []
+    console.error = (message: string) => refused.push(message)
     try {
       transport.deliver(paths.map((path) => ({ path })))
       await updates()
     } finally {
       console.error = quiet
+      unobserve(stop)
     }
-    expect(paths.length).toBe(450)
+    expect(heard.filter((path) => path.includes('__proto__'))).toEqual([])
+    expect(heard).toContain('sHost.own.constructor')
+    expect(refused.join()).toContain('"sHost.__proto__"')
+    expect(refused.join()).toContain('"sHost.list[=__proto__]"')
+    expect(paths.length).toBe(525)
     expect(shape()).toEqual(before)
     // an app's own key with one of those names is data, and goes
     expect(Object.keys(getByPath(registry, 'sHost.own'))).toEqual([])

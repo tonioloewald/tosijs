@@ -168,7 +168,8 @@ check.
   `.tosi.as()` in a `style` have always worked, and were type errors.
 - **`share()` saves a path shared inside another shared path.** With both
   `app` and `app.settings` shared, a change in `app.settings` was saved for
-  `app` only, so the next start put the old settings back.
+  `app` only, so the next start put the old settings back. (A copy that an
+  earlier version saved comes back once more, until `app.settings` changes.)
 - **State exported from a module that imports `tosijs/state` can have its
   declarations emitted.** `tsc --declaration` failed with TS2742, because the
   entry didn't export the types a box is made of (#5989).
@@ -255,7 +256,7 @@ check.
 gz bytes against v1.11.1. In `module.js` about 135 is the missing-record
 warning, about 120 the `idPath` guard (nearly all its message), about 87
 `delete` notifying, and about 70 rows of a list with no `idPath` following
-their item. The other fixes came to about 10 together, because each group of
+their item. The other fixes came to nothing together, because each group of
 them came with a pass that took duplicated code out. Budgets, all
 owner-approved: `module.js` and `main.js` 50_050 → 50_500, `index.js` 32_550 →
 32_900, `core.js` 29_950 → 30_200, `state.js` 20_550 → 20_700; the reasons are
@@ -263,9 +264,9 @@ in [bin/bundles.ts](https://github.com/tonioloewald/tosijs/blob/main/bin/bundles
 
 | bundle | v1.11.1 | 1.12.0 | Δ |
 | --- | --- | --- | --- |
-| `index.js` | 31_419 | 31_769 | **+350** |
-| `module.js` | 48_717 | 49_138 | **+421** |
-| `main.js` | 49_002 | 49_468 | **+466** |
+| `index.js` | 31_419 | 31_738 | **+319** |
+| `module.js` | 48_717 | 49_110 | **+393** |
+| `main.js` | 49_002 | 49_430 | **+428** |
 | `core.js` | 28_727 | 29_057 | **+330** |
 | `state.js` | 19_224 | 19_666 | **+442** |
 
