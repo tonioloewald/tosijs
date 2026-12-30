@@ -1,6 +1,6 @@
 # Upgrading and Migration
 
-<!--{ "pin": "bottom", "description": "Upgrading tosijs: the 1.11.1 fixes (a missing path gives a box at every depth; array contract types; element-creator props), the 1.11.0 agent-surface change (read() returns exposed state as it is; the map shows the screen), the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component's own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." }-->
+<!--{ "pin": "bottom", "description": "Upgrading tosijs: the 1.12.0 fixes (form components follow their fieldset and form reset, null removes an attribute, delete notifies, list markup and ARIA, list and boxed-array types), the 1.11.1 fixes (a missing path gives a box at every depth; array contract types; element-creator props), the 1.11.0 agent-surface change (read() returns exposed state as it is; the map shows the screen), the 1.10.14 fixes (array indexes are plain digits, derived colours, contrasting(), a component's own value setter), the 1.10.13 fixes that change what a read or a contract validator returns, the 1.10.2 agent-surface disclosure fix (rotate link tokens), the 1.10.0 typed-attributes change (Component lost its index signature: declare attributes with withAttributes()), the 1.9.0 agent-surface default change, the 1.8.0 removals and behaviour changes, the 1.7.0 correctness release, and the original xinjs to tosijs rename." }-->
 
 In a nutshell:
 
@@ -13,7 +13,7 @@ should be the module names.
 
 > Please [let me know](https://discord.gg/ramJ9rgky5) if there are any issues.
 
-# Upgrading to the next release (unreleased)
+# Upgrading to 1.12.0
 
 - **`null`, `undefined` and `false` remove an attribute.** Where a prop
   becomes an attribute (`div({ dataState: x })`, or bound), a `null` or
@@ -93,7 +93,8 @@ should be the module names.
   the inline contracts of the fields below it, as a write to the field itself
   is. Send values those contracts accept.
 - **A `sync()` or `share()` message with no `value` deletes the key.** It set
-  the key to `undefined`. A server that keeps state should delete it as well.
+  the key to `undefined`. A server that keeps the state as a tree should delete
+  it as well ([Network Sync](https://tosijs.net/sync/#transport-interface)).
 - **A write through a missing record logs a warning** (once per path). It
   still works. If a form builds a record field by field, start the record
   as `{}` to keep it quiet, or set `settings.quiet`.

@@ -1,6 +1,7 @@
 export interface SyncMessage {
     path: string;
-    value: any;
+    /** absent when the key was deleted */
+    value?: any;
 }
 export interface SyncTransport {
     /** Send a batch of outbound deltas */

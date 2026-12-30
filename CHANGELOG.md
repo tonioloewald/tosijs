@@ -6,12 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 For releases before 1.6.0, see the git history (`git log`) and tags.
 
-## [Unreleased]
+## [1.12.0] - 2026-12-30
 
 Follow-ups to an outside audit of the 1.11.1 code (#5442, #5447, #5449,
 #5450) and to 1.11.1's own review. Twelve change what you get, towards what
 the docs promise (marked Breaking), and two change what TypeScript accepts; the
-[Migration guide](https://tosijs.net/Migration/) has what to check.
+[Migration guide](https://tosijs.net/Migration/#upgrading-to-1120) has what to
+check.
 
 ### Added
 
@@ -86,6 +87,8 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
   `undefined` through one changed nothing and said it had, so a share or sync
   delta could be lost; and `m[=k].x` with no `m` made `m` an array, whose keys
   JSON drops (#4796).
+- **`a.tosi.value = { ref: b }` stores what `b` holds**, as `a.value = …` does.
+  It stored the proxy itself (#5443).
 - **`for…of` over an array box you held from before the array existed gives
   proxied rows**, as a fresh read does. It gave raw ones, whose changes
   nothing heard (#5390).
@@ -246,14 +249,22 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
 
 ### Size
 
-module.js and main.js budgets 50_050 -> 50_500, index.js 32_550 -> 32_900,
-core.js 29_950 -> 30_200, state.js 20_550 -> 20_700 (owner-approved; the
-reasons are in
-[bin/bundles.ts](https://github.com/tonioloewald/tosijs/blob/main/bin/bundles.ts)). About 45 B gz is the fixes after a
-lean-and-dry pass over them took about 100 back; about 120 is the idPath
-guard, nearly all its message; about 87 is `delete` notifying, and about
-70 is rows of a list with no `idPath` following their item; about 135 is
-the missing-record warning, half of it the message.
+gz bytes against v1.11.1. In `module.js` about 135 is the missing-record
+warning, about 120 the `idPath` guard (nearly all its message), about 87
+`delete` notifying, and about 70 rows of a list with no `idPath` following
+their item. The other fixes came to about 20 together, because each group of
+them came with a pass that took duplicated code out. Budgets, all
+owner-approved: `module.js` and `main.js` 50_050 → 50_500, `index.js` 32_550 →
+32_900, `core.js` 29_950 → 30_200, `state.js` 20_550 → 20_700; the reasons are
+in [bin/bundles.ts](https://github.com/tonioloewald/tosijs/blob/main/bin/bundles.ts).
+
+| bundle | v1.11.1 | 1.12.0 | Δ |
+| --- | --- | --- | --- |
+| `index.js` | 31_419 | 31_765 | **+346** |
+| `module.js` | 48_717 | 49_147 | **+430** |
+| `main.js` | 49_002 | 49_458 | **+456** |
+| `core.js` | 28_727 | 29_057 | **+330** |
+| `state.js` | 19_224 | 19_666 | **+442** |
 
 ## [1.11.1] - 2026-12-17
 

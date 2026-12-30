@@ -3061,12 +3061,15 @@ throwing, or buffer inside the transport.
 
     interface SyncMessage {
       path: string
-      value: any
+      value?: any
     }
 
 **A message with no `value` means the key was deleted** (`JSON.stringify`
-drops an `undefined` one). The receiving side deletes it too, and a server
-that keeps state should.
+drops an `undefined` one). The receiving side deletes it too. A server that
+keeps the state as one tree should delete the key from it. One that keeps the
+last message for each path should keep this one as well, and send messages to a
+new client in the order they came: a copy of the parent from before still has
+the key.
 
 If a page has two connections to the same path, what arrives on one is applied
 and is not sent on by the other: two servers with a page between them stay
@@ -11793,7 +11796,7 @@ should be the module names.
 
 > Please [let me know](https://discord.gg/ramJ9rgky5) if there are any issues.
 
-# Upgrading to the next release (unreleased)
+# Upgrading to 1.12.0
 
 - **`null`, `undefined` and `false` remove an attribute.** Where a prop
   becomes an attribute (`div({ dataState: x })`, or bound), a `null` or
@@ -11873,7 +11876,8 @@ should be the module names.
   the inline contracts of the fields below it, as a write to the field itself
   is. Send values those contracts accept.
 - **A `sync()` or `share()` message with no `value` deletes the key.** It set
-  the key to `undefined`. A server that keeps state should delete it as well.
+  the key to `undefined`. A server that keeps the state as a tree should delete
+  it as well ([Network Sync](https://tosijs.net/sync/#transport-interface)).
 - **A write through a missing record logs a warning** (once per path). It
   still works. If a form builds a record field by field, start the record
   as `{}` to keep it quiet, or set `settings.quiet`.

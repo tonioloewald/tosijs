@@ -18,7 +18,7 @@
 
 interface SyncMessage {
   path: string
-  value: any
+  value?: any
 }
 
 const PORT = parseInt(process.env.PORT ?? '8019', 10)
@@ -99,6 +99,9 @@ const server = Bun.serve({
       // Update authoritative state
       for (const msg of messages) {
         if (typeof msg.path === 'string') {
+          // last, so that a new client hears it after what it changes. No value
+          // means the key was deleted, and is kept for the same reason
+          state.delete(msg.path)
           state.set(msg.path, msg.value)
         }
       }

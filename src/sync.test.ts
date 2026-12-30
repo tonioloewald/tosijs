@@ -293,12 +293,16 @@ describe('sync', () => {
     expect(Object.keys(getByPath(registry, 'sDel.cart'))).toEqual(['b'])
 
     // nothing is created on the way to a key that was never there
-    transport.deliver([{ path: 'sDel.never.x' } as any])
+    transport.deliver([{ path: 'sDel.never.x' }])
     // and a row without a value is not a row removed: that sends the list
-    transport.deliver([{ path: 'sDel.list[0]' } as any])
+    transport.deliver([{ path: 'sDel.list[0]' }])
     await updates()
     expect('never' in getByPath(registry, 'sDel')).toBe(false)
     expect(getByPath(registry, 'sDel.list')).toEqual([undefined, 2])
+    // `[=b]` ends in a bracket and is a key
+    transport.deliver([{ path: 'sDel.cart[=b]' }])
+    await updates()
+    expect(Object.keys(getByPath(registry, 'sDel.cart'))).toEqual([])
     disconnect()
   })
 

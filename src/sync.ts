@@ -47,12 +47,15 @@ throwing, or buffer inside the transport.
 
     interface SyncMessage {
       path: string
-      value: any
+      value?: any
     }
 
 **A message with no `value` means the key was deleted** (`JSON.stringify`
-drops an `undefined` one). The receiving side deletes it too, and a server
-that keeps state should.
+drops an `undefined` one). The receiving side deletes it too. A server that
+keeps the state as one tree should delete the key from it. One that keeps the
+last message for each path should keep this one as well, and send messages to a
+new client in the order they came: a copy of the parent from before still has
+the key.
 
 If a page has two connections to the same path, what arrives on one is applied
 and is not sent on by the other: two servers with a page between them stay
@@ -179,7 +182,8 @@ import { findRoot, inboundTracker, rootPath } from './inbound'
 
 export interface SyncMessage {
   path: string
-  value: any
+  /** absent when the key was deleted */
+  value?: any
 }
 
 export interface SyncTransport {
