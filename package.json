@@ -98,7 +98,7 @@
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
     "haltija": "^1.13.4",
-    "marked": "^16.4.2",
+    "marked": "^18.4.4",
     "prettier": "^2.8.8",
     "tjs-lang": "0.14.15",
     "tosijs": "file:.",
