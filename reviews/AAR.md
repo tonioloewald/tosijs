@@ -4,6 +4,30 @@ Newest first. **Facts, not analysis** — 3–6 bullets, five minutes. The whys 
 asked periodically, by the Tier 3 quarterly audit reading these across projects
 (`practices/releasing.md` step 10). Do not root-cause here.
 
+## 1.12.0 — 2026-12-30
+
+- **Went well:** the full review stopped a regression of the day before
+  (#5448: each `sync()` connection its own echo tracker, so two passed a
+  change round for good). Seven majors were fixed the same day, and
+  tosijs-ui's own suites passed on the build before it shipped.
+- **Went well:** two bugs were found by asking why a line was there twice: a
+  path shared inside another shared path was never saved again, and
+  `boxed['name.constructor']` handed out `String`.
+- **Didn't:** 1.12.0 was staged with a known minor (a delete took a peer's
+  getter with it). The owner asked how, and then for the fix, so it was
+  rejected, fixed, reviewed, attested and staged again: about an hour.
+- **Didn't:** that fix's first version let a `__proto__` message through
+  unrefused, which broke `agent.changes()`; its review found it.
+- **Surprised:** npm takes a rejected version's number again; our notes said
+  a staged version burns it. And `gh run cancel` can't stop the run that
+  waits for approval (it needs force-cancel), so the next publish queued
+  behind it (#6171).
+- **Friction:** the 1 kB floor stopped the build eight times today, by 1 to 21
+  bytes. Most of those led to simpler code, and one to a check moving to the
+  file it belonged in.
+- **Cycle:** #5448's fix → blocker B1. The getter fix → a minor, fixed before
+  the tag.
+
 ## 1.11.1 — 2026-12-18
 
 - **Went well:** the lean-and-dry pass the owner asked for before the budget

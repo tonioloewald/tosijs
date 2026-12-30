@@ -65,7 +65,8 @@
     "deploy": "tosijs-deploy",
     "stamps": "bun bin/stamps.ts",
     "prepublishOnly": "bun bin/check-publish-tag.ts",
-    "format:check": "bun prettier --check ."
+    "format:check": "bun prettier --check .",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "releaseDoctor": {
     "auditExemptions": {},

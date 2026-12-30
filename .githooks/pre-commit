@@ -1,0 +1,54 @@
+#!/bin/sh
+# Before every commit, whoever makes it (a person, Claude, any other agent): the fast gates pass,
+# or nothing is committed. From tosijs-coding-practices templates/pre-commit (testing.md "Judge a
+# run by its exit code"). One app's red commits stopped when its owner added this hook.
+#
+# Install: copy to .githooks/pre-commit, chmod +x, and add to package.json
+#   "scripts": { "prepare": "git config core.hooksPath .githooks" }
+# so `bun install` installs it in every clone. Say in CLAUDE.md that the hook runs and that
+# --no-verify is never the fix: fix what fails.
+#
+# GATES: this repo's fast lanes, one command per line. A `bun run <name>` whose script
+# package.json doesn't have is skipped. A lane longer than a minute or two belongs in
+# release-doctor's attested lanes, not here (tjs-lang's 900-second dogfood test).
+# Here: about 25 seconds together. The browser lane takes minutes, so it is an attested lane and
+# runs in CI. `bun test` reads dist/, so build first (CLAUDE.md, "Landing the Plane").
+GATES='bun run format:check
+bunx eslint src
+bunx tsc --noEmit -p .
+bun test'
+# A commit of records only skips the gates: no test reads them.
+RECORDS='^(reviews/|checks/answers/)'
+
+staged=$(git diff --cached --name-only)
+[ -z "$staged" ] && exit 0
+echo "$staged" | grep -qvE "$RECORDS" || exit 0
+
+if ! git diff --quiet; then
+  echo "pre-commit: the working tree differs from what is staged; the gates ran on the working tree" >&2
+fi
+
+# git tells a hook which index to use (GIT_INDEX_FILE), and a gate inherits it: a
+# test that runs git in a scratch repo then writes into THIS commit's index under
+# `git commit -a`. The gates get none of git's own variables. (From tosijs-virta's copy.)
+unset $(git rev-parse --local-env-vars)
+
+out=$(mktemp)
+trap 'rm -f "$out"' EXIT
+old_ifs=$IFS
+IFS='
+'
+for gate in $GATES; do
+  IFS=$old_ifs
+  script=$(echo "$gate" | sed -n 's/^bun run \([A-Za-z0-9:_-]*\)$/\1/p')
+  if [ -n "$script" ] && ! grep -q "\"$script\"[[:space:]]*:" package.json; then
+    continue
+  fi
+  if ! sh -c "$gate" >"$out" 2>&1; then
+    grep -E '^\(fail\)|error' "$out" | head -20 >&2
+    tail -5 "$out" >&2
+    echo "pre-commit: $gate failed; nothing committed" >&2
+    exit 1
+  fi
+done
+exit 0

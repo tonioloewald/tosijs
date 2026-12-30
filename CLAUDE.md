@@ -24,6 +24,7 @@ bun run build               # Production build + docs, then exit (0/1); runs tes
 bun run tls                 # Generate local dev TLS certs (tosijs-dev-certs)
 bun run test:browser        # Playwright lane: Chromium, Firefox, and WebKit for some specs
 bun run format:check        # Prettier --check only (what CI runs)
+bun run prepare             # Point git at .githooks (`bun install` runs it)
 bun run stamps              # List dated claims by age (release step 4)
 bun run latest              # rm -rf node_modules && bun update
 bun run tunnel              # tosijs-tunnel: expose the dev server
@@ -908,6 +909,10 @@ When ending a work session, work is **not** complete until `git push` succeeds
 4. **Clean up** — clear stashes, prune stale remote branches.
 5. **Verify** — all changes committed AND pushed.
 6. **Hand off** — leave context for the next session.
+
+**Every commit runs `.githooks/pre-commit`** (rollout #5896): formatting, lint, types and
+`bun test`, about 25 seconds, and it refuses the commit while one is red. A commit that
+touches only `reviews/` skips it. `--no-verify` is never the fix: fix what fails.
 
 Do not stop before pushing (that strands work locally), and do not say "ready to push when you are" — complete the push. If it fails, resolve and retry until it succeeds.
 
