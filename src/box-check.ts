@@ -50,10 +50,83 @@ export function checkBoxes(
   const bare = (node: TS.Expression): TS.Expression =>
     ts.isParenthesizedExpression(node) ? bare(node.expression) : node
 
-  // Reports `tested` if it is a box. `say` finishes "`app.flag` is a box".
+  // A call that makes an element: `li({ class: … }, …)`.
+  const makesElement = (call: TS.CallExpression): boolean =>
+    /(Element|Fragment)Creator$/.test(
+      checker.getTypeAtLocation(call.expression).aliasSymbol?.name ?? ''
+    )
+  const isListTemplate = ({ parent }: TS.Node): boolean =>
+    ts.isCallExpression(parent) &&
+    ts.isPropertyAccessExpression(parent.expression) &&
+    /listBinding$/i.test(parent.expression.name.text)
+
+  // CODE THAT MAKES AN ELEMENT RUNS ONCE, and a list template once for all its
+  // rows, so `.value` there is right for a moment, or (in a template, which
+  // runs before there is a row) never. What it needs is a binding, so that is
+  // what the message says (1.12.0 review, M6). An event handler inside one runs
+  // later, and there `.value` is right. Undefined for any other code.
+  const bindingAdvice = (node: TS.Node, box: string): string | undefined => {
+    const bind = (when: string, code: string) =>
+      `${when}, so bind it: \`${box}.tosi.as((value) => ${code})\``
+    // from what the element creator is handed, down to the box
+    const down: TS.Node[] = [node]
+    for (let at = node; ; at = at.parent, down.unshift(at)) {
+      const { parent } = at
+      if (parent == null) return undefined
+      if (ts.isFunctionLike(parent)) {
+        return isListTemplate(parent)
+          ? bind('A list template runs once, for all its rows', '…')
+          : undefined
+      }
+      if (
+        ts.isCallExpression(parent) &&
+        at !== parent.expression &&
+        makesElement(parent)
+      )
+        break
+    }
+    // What to bind is the whole child, or the whole value of a prop (a class
+    // map or array is one value; each entry of a `style` can be bound).
+    const [argument, prop, value, entry, inner] = down
+    let whole = argument
+    if (ts.isObjectLiteralExpression(argument)) {
+      if (!ts.isPropertyAssignment(prop)) return undefined
+      whole =
+        prop.name.getText() === 'style' &&
+        ts.isObjectLiteralExpression(value) &&
+        ts.isPropertyAssignment(entry)
+          ? inner
+          : value
+    }
+    const boxText = node.getText()
+    let code = whole.getText()
+    const renameBox = (at: TS.Node): void => {
+      if (
+        at.getText() === boxText &&
+        !ts.isPropertyAccessExpression(at.parent)
+      ) {
+        // measured from the end, which the renames before this one didn't move
+        const start = code.length - (whole.getEnd() - at.getStart())
+        code =
+          code.slice(0, start) + 'value' + code.slice(start + boxText.length)
+      } else ts.forEachChild(at, renameBox)
+    }
+    renameBox(whole)
+    return bind(
+      'This runs once, when the element is made',
+      (ts.isObjectLiteralExpression(whole) ? `(${code})` : code).replace(
+        /\s+/g,
+        ' '
+      )
+    )
+  }
+
+  // Reports `tested` if it is a box: `problem` finishes "`app.flag` is a
+  // box", and `fix` says what to write where the answer is wanted once.
   const check = (
     tested: TS.Expression,
-    say: (value: string, box: string) => string
+    problem: string,
+    fix: (value: string, box: string) => string
   ): void => {
     const node = bare(tested)
     if (!isBox(node)) return
@@ -73,7 +146,9 @@ export function checkBoxes(
       column: character + 1,
       start,
       end: node.getEnd(),
-      message: `\`${box}\` is a box${say(value, box)}`,
+      message: `\`${box}\` is a box${problem}. ${
+        bindingAdvice(node, box) ?? fix(value, box)
+      }`,
     })
   }
 
@@ -90,7 +165,8 @@ export function checkBoxes(
     } else {
       check(
         node,
-        (value) => `, and a box is always truthy. Test its value: \`${value}\``
+        ', and a box is always truthy',
+        (value) => `Test its value: \`${value}\``
       )
     }
   }
@@ -124,8 +200,8 @@ export function checkBoxes(
       if (loose && !partsOf(other).every(neverPrimitive)) continue
       check(
         side,
-        (value) =>
-          `, and \`${how}\` compares the box, not what it holds. Compare its value: \`${value}\``
+        `, and \`${how}\` compares the box, not what it holds`,
+        (value) => `Compare its value: \`${value}\``
       )
     }
   }
@@ -157,8 +233,8 @@ export function checkBoxes(
         case SyntaxKind.QuestionQuestionEqualsToken:
           check(
             left,
-            (value) =>
-              `, never null or undefined, so \`??\` never uses the fallback. Ask its value: \`${value}\``
+            ', never null or undefined, so `??` never uses the fallback',
+            (value) => `Ask its value: \`${value}\``
           )
           break
         case SyntaxKind.EqualsEqualsToken:
@@ -170,16 +246,16 @@ export function checkBoxes(
     } else if (ts.isSwitchStatement(node)) {
       check(
         node.expression,
-        (value) =>
-          `, so no \`case\` ever matches it. Switch on its value: \`${value}\``
+        ', so no `case` ever matches it',
+        (value) => `Switch on its value: \`${value}\``
       )
       for (const { expression } of node.caseBlock.clauses.filter(
         ts.isCaseClause
       )) {
         check(
           expression,
-          (value) =>
-            `, so this \`case\` never matches. Use its value: \`${value}\``
+          ', so this `case` never matches',
+          (value) => `Use its value: \`${value}\``
         )
       }
     } else if (ts.isTypeOfExpression(node)) {
@@ -190,8 +266,8 @@ export function checkBoxes(
       if (!holdsFunction) {
         check(
           node.expression,
-          (value) =>
-            `, so its type is always 'object'. Ask its value: \`typeof ${value}\``
+          ", so its type is always 'object'",
+          (value) => `Ask its value: \`typeof ${value}\``
         )
       }
     } else if (ts.isCallExpression(node)) {
@@ -205,8 +281,8 @@ export function checkBoxes(
       } else if (node.questionDotToken != null) {
         check(
           callee,
-          (value, box) =>
-            ` even when it holds no function, so \`?.()\` calls it and throws. Test its value first: \`if (${value}) ${box}()\``
+          ' even when it holds no function, so `?.()` calls it and throws',
+          (value, box) => `Test its value first: \`if (${value}) ${box}()\``
         )
       }
     }

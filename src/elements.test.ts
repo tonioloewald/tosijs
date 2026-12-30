@@ -1,7 +1,7 @@
 import { test, expect, describe, beforeEach, afterEach } from 'bun:test'
 import { tosi } from './xin-proxy'
 import { elements, svgElements, mathML, bindParts } from './elements'
-import { elementToBindings } from './metadata'
+import { elementToBindings, tosiValue } from './metadata'
 import { updates } from './path-listener'
 import { xin, boxed } from './xin'
 import { Component } from './component'
@@ -36,6 +36,37 @@ test('null, undefined and false remove an attribute; true sets it empty (#5442)'
   await updates()
   expect(el.hasAttribute('data-foo')).toBe(false)
   el.remove()
+})
+
+// the branches that didn't ask setAttr (1.12.0 review, M3): an SVG <image>
+// bound before its data arrives requested `/page/undefined`
+test('nothing is written for null, undefined or false on SVG, or as a style', async () => {
+  const { image, svg, feConvolveMatrix } = svgElements
+  const { div } = elements
+  for (const nothing of [null, undefined, false]) {
+    expect(image({ href: nothing } as any).hasAttribute('href')).toBe(false)
+    expect(svg({ viewBox: nothing } as any).hasAttribute('viewBox')).toBe(false)
+    expect(div({ style: nothing } as any).hasAttribute('style')).toBe(false)
+  }
+  // an SVG boolean is the word: preserveAlpha="" is not true
+  expect(
+    feConvolveMatrix({ preserveAlpha: true } as any).getAttribute(
+      'preserveAlpha'
+    )
+  ).toBe('true')
+
+  const { svgGone } = tosi({ svgGone: {} as { src?: string } })
+  const picture = image({ href: svgGone.src } as any)
+  document.body.append(picture)
+  await updates()
+  expect(picture.hasAttribute('href')).toBe(false)
+  svgGone.src.value = '/a.png'
+  await updates()
+  expect(picture.getAttribute('href')).toBe('/a.png')
+  delete svgGone.src
+  await updates()
+  expect(picture.hasAttribute('href')).toBe(false)
+  picture.remove()
 })
 
 test('data binding works', async () => {
@@ -922,6 +953,22 @@ describe('a value with no text form is a property, never an attribute (#2464)', 
         const el = takesValues({ [key]: value })
         expect(el[key]).toBe(value)
         expect(el.getAttributeNames()).toEqual([])
+      }
+  })
+
+  // toDOM is handed a proxy, whose toString is not Object.prototype's, so a
+  // bound object was "[object Object]" where a plain one was right (M4)
+  test('and bound, the same', async () => {
+    const values = { list: [1, { a: 1 }], record: { a: 1 } }
+    const { bound2464 } = tosi({ bound2464: values })
+    for (const name of ['list', 'record'] as const)
+      for (const key of ['test', 'rows', 'unheardOf']) {
+        const el = takesValues({ [key]: bound2464[name] })
+        document.body.append(el)
+        await updates()
+        expect(tosiValue(el[key])).toBe(values[name])
+        expect(el.hasAttribute(key)).toBe(false)
+        el.remove()
       }
   })
 

@@ -214,7 +214,7 @@ specifically intended to leverage pre-existing keys where available.
 
 An `idPath` is a key or a dotted path: `id`, `meta.uid`. It cannot hold `[`, `]`
 or `=`, because each row's path (`messages[meta.uid=1234abcd]`) is built from it
-and would not parse. Since 1.11.2 a list given one throws; before, its rows
+and would not parse. Since 1.12.0 a list given one throws; before, its rows
 rendered blank.
 
 ### When to use idPath
@@ -223,7 +223,7 @@ rendered blank.
 
 Without `idPath`:
 - Rows bind index paths like `list[0].name`, and each row is matched to its
-  item by object identity. Since 1.11.2 a row follows its item when rows are
+  item by object identity. Since 1.12.0 a row follows its item when rows are
   removed, inserted, sorted or filtered out; before, it kept reading the index
   it was created at, and showed another item or nothing.
 - An item replaced by a new object (fresh data from a fetch) gets a new row,
@@ -1127,7 +1127,7 @@ adjusts the scroll so that what they are reading stays put. Browsers with
 
 A virtual list moves its own rows and padding, so anchoring that picks one of
 its rows as the thing to hold still will fight it. Every virtual list
-therefore has `data-anchor="none"` on its container (since 1.11.2), whichever
+therefore has `data-anchor="none"` on its container (since 1.12.0), whichever
 way it scrolls. If you write your own anchoring, treat an element with that
 attribute as a whole and don't look inside it. It is an attribute because a
 browser without `overflow-anchor` drops the style, leaving nothing to read. If

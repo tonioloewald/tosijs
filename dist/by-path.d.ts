@@ -64,4 +64,6 @@ declare function setByPath(orig: TosiObject | TosiArray, path: string, val: any)
  * row is removed from its list (a splice, not a hole); a key is deleted
  */
 declare function deleteByPath(orig: TosiObject | TosiArray, path: string): boolean;
+/** the `[1]` or `[id=7]` a path to a row ends in (`[=key]` is a key) */
+export declare const ROW_SUFFIX: RegExp;
 export { getByPath, setByPath, deleteByPath, pathParts };

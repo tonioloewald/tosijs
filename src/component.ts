@@ -412,7 +412,7 @@ while `this.parts.h1` finds an `<h1>`.
 
 > **Note**: A form-associated component's value is handed to its form and
 > validated before `render()` runs, whenever the value changes or you call
-> `queueRender(true)`. Before 1.11.2 `super.render()` did that, so a `render()`
+> `queueRender(true)`. Before 1.12.0 `super.render()` did that, so a `render()`
 > that skipped it was never validated. Call `super.render()` anyway: it costs
 > nothing and keeps a later base class's work.
 >
@@ -1256,21 +1256,24 @@ const reflectAttr = (
   value: any,
   current: any
 ): boolean => {
-  if (typeof def === 'boolean') {
-    if (value === current) return false
-    setAttr(el, kabob, Boolean(value))
-  } else if (typeof def === 'number') {
-    if (value === parseFloat(current)) return false
-    el.setAttribute(kabob, value)
-  } else {
-    if (
-      typeof value !== 'object' &&
-      `${value as string}` === `${current as string}`
-    )
-      return false
-    if (value == null || typeof value === 'object') el.removeAttribute(kabob)
-    else el.setAttribute(kabob, value)
-  }
+  const bool = typeof def === 'boolean'
+  if (
+    bool || typeof def === 'number'
+      ? value === current
+      : typeof value !== 'object' && String(value) === String(current)
+  )
+    return false
+  // `false` is text on an attribute that isn't boolean (tosijs#24), so it is
+  // handed over as text; null, undefined and an object have none
+  setAttr(
+    el,
+    kabob,
+    bool
+      ? Boolean(value)
+      : value == null || typeof value === 'object'
+      ? null
+      : String(value)
+  )
   el.queueRender()
   return true
 }
@@ -2792,10 +2795,11 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
         // render() (a change: synced and validated), so the base setter
         // synced twice, and an own setter or a render() that skipped
         // super.render() never validated (#5449).
-        if (this._changeQueued || this._valueChanged) this._syncForm()
-        this._valueChanged = false
-        this._changeQueued = false
-        this._renderQueued = false
+        const sync = this._changeQueued || this._valueChanged
+        // cleared before it: validateValue() may be the component's own, and
+        // may throw, or set the value and queue the next render
+        this._valueChanged = this._changeQueued = this._renderQueued = false
+        if (sync) this._syncForm()
         this.render()
       })
     }
@@ -2981,7 +2985,7 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
     }
   }
 
-  // Override to update the DOM. Since 1.11.2 the form value is synced and
+  // Override to update the DOM. Since 1.12.0 the form value is synced and
   // validated before this runs, so super.render() does nothing; call it anyway.
   render(): void {}
 

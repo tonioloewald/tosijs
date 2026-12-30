@@ -439,6 +439,64 @@ describe('Component validation methods with mocked internals', () => {
     }
   })
 
+  // The flags were cleared after validateValue(), so what an override queued
+  // was lost, and one that threw left the component never rendering, never
+  // firing `change` and never syncing again (1.12.0 review, M2)
+  test('a validateValue() that throws, or changes the value, does not stop the component', async () => {
+    let renders = 0
+    class OwnValidation extends Component {
+      static preferredTagName = 'own-validation'
+      static formAssociated = true
+      value = ''
+      content = null
+      validateValue() {
+        const value = this.value as string
+        if (value === 'throw') throw new Error('from validateValue')
+        this.value = value.trim()
+      }
+      render() {
+        renders++
+      }
+    }
+    const el = OwnValidation.elementCreator()() as any
+    document.body.appendChild(el)
+    const thrown: string[] = []
+    const real = globalThis.requestAnimationFrame
+    globalThis.requestAnimationFrame = ((run: FrameRequestCallback) =>
+      real((time) => {
+        try {
+          run(time)
+        } catch (e: any) {
+          thrown.push(e.message)
+        }
+      })) as typeof real
+    const frames = async () => {
+      for (let i = 0; i < 3; i++) await new Promise((next) => real(next))
+    }
+    try {
+      await frames()
+      let held: any
+      let changes = 0
+      const internals = mockInternals()
+      internals.setFormValue = (v: any) => (held = v)
+      el.internals = internals
+      el.addEventListener('change', () => changes++)
+      el.value = 'throw'
+      await frames()
+      expect(thrown).toEqual(['from validateValue'])
+      const before = renders
+      el.value = 'next'
+      await frames()
+      expect([held, changes, renders > before]).toEqual(['next', 2, true])
+      el.value = ' padded '
+      await frames()
+      expect([el.value, held]).toEqual(['padded', 'padded'])
+    } finally {
+      globalThis.requestAnimationFrame = real
+      el.remove()
+    }
+  })
+
   // What the browser does with these is asked in tests/form-control.pw.ts;
   // Happy DOM never calls them, so here they are called by hand (#6112)
   test('formDisabledCallback renders and leaves `disabled` to its author', async () => {

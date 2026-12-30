@@ -50,6 +50,14 @@ throwing, or buffer inside the transport.
       value: any
     }
 
+**A message with no `value` means the key was deleted** (`JSON.stringify`
+drops an `undefined` one). The receiving side deletes it too, and a server
+that keeps state should.
+
+If a page has two connections to the same path, what arrives on one is applied
+and is not sent on by the other: two servers with a page between them stay
+separate. To join them, forward in your transport.
+
 Messages are **batched** — `send()` receives an array of accumulated
 deltas flushed at the throttle interval, and `onReceive()` delivers
 batches from the server.
@@ -122,7 +130,8 @@ function firebaseTransport(db, rootPath) {
     send(messages) {
       const updates = {}
       for (const msg of messages) {
-        updates[`${rootPath}/${msg.path}`] = msg.value
+        // null deletes a key; Firebase refuses undefined
+        updates[`${rootPath}/${msg.path}`] = msg.value ?? null
       }
       update(ref(db), updates)
     },
@@ -189,6 +198,13 @@ export interface SyncOptions {
   throttleInterval?: number
 }
 
+// ONE FOR ALL CONNECTIONS, so what arrives on one is not sent on by another.
+// With one each (#5448, never released) two connections with a route between
+// them passed a change round for good, and a stale one that came back replaced
+// a newer edit: a message says neither where it started nor when. To forward
+// between two networks, do it in the transport, which knows which is which
+const tracker = inboundTracker()
+
 export async function sync(
   transport: SyncTransport,
   options: SyncOptions,
@@ -197,9 +213,6 @@ export async function sync(
   const syncedPaths = new Set<string>()
   const outboundBatch: SyncMessage[] = []
   const activeListeners: Listener[] = []
-  // This CONNECTION's own. All of them shared one, so a delta that arrived on
-  // one was taken for an echo by the others, and never sent on (#5448)
-  const tracker = inboundTracker()
   const interval = options.throttleInterval ?? 100
 
   await transport.connect()

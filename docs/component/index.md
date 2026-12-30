@@ -410,7 +410,7 @@ while `this.parts.h1` finds an `<h1>`.
 
 > **Note**: A form-associated component's value is handed to its form and
 > validated before `render()` runs, whenever the value changes or you call
-> `queueRender(true)`. Before 1.11.2 `super.render()` did that, so a `render()`
+> `queueRender(true)`. Before 1.12.0 `super.render()` did that, so a `render()`
 > that skipped it was never validated. Call `super.render()` anyway: it costs
 > nothing and keeps a later base class's work.
 >

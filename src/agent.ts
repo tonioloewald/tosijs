@@ -182,7 +182,7 @@ customized built-in (no `-` in its tag).
 > attribute points at what you considered sensitive. It keeps content out of
 > a description that **leaves the page** (a model-context host receiving
 > `tosi_describe`). A rename, and a way to declare it in code rather than in
-> markup, are planned for 1.12.0.
+> markup, are planned.
 
 Under a manifest, the map shows the screen too. A binding to an undeclared
 path never appears in it, and every verb refuses that path, but what an

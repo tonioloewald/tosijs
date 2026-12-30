@@ -22,7 +22,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="../doc-system.css?v=3b0f0b0c11ae" data-tosi-doc-system />
+  <link rel="stylesheet" href="../doc-system.css?v=04a210161deb" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>The Observer Proxy — tosijs</title>
   <meta name="description" content="How the tosi observer proxy works: an object wrapped in a proxy that surgically updates bound DOM elements when its properties change." />
@@ -34,13 +34,13 @@
   <meta property="og:description" content="How the tosi observer proxy works: an object wrapped in a proxy that surgically updates bound DOM elements when its properties change." />
   <meta property="og:url" content="https://tosijs.net/xin/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"The Observer Proxy","description":"How the tosi observer proxy works: an object wrapped in a proxy that surgically updates bound DOM elements when its properties change.","url":"https://tosijs.net/xin/","inLanguage":"en","dateModified":"2026-12-29T17:45:44+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"The Observer Proxy","description":"How the tosi observer proxy works: an object wrapped in a proxy that surgically updates bound DOM elements when its properties change.","url":"https://tosijs.net/xin/","inLanguage":"en","dateModified":"2026-12-30T14:59:46.279Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Managing State","item":"https://tosijs.net/managing-state/"},{"@type":"ListItem","position":2,"name":"The Observer Proxy","item":"https://tosijs.net/xin/"}]}</script>
   <link rel="icon" href="../favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="../docs.json?v=1b069e4c5c5d" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="../docs.json?v=e0ee5e85b7c2" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="xin.ts">
 <h1 id="the-observer-proxy-tosi">The Observer Proxy (tosi)</h1>
 <p><code>tosi()</code> assigns an object passed to it to a global state object,
@@ -329,11 +329,11 @@ luhrman.job = &#39;writer&#39;
 <p>Then it will trigger any observers looking for relevant changes. And each change will fire the observer
 and tell it the <code>path</code> that was changed. E.g. an observer watching <code>luhrman</code> will be fired if <code>luhrman</code>
 or one of <code>luhrman</code>&#39;s properties is changed.</p>
-<p><strong>Deleting is a change too</strong> (since 1.11.2). <code>delete luhrman.job</code> removes the
+<p><strong>Deleting is a change too</strong> (since 1.12.0). <code>delete luhrman.job</code> removes the
 key and notifies <code>foo.luhrman.job</code>, so anything bound to it clears, and
 <code>delete luhrman.value</code> deletes <code>foo.luhrman</code>, as <code>luhrman.value = x</code> writes it.
 Deleting a row of a list (<code>delete app.items[1]</code>) removes it, as <code>splice</code> does,
-rather than leaving a hole, and the list redraws. Before 1.11.2 a <code>delete</code>
+rather than leaving a hole, and the list redraws. Before 1.12.0 a <code>delete</code>
 changed the data and told no one, so the page kept showing what was gone.</p>
 <h2 id="scalars-are-boxed">Scalars are boxed</h2>
 <p>Strings, numbers and booleans cannot carry a path, so the proxy <strong>boxes</strong> them:
@@ -935,6 +935,6 @@ remove()
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="../iife.js?v=3b0f0b0c11ae"></script>
+  <script src="../iife.js?v=04a210161deb"></script>
 </body>
 </html>

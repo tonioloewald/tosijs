@@ -1968,11 +1968,11 @@ Then it will trigger any observers looking for relevant changes. And each change
 and tell it the `path` that was changed. E.g. an observer watching `luhrman` will be fired if `luhrman`
 or one of `luhrman`'s properties is changed.
 
-**Deleting is a change too** (since 1.11.2). `delete luhrman.job` removes the
+**Deleting is a change too** (since 1.12.0). `delete luhrman.job` removes the
 key and notifies `foo.luhrman.job`, so anything bound to it clears, and
 `delete luhrman.value` deletes `foo.luhrman`, as `luhrman.value = x` writes it.
 Deleting a row of a list (`delete app.items[1]`) removes it, as `splice` does,
-rather than leaving a hole, and the list redraws. Before 1.11.2 a `delete`
+rather than leaving a hole, and the list redraws. Before 1.12.0 a `delete`
 changed the data and told no one, so the page kept showing what was gone.
 
 ## Scalars are boxed
@@ -3064,6 +3064,14 @@ throwing, or buffer inside the transport.
       value: any
     }
 
+**A message with no `value` means the key was deleted** (`JSON.stringify`
+drops an `undefined` one). The receiving side deletes it too, and a server
+that keeps state should.
+
+If a page has two connections to the same path, what arrives on one is applied
+and is not sent on by the other: two servers with a page between them stay
+separate. To join them, forward in your transport.
+
 Messages are **batched** — `send()` receives an array of accumulated
 deltas flushed at the throttle interval, and `onReceive()` delivers
 batches from the server.
@@ -3136,7 +3144,8 @@ function firebaseTransport(db, rootPath) {
     send(messages) {
       const updates = {}
       for (const msg of messages) {
-        updates[`${rootPath}/${msg.path}`] = msg.value
+        // null deletes a key; Firebase refuses undefined
+        updates[`${rootPath}/${msg.path}`] = msg.value ?? null
       }
       update(ref(db), updates)
     },
@@ -4880,7 +4889,7 @@ while `this.parts.h1` finds an `<h1>`.
 
 > **Note**: A form-associated component's value is handed to its form and
 > validated before `render()` runs, whenever the value changes or you call
-> `queueRender(true)`. Before 1.11.2 `super.render()` did that, so a `render()`
+> `queueRender(true)`. Before 1.12.0 `super.render()` did that, so a `render()`
 > that skipped it was never validated. Call `super.render()` anyway: it costs
 > nothing and keeps a later base class's work.
 >
@@ -7125,7 +7134,7 @@ specifically intended to leverage pre-existing keys where available.
 
 An `idPath` is a key or a dotted path: `id`, `meta.uid`. It cannot hold `[`, `]`
 or `=`, because each row's path (`messages[meta.uid=1234abcd]`) is built from it
-and would not parse. Since 1.11.2 a list given one throws; before, its rows
+and would not parse. Since 1.12.0 a list given one throws; before, its rows
 rendered blank.
 
 ### When to use idPath
@@ -7134,7 +7143,7 @@ rendered blank.
 
 Without `idPath`:
 - Rows bind index paths like `list[0].name`, and each row is matched to its
-  item by object identity. Since 1.11.2 a row follows its item when rows are
+  item by object identity. Since 1.12.0 a row follows its item when rows are
   removed, inserted, sorted or filtered out; before, it kept reading the index
   it was created at, and showed another item or nothing.
 - An item replaced by a new object (fresh data from a fetch) gets a new row,
@@ -8038,7 +8047,7 @@ adjusts the scroll so that what they are reading stays put. Browsers with
 
 A virtual list moves its own rows and padding, so anchoring that picks one of
 its rows as the thing to hold still will fight it. Every virtual list
-therefore has `data-anchor="none"` on its container (since 1.11.2), whichever
+therefore has `data-anchor="none"` on its container (since 1.12.0), whichever
 way it scrolls. If you write your own anchoring, treat an element with that
 attribute as a whole and don't look inside it. It is an attribute because a
 browser without `overflow-anchor` drops the style, leaving nothing to read. If
@@ -8349,11 +8358,29 @@ finds these and says what to write instead:
 > `app.isAdmin` is a box, and a box is always truthy. Test its value:
 > `app.isAdmin.value`
 
+## In an element, bind it
+
+Code that makes an element runs once, and a list template once for all its
+rows. `.value` there shows what the state was at that moment, for good. So
+inside an element creator the message gives you a
+[binding](/xin/#proxytosiastransformation) instead:
+
+```
+li({ class: item.done ? 'done' : 'todo' })                             // wrong
+li({ class: item.done.value ? 'done' : 'todo' })                       // wrong: read once
+li({ class: item.done.tosi.as((value) => (value ? 'done' : 'todo')) }) // follows each row
+```
+
+If the answer depends on two boxes, name both:
+`item.done.tosi.as(app.mode, (done, mode) => …)`. In an event handler
+`.value` is right, because the handler runs when it is needed.
+
 ## With ESLint
 
 The rule needs types, so it needs
 [typescript-eslint](https://typescript-eslint.io/getting-started/typed-linting/)
-with `projectService` on:
+with `projectService` on, and TypeScript 5 or 6. (TypeScript 7 has a different
+JavaScript API, which this doesn't use.)<!-- as-of: 2026-12-30 | TypeScript 7.1.2 has no createProgram; 5.9.3 and 6.0.3 pass this check's tests -->
 
 ```typescript
 // eslint.config.mjs
@@ -8386,9 +8413,11 @@ const { fileNames, options } = ts.getParsedCommandLineOfConfigFile(
 )!
 const program = ts.createProgram(fileNames, options)
 
-for (const { file, line, column, message } of checkBoxes(ts, program)) {
+const mistakes = checkBoxes(ts, program)
+for (const { file, line, column, message } of mistakes) {
   console.log(`${file}:${line}:${column} ${message}`)
 }
+if (mistakes.length > 0) ts.sys.exit(1)
 ```
 
 It checks the program's own files. Pass an array of source files as a third
@@ -11453,7 +11482,7 @@ customized built-in (no `-` in its tag).
 > attribute points at what you considered sensitive. It keeps content out of
 > a description that **leaves the page** (a model-context host receiving
 > `tosi_describe`). A rename, and a way to declare it in code rather than in
-> markup, are planned for 1.12.0.
+> markup, are planned.
 
 Under a manifest, the map shows the screen too. A binding to an undeclared
 path never appears in it, and every verb refuses that path, but what an
@@ -11840,6 +11869,11 @@ should be the module names.
     the field `BoxedProxy<Row[]>`.
 
   `app.rows.push(row as any)` still compiles, and you no longer need the cast.
+- **`agent.write()` to a parent path can be refused.** It is checked against
+  the inline contracts of the fields below it, as a write to the field itself
+  is. Send values those contracts accept.
+- **A `sync()` or `share()` message with no `value` deletes the key.** It set
+  the key to `undefined`. A server that keeps state should delete it as well.
 - **A write through a missing record logs a warning** (once per path). It
   still works. If a form builds a record field by field, start the record
   as `{}` to keep it quiet, or set `settings.quiet`.

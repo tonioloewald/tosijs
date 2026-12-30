@@ -2,7 +2,7 @@
 // arrived from elsewhere, and recognising its echo so it is not sent back.
 // Each channel keeps its OWN tracker: one shared set would let a sync delta
 // suppress a share broadcast.
-import { setByPath } from './by-path'
+import { deleteByPath, setByPath, ROW_SUFFIX } from './by-path'
 import { registry } from './registry'
 import { tosiPath } from './metadata'
 import { touch, updates, extendsPath, idPathTouchesFor } from './path-listener'
@@ -41,7 +41,12 @@ export const inboundTracker = () => {
       const tracked = [path]
       add(path)
       try {
-        setByPath(registry, path, value)
+        // No value is what a deleted key looks like (JSON has no undefined).
+        // Set, it stayed on this side as a key holding undefined. A row is
+        // left in place: removing one sends its list (deleteProperty in xin.ts)
+        if (value === undefined && !ROW_SUFFIX.test(path))
+          deleteByPath(registry, path)
+        else setByPath(registry, path, value)
         // touch(path) also touches the id-paths of the item it names, and
         // outbound observers must recognise those as this delta's echo too.
         // Asked of the function touch() uses, not a copy of it (#5393).

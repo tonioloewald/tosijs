@@ -80,7 +80,7 @@ const typecheck = async (
 test('the element factory still REJECTS what it should, and is not `any`', async () => {
   const probe = `
 import { elements } from '${process.cwd()}/dist/index'
-import type { ElementPart } from '${process.cwd()}/dist/xin-types'
+import type { ElementPart, ElementProps } from '${process.cwd()}/dist/xin-types'
 import type { AgentPathRef, AgentObserveRef } from '${process.cwd()}/dist/agent'
 
 // if any of these ever becomes \`any\` the assignment fails. THREE addresses
@@ -91,6 +91,8 @@ type IsAny<T> = 0 extends (1 & T) ? true : false
 const _notAny: IsAny<ElementPart> = false
 const _notAnyPath: IsAny<AgentPathRef> = false
 const _notAnyObserve: IsAny<AgentObserveRef> = false
+const _notAnyClass: IsAny<ElementProps['class']> = false
+const _notAnyStyle: IsAny<ElementProps['style']> = false
 
 // inline handlers must still infer their event type (TS7006 if the factory
 // signature has degraded to any)
@@ -98,13 +100,52 @@ const _btn = elements.button({ onClick: (evt) => evt.clientX })
 
 // @ts-expect-error a bare function is not an element part
 const _fn = elements.div(() => {})
-export { _notAny, _notAnyPath, _notAnyObserve, _btn, _fn }
+// @ts-expect-error a number is no class
+const _class = elements.div({ class: 5 })
+// @ts-expect-error nor a style
+const _style = elements.div({ style: 5 })
+export { _notAny, _notAnyPath, _notAnyObserve, _notAnyClass, _notAnyStyle }
+export { _btn, _fn, _class, _style }
 `
   const probePath = `${process.cwd()}/dist/.type-negative-probe.ts`
   const result = await typecheck(probePath, probe)
   // an UNUSED @ts-expect-error is itself an error, so this fails in BOTH
   // directions: if the rejections stop happening, and if they start over-firing
   expect(result).toEqual(CLEAN)
+}, 60_000)
+
+// None of these compiled, and every one of them works: `class` and `style`
+// were typed as what you may pass once, and not as what you may bind.
+test('a bound class or style compiles, whole and entry by entry', async () => {
+  const probe = `
+import { elements, tosi } from '${process.cwd()}/dist/index'
+const { app } = tosi({
+  app: {
+    name: 'a', on: true, names: ['a'], map: { a: true }, look: { color: 'red' },
+    rows: [{ id: 1, done: false }],
+  },
+})
+const { div, ul } = elements
+export const made = [
+  div({ class: app.name }),
+  div({ class: app.names }),
+  div({ class: app.map }),
+  div({ class: app.on.tosi.as((on) => (on ? 'on' : 'off')) }),
+  div({ class: { on: true } }, { class: ['a', false, null] }),
+  div({ style: app.look }),
+  div({ style: app.on.tosi.as((on) => ({ color: on ? 'red' : 'blue' })) }),
+  div({ style: { color: app.name, width: app.on.tosi.as((on) => (on ? 1 : 2)) } }),
+  div({ style: 'color: red' }, { style: null }, { style: false }),
+  ul(
+    ...app.rows.tosi.listBinding(({ li }, item) =>
+      li({ class: item.done.tosi.as((done) => (done ? 'done' : 'todo')) })
+    )
+  ),
+]
+`
+  expect(
+    await typecheck(`${process.cwd()}/dist/.type-bound-probe.ts`, probe)
+  ).toEqual(CLEAN)
 }, 60_000)
 
 /*

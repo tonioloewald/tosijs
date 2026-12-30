@@ -175,7 +175,9 @@ export function assertSafeLeafKey(key: string): void {
  * inherited member still reads: a getter on a class is legal state.
  */
 export const isInheritedBuiltIn = (obj: any, key: string): boolean =>
-  (key === 'constructor' || key === 'prototype') && !Object.hasOwn(obj, key)
+  (key === 'constructor' || key === 'prototype') &&
+  obj != null &&
+  !Object.hasOwn(obj, key)
 
 // whether the last setByPath built a missing container on its way down: a
 // write through a missing record, which the proxy warns about (owner,
@@ -429,5 +431,8 @@ function setByPath(
 function deleteByPath(orig: TosiObject | TosiArray, path: string): boolean {
   return setByPath(orig, path, _delete_)
 }
+
+/** the `[1]` or `[id=7]` a path to a row ends in (`[=key]` is a key) */
+export const ROW_SUFFIX = /\[(?!=)[^\]]*\]$/
 
 export { getByPath, setByPath, deleteByPath, pathParts }

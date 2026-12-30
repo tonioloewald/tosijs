@@ -48,6 +48,14 @@ throwing, or buffer inside the transport.
       value: any
     }
 
+**A message with no `value` means the key was deleted** (`JSON.stringify`
+drops an `undefined` one). The receiving side deletes it too, and a server
+that keeps state should.
+
+If a page has two connections to the same path, what arrives on one is applied
+and is not sent on by the other: two servers with a page between them stay
+separate. To join them, forward in your transport.
+
 Messages are **batched** — `send()` receives an array of accumulated
 deltas flushed at the throttle interval, and `onReceive()` delivers
 batches from the server.
@@ -120,7 +128,8 @@ function firebaseTransport(db, rootPath) {
     send(messages) {
       const updates = {}
       for (const msg of messages) {
-        updates[`${rootPath}/${msg.path}`] = msg.value
+        // null deletes a key; Firebase refuses undefined
+        updates[`${rootPath}/${msg.path}`] = msg.value ?? null
       }
       update(ref(db), updates)
     },

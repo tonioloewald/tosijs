@@ -572,6 +572,22 @@ describe('static initAttributes', () => {
     el.remove()
   })
 
+  // it wrote the text "null", which parses as NaN (1.12.0 review, M3)
+  test('null and undefined remove a number attribute, as they do a string one', () => {
+    const el = staticAttrsComponent()
+    document.body.appendChild(el)
+    for (const nothing of [null, undefined]) {
+      for (const name of ['count', 'caption']) {
+        el[name] = name === 'count' ? 7 : 'seven'
+        expect(el.hasAttribute(name)).toBe(true)
+        el[name] = nothing
+        expect(el.hasAttribute(name)).toBe(false)
+        expect(el[name]).toBe(nothing)
+      }
+    }
+    el.remove()
+  })
+
   test('boolean attribute defaults to false', () => {
     const el = staticAttrsComponent()
     document.body.appendChild(el)

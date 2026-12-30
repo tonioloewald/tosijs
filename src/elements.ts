@@ -543,9 +543,7 @@ const elementProp = (
   bound = false
 ) => {
   if (key === 'style') {
-    if (value == null) {
-      elt.removeAttribute('style')
-    } else if (typeof value === 'object') {
+    if (value !== null && typeof value === 'object') {
       for (const prop of Object.keys(value)) {
         const propVal = value[prop]
         if (!bound && isBindable(propVal)) {
@@ -557,7 +555,7 @@ const elementProp = (
         }
       }
     } else {
-      elt.setAttribute('style', value)
+      setAttr(elt, key, value)
     }
   } else if (key === 'class') {
     // 'foo bar', ['foo', 'bar baz'], or { foo: true, bar: false }, which adds
@@ -594,9 +592,10 @@ const elementProp = (
     // and left the property alone wherever that was still undefined (#2464).
     // Nor is an array, on a custom element; elsewhere, and under data- and
     // aria-, "4,2" is what `strokeDasharray: [4, 2]` means
+    // (toDOM is handed a proxy, which has a toString of its own: ask the value)
     const text =
       value == null ||
-      renderableAsText(value) ||
+      renderableAsText(tosiValue(value)) ||
       (Array.isArray(value) &&
         (!elt.tagName.includes('-') || /^(data|aria)-/.test(attr)))
 
@@ -652,8 +651,9 @@ const elementProp = (
       // by name with the camelCase kept: `viewBox`, never `view-box`. Behind
       // the writability check alone (#5237, `input.list`), every camelCase
       // SVG attribute fell through to the kebab-case fallback below, and
-      // every icon drew at the default 300px width.
-      elt.setAttribute(key, value)
+      // every icon drew at the default 300px width. Its booleans are the
+      // words "true" and "false", and false is what a missing one means.
+      setAttr(elt, key, value === true ? 'true' : value)
     } else {
       // (an `elt[attr]` property branch stood here: attr is key when key has
       // no capital, which the branch above asked, and kebab-case otherwise,

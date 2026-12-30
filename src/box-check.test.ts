@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import ts from 'typescript'
 import { checkBoxes } from './box-check'
 import { tosi } from './xin-proxy'
+import { elements } from './elements'
 import { tosiValue } from './metadata'
 import { updates } from './path-listener'
 
@@ -28,7 +29,7 @@ interface State {
   nick: string | null
   user?: { name: string; admin: boolean }
   items: number[]
-  rows: { id: number; done: boolean }[]
+  rows: { id: number; done: boolean; nick?: string | null }[]
   onDone?: () => string
   record: { value: boolean }
 }`
@@ -128,9 +129,10 @@ const UNSEEN = `
 `
 const forms = (list: string) => list.trim().split('\n')
 
-const HEAD = `import { tosi, tosiValue } from './index'
+const HEAD = `import { tosi, tosiValue, elements } from './index'
 ${TYPES}
 const { app } = tosi({ app: {} as State })
+const { div, span, ul, button } = elements
 `
 const FIRST = HEAD.split('\n').length
 
@@ -244,6 +246,124 @@ test('each message names the box, the problem and what to write', () => {
   // the data's own `value` hides the box's
   expect(messages('!app.record')).toEqual([
     '`app.record` is a box, and a box is always truthy. Test its value: `app.record.tosi.value`',
+  ])
+}, 60_000)
+
+/*
+ * WHERE THE CODE RUNS ONCE, `.value` is the wrong advice: the element shows
+ * what was there when it was made, and a list template shows the same for every
+ * row (1.12.0 review, M6). So each form here is rendered as written and with
+ * the message's own code in place of what is between « and », for two states.
+ */
+const MADE_ONCE = `
+div({ class: «app.flag ? 'on' : 'off'» })
+div({ title: «app.nick ? 'is ' + app.nick : 'none'» })
+div(«app.nick ?? 'none'»)
+span({ title: «app.name === 'Ada' ? 'her' : 'them'» }, 'x')
+div({ style: { color: «app.flag ? 'red' : 'blue'» } })
+div({ class: «{ on: app.flag && true, card: true }» })
+div(«app.user ? 'a user' : 'no user'»)
+div(span({ hidden: «!app.flag» }, 'x'))
+ul(...app.rows.tosi.listBinding(({ li }, item) => li({ class: «item.done ? 'done' : 'todo'» })))
+ul(...app.rows.tosi.listBinding(({ li }, item) => li(«item.nick ?? 'none'»)))
+ul(...app.rows.tosi.listBinding(({ li, b }, item) => li(b(«(item.nick || 'none')»))))
+`
+const render = async (form: string, state: object): Promise<string> => {
+  const { app } = tosi({ app: state }) as any
+  await updates()
+  const { div, span, ul } = elements
+  // made while the state is EMPTY, as an element often is, and then filled
+  const el = new Function(
+    ...['app', 'div', 'span', 'ul'],
+    transpiler.transformSync(`globalThis.boxFormAnswer = ${form}`) +
+      ';return globalThis.boxFormAnswer'
+  )(app, div, span, ul)
+  document.body.append(el)
+  await updates()
+  const shown = [el.outerHTML]
+  tosi({
+    app: {
+      ...full(),
+      rows: [
+        { id: 1, done: true, nick: 'Bo' },
+        { id: 2, done: false, nick: null },
+      ],
+    },
+  })
+  await updates()
+  shown.push(el.outerHTML)
+  el.remove()
+  return shown.join('\n').replace(/ class="-tosi-\w+"| ?-tosi-\w+/g, '')
+}
+
+test('where an element is made, the message gives a binding, and it works', async () => {
+  const marked = forms(MADE_ONCE)
+  const lines = marked.map((form) => form.replace(/[«»]/g, ''))
+  const said = checkBoxes(ts, programOf(lines))
+  expect(said.map(({ line }) => line - FIRST)).toEqual(lines.map((_, i) => i))
+  const fixed = marked.map((form, i) =>
+    form.replace(/«.*»/, () => said[i].message.match(/`([^`]+)`$/)![1])
+  )
+  expect(fixed.filter((form) => !form.includes('.tosi.as((value) =>'))).toEqual(
+    []
+  )
+  // it compiles, with nothing left to report
+  const program = programOf(fixed)
+  expect(
+    ts
+      .getPreEmitDiagnostics(program)
+      .map(({ messageText }) =>
+        ts.flattenDiagnosticMessageText(messageText, ' ')
+      )
+  ).toEqual([])
+  expect(checkBoxes(ts, program)).toEqual([])
+  // and follows the state, row by row
+  const shown: string[] = []
+  for (const form of fixed) shown.push(await render(form, empty()))
+  expect(shown.join('\n')).toBe(`<div class=" off"></div>
+<div class=" on"></div>
+<div title="none"></div>
+<div title="is Bo"></div>
+<div><span>none</span></div>
+<div><span>Bo</span></div>
+<span title="them">x</span>
+<span title="her">x</span>
+<div style="color: blue;"></div>
+<div style="color: red;"></div>
+<div class=" card"></div>
+<div class=" card on"></div>
+<div><span>no user</span></div>
+<div><span>a user</span></div>
+<div><span hidden="">x</span></div>
+<div><span>x</span></div>
+<ul><!----><li class=" todo"></li><!----></ul>
+<ul><!----><li class=" done"></li><li class=" todo"></li><!----></ul>
+<ul><!----><li><span>none</span></li><!----></ul>
+<ul><!----><li><span>Bo</span></li><li><span>none</span></li><!----></ul>
+<ul><!----><li><b><span>none</span></b></li><!----></ul>
+<ul><!----><li><b><span>Bo</span></b></li><li><b><span>none</span></b></li><!----></ul>`)
+}, 60_000)
+
+test('elsewhere in one, it says what fits', () => {
+  const advice = (form: string) =>
+    checkBoxes(ts, programOf([form])).map(({ message }) =>
+      message.replace(/^.*?(truthy|fallback)\. /, '')
+    )
+  // a handler runs later, when the value is what is wanted
+  expect(
+    advice('button({ onClick() { if (app.flag) app.count.value = 1 } })')
+  ).toEqual(['Test its value: `app.flag.value`'])
+  // in a template and in no element: there is nothing to put a binding in
+  expect(
+    advice(
+      'app.rows.tosi.listBinding(({ li }, item) => { const text = item.nick ?? "none"; return li(text) })'
+    )
+  ).toEqual([
+    'A list template runs once, for all its rows, so bind it: `item.nick.tosi.as((value) => …)`',
+  ])
+  // a prop made by a spread is no prop yet
+  expect(advice("div({ ...(app.flag ? { id: 'x' } : {}) })")).toEqual([
+    'Test its value: `app.flag.value`',
   ])
 }, 60_000)
 

@@ -14,11 +14,29 @@ finds these and says what to write instead:
 > `app.isAdmin` is a box, and a box is always truthy. Test its value:
 > `app.isAdmin.value`
 
+## In an element, bind it
+
+Code that makes an element runs once, and a list template once for all its
+rows. `.value` there shows what the state was at that moment, for good. So
+inside an element creator the message gives you a
+[binding](/xin/#proxytosiastransformation) instead:
+
+```
+li({ class: item.done ? 'done' : 'todo' })                             // wrong
+li({ class: item.done.value ? 'done' : 'todo' })                       // wrong: read once
+li({ class: item.done.tosi.as((value) => (value ? 'done' : 'todo')) }) // follows each row
+```
+
+If the answer depends on two boxes, name both:
+`item.done.tosi.as(app.mode, (done, mode) => …)`. In an event handler
+`.value` is right, because the handler runs when it is needed.
+
 ## With ESLint
 
 The rule needs types, so it needs
 [typescript-eslint](https://typescript-eslint.io/getting-started/typed-linting/)
-with `projectService` on:
+with `projectService` on, and TypeScript 5 or 6. (TypeScript 7 has a different
+JavaScript API, which this doesn't use.)<!-- as-of: 2026-12-30 | TypeScript 7.1.2 has no createProgram; 5.9.3 and 6.0.3 pass this check's tests -->
 
 ```typescript
 // eslint.config.mjs
@@ -51,9 +69,11 @@ const { fileNames, options } = ts.getParsedCommandLineOfConfigFile(
 )!
 const program = ts.createProgram(fileNames, options)
 
-for (const { file, line, column, message } of checkBoxes(ts, program)) {
+const mistakes = checkBoxes(ts, program)
+for (const { file, line, column, message } of mistakes) {
   console.log(`${file}:${line}:${column} ${message}`)
 }
+if (mistakes.length > 0) ts.sys.exit(1)
 ```
 
 It checks the program's own files. Pass an array of source files as a third

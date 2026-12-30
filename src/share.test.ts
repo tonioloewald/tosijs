@@ -395,6 +395,28 @@ describe('share', () => {
     expect(stored).toEqual({ size: 'lg' })
   })
 
+  test('a deleted key is gone in the other tab, not undefined there', async () => {
+    const { tDel } = tosi({ tDel: { a: 1, b: 2 } as Record<string, number> })
+    await updates()
+    await share(tDel)
+    const otherTab = new BroadcastChannel(CHANNEL_NAME)
+    const heard: any[] = []
+    otherTab.onmessage = (e) => heard.push(e.data)
+    delete tDel.a
+    await updates()
+    await tick()
+    const sent = heard.filter(({ path }) => path === 'tDel.a')
+    expect(sent.length).toBe(1)
+
+    // the other tab, which still has it
+    ;(registry as any).tDel.a = 1
+    otherTab.postMessage({ ...sent[0], origin: 'other-tab' })
+    await tick()
+    await updates()
+    expect(Object.keys(getByPath(registry, 'tDel'))).toEqual(['b'])
+    otherTab.close()
+  })
+
   // --- Loop Prevention ---
 
   test('inbound changes do NOT re-broadcast', async () => {

@@ -329,7 +329,14 @@ describe('no read returns a built-in prototype', () => {
   })
 
   test('nor through a constructor or prototype the parent does not have (#4271)', () => {
-    const CONSTRUCTORS = [Object, Array, Function, String, Number, Boolean]
+    // by name, not identity: the proxy binds a function it hands out, and
+    // `bound Object` is not `Object`, so `xin['t.row[constructor]']` went
+    // unseen here (1.12.0 review, M1)
+    const CONSTRUCTOR =
+      /^(bound )*(Object|Array|Function|String|Number|Boolean)$/
+    // By property (`row.constructor`) it is JavaScript's, as it is on any
+    // object, so a probe that indexes with the bare name asks nothing of us
+    const byProperty = /\['(constructor|prototype)'\]/
     const spellings = (name: string) => [`.${name}`, `[${name}]`, `[=${name}]`]
     const segments = [
       ...spellings('constructor'),
@@ -344,9 +351,10 @@ describe('no read returns a built-in prototype', () => {
     let asked = 0
     const look = (how: string, value: unknown) => {
       asked++
-      const name = CONSTRUCTORS.includes(value as any)
-        ? (value as any).name
-        : builtInNamed(value)
+      const name =
+        typeof value === 'function' && CONSTRUCTOR.test(value.name)
+          ? value.name
+          : builtInNamed(value)
       if (name !== undefined) found.push(`${how} is ${name}`)
     }
     for (const parent of PARENTS)
@@ -355,6 +363,7 @@ describe('no read returns a built-in prototype', () => {
           const path = parent + segment + tail
           const boundaries = [parent.length, parent.length + segment.length]
           for (const { how, ask } of probesFor(path, boundaries)) {
+            if (byProperty.test(how)) continue
             let got: unknown
             try {
               got = ask()

@@ -92,8 +92,7 @@ Reports about this surface most likely to be real:
   `form-action` CSP is the control for that).
 - **The path sink** (`setByPath`, the proxy, `share()`/`sync()` inbound): a
   path or key from data must never reach the prototype chain, whatever its
-  spelling. (One known residual, for READS: a path through an inherited
-  `constructor`. See below.)
+  spelling.
 
 ### Changed in 1.11.0
 
@@ -129,7 +128,7 @@ Fixed in 1.10.14, with the detail in `CHANGELOG.md`:
   `rows[0].pw` withholds (1.8.0 to 1.10.13), and in any app `rows[0x2] = x`
   wrote row 0. An index is plain digits now; anything else names no row.
 
-Known and still open, so not news if you find them:
+Known then, and what has become of each:
 
 - **The agent surface's gates compare the path as the caller spelled it**,
   1.8.0 onwards (tosijs#32 and #52; out of scope since 1.10.15, see Scope
@@ -152,10 +151,15 @@ Known and still open, so not news if you find them:
 - **A read through an inherited `constructor`** returns the built-in
   constructor, and from it the prototype (`boxed.x.constructor.prototype.value`).
   Writes through the proxy are refused; the hand-out is to code that mutates
-  what it read. Fixed after 1.11.1 (#4271).
+  what it read. 1.6.0 to 1.11.1; fixed in 1.12.0 (#4271). Reached by property,
+  `xin.x.constructor` is JavaScript's, as on any object, and leads to no
+  prototype.
 - **A write to a parent path skips an inline contract** on a field beneath
   it: `agent.write('app.form', {...})` where an element binds `app.form.level`
-  with a contract. Fixed after 1.11.1 (#4288).
+  with a contract. 1.8.0 to 1.11.1; fixed in 1.12.0 (#4288), except where a
+  key or a row's id has a dot in it, and a write BELOW an object that has the
+  contract is not checked against it. Contracts are not a boundary (see
+  Scope).
 
 Since 1.10.15 the first of these is out of scope rather than open, and
 since 1.11.0 no path is withheld by spelling at all; the "most likely to be

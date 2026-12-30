@@ -89,6 +89,11 @@ should be the module names.
     the field `BoxedProxy<Row[]>`.
 
   `app.rows.push(row as any)` still compiles, and you no longer need the cast.
+- **`agent.write()` to a parent path can be refused.** It is checked against
+  the inline contracts of the fields below it, as a write to the field itself
+  is. Send values those contracts accept.
+- **A `sync()` or `share()` message with no `value` deletes the key.** It set
+  the key to `undefined`. A server that keeps state should delete it as well.
 - **A write through a missing record logs a warning** (once per path). It
   still works. If a form builds a record field by field, start the record
   as `{}` to keep it quiet, or set `settings.quiet`.

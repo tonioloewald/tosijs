@@ -9,7 +9,7 @@ For releases before 1.6.0, see the git history (`git log`) and tags.
 ## [Unreleased]
 
 Follow-ups to an outside audit of the 1.11.1 code (#5442, #5447, #5449,
-#5450) and to 1.11.1's own review. Eleven change what you get, towards what
+#5450) and to 1.11.1's own review. Twelve change what you get, towards what
 the docs promise (marked Breaking), and two change what TypeScript accepts; the
 [Migration guide](https://tosijs.net/Migration/) has what to check.
 
@@ -18,8 +18,9 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
 - **`tosijs/eslint` finds a box used as if it were its value.** `if (app.flag)`,
   `app.name === 'Ada'` and `app.nick ?? 'none'` compile and never look at the
   value, because a box is an object. An ESLint rule, `tosijs/no-bare-box`,
-  reports them and says what to write; `checkBoxes(ts, program)` is the same
-  check for a project without ESLint. It adds nothing to your app, and tosijs
+  reports them and says what to write: the value, or, in code that makes an
+  element, a binding. `checkBoxes(ts, program)` is the same check for a
+  project without ESLint. It adds nothing to your app, and tosijs
   still has no dependencies.
   [How to set it up](https://tosijs.net/eslint/) (#5973).
 - **`this.isDisabled` on a component** is `true` while it is disabled, by its
@@ -37,9 +38,11 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
 - **Breaking: `null`, `undefined` and `false` remove an attribute.** An
   element creator, or a binding, wrote the text `"null"` or `"undefined"`
   where a prop is an attribute (`div({ dataFoo: null })`, a bound path going
-  missing). `true` still sets it empty. One `setAttr()` now serves element
-  creators, component attribute reflection and declarative binding, which
-  already did this (#5442).
+  missing), including an SVG `href`, a `style`, and a component attribute
+  declared as a number. `true` still sets it empty (`"true"` on SVG, where
+  that is the word). One `setAttr()` now serves element creators, component
+  attribute reflection and declarative binding, which already did this
+  (#5442).
 - **Breaking: a list whose `idPath` holds `[`, `]` or `=` throws.** A row's
   path is built from the idPath, and a bracket in it does not parse, so every
   row rendered blank with nothing said. An idPath is a key or a dotted path
@@ -57,6 +60,9 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
   stayed disabled and out of the form's data for good. Now it queues a render
   and leaves `disabled` to whoever set it, as a native control does. Read
   `this.isDisabled` in `render()`, and style `:host(:disabled)` (#6112).
+
+  > If you use tosijs-ui, use 1.21.4 or later with this version: before it,
+  > `<tosi-otp>` looks enabled in a disabled `<fieldset>`.
 - **Breaking: resetting a form puts a component back to its `value`
   attribute**, as it does an `<input>`. It was emptied. A `defaultValue` of
   your own still wins (#6112).
@@ -70,7 +76,7 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
   and translucent text was measured as if it were opaque, so faint text passed.
   `contrastRatio()` returns `null` for a background that isn't opaque (#4251).
 - **Breaking: a path to a `constructor` or `prototype` an object doesn't have
-  reads as `undefined`.** Every object inherits a `constructor`, so
+  reads as `undefined`**, in every spelling (1.6.0 to 1.11.1). Every object inherits a `constructor`, so
   `boxed['user.constructor'].value` was `Object`, and one step on was
   `Object.prototype`, for an app to change by mistake or for someone else's
   key. A table with a column named `constructor` showed
@@ -112,8 +118,6 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
   there**, and so does inserting a bound element into one. It said the element
   was not part of a list. A `.tosi.as()` that mixes a row's path with another
   resolves there as well (#5444).
-- **Two `sync()` connections no longer silence each other.** A change that
-  arrived on one was taken for an echo by the other and never sent on (#5448).
 - **Breaking: a contract `type` list naming no type refuses every value.**
   `type: []` and `type: [1]` dropped their non-string entries and then
   checked nothing, so they accepted everything; a misspelt string type
@@ -123,7 +127,9 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
   bound elements kept showing it. It now notifies like a write.
   `delete box.value` deletes what the box names, and a path in one string
   (`delete xin['app.user.name']`) means what it means to a read or a write,
-  where it deleted nothing. `delete app.items[1]` removes the row, as
+  where it deleted nothing. `share()` and `sync()` pass it on: a message with
+  no `value` deletes the key on the other side, where it used to set it to
+  `undefined`. `delete app.items[1]` removes the row, as
   `splice` does, where it left a hole (#5508).
 - **TypeScript agrees that a missing path is a box at every depth.** Since
   1.11.1 the runtime gives a box under a missing or `null` record (#5320),
@@ -154,6 +160,9 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
   `app.rows.length > 0` works and no longer compiles, like any other boxed
   number; write `app.rows.length.value > 0`. Nothing changes at runtime
   (#5989).
+- **A bound `class` or `style` compiles.** `class: app.name`,
+  `class: item.done.tosi.as((v) => (v ? 'done' : ''))` and a box or a
+  `.tosi.as()` in a `style` have always worked, and were type errors.
 - **State exported from a module that imports `tosijs/state` can have its
   declarations emitted.** `tsc --declaration` failed with TS2742, because the
   entry didn't export the types a box is made of (#5989).
@@ -202,9 +211,9 @@ the docs promise (marked Breaking), and two change what TypeScript accepts; the
   (#5446).
 - **`Color.fromCss()`, `Color.fromVar()` and `getCssVar()` work in a `<head>`
   script.** They threw before `<body>` was parsed (#6071).
-- **`agent.write()` to a parent path asks the inline contracts below it.**
-  `write('app.form', { level: 'seven' })` was accepted where
-  `write('app.form.level', 'seven')` was refused. What the new value leaves
+- **Breaking: `agent.write()` to a parent path asks the inline contracts below
+  it.** `write('app.form', { level: 'seven' })` was accepted where
+  `write('app.form.level', 'seven')` was refused (1.8.0 to 1.11.1). What the new value leaves
   out, a row or a field, has nothing to check (#4288).
 - **`describe()` lists the map in document order.** It was four walks over
   the page (bound elements, then handlers, then editable regions, then links)

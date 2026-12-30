@@ -423,8 +423,17 @@ export interface ElementProps<T = Element> {
    * equivalent; with a PATH STRING this is the only form that works, for the
    * same always-truthy reason as `bindEnabled`. Not deprecated. */
   bindDisabled?: TosiBindingShortcut
-  style?: TosiStyleRule
-  class?: TosiClassSpec
+  // both can be bound, whole or (a style) entry by entry, and neither said so:
+  // `class: app.name`, and `item.done.tosi.as((v) => …)`, were type errors
+  style?:
+    | string
+    | false
+    | null
+    | TakeDescriptor
+    | BoxedScalar<any>
+    | TosiProps<any>
+    | { [K in keyof TosiStyleRule]: TosiStyleRule[K] | TakeDescriptor | BoxedScalar<any> }
+  class?: TosiClassSpec | TakeDescriptor | BoxedScalar<any> | TosiProps<any>
   apply?: (element: Element) => void | Promise<void>
   /** inline contract: JSON-Schema-shaped description of the element's bound
    *  value — harvested into the agent surface's map, enforced on agent

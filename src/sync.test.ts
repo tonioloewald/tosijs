@@ -240,22 +240,66 @@ describe('sync', () => {
     expect(transport.sent.length).toBe(0)
   })
 
-  test('two connections to one path do not silence each other (#5448)', async () => {
-    const { s5448 } = tosi({ s5448: { a: 1 } })
-    const other = new MockTransport()
-    const first = await sync(transport, { throttleInterval: 10 }, s5448)
-    const second = await sync(other, { throttleInterval: 10 }, s5448)
-    await tick()
-    transport.sent.length = other.sent.length = 0
-
-    // what arrives on one is news to the other, and an echo to itself
-    transport.deliver([{ path: 's5448.a', value: 2 }])
+  // A page with two connections and a route between them: here one relay both
+  // are clients of, which passes each batch to the other. What each connection
+  // hears must not count as news to the other, or an edit goes round for good,
+  // and a stale one that comes back replaces a newer one (1.12.0 review, B1).
+  // Delivery is stepped by hand: with timers it often died out by luck
+  test('two connections with a route between them settle, on the last edit', async () => {
+    const { sLoop } = tosi({ sLoop: { text: '' } })
     await updates()
-    await tick()
-    expect(transport.sent).toEqual([])
-    expect(other.sent).toEqual([[{ path: 's5448.a', value: 2 }]])
-    first.disconnect()
-    second.disconnect()
+    const pair = [new MockTransport(), new MockTransport()]
+    const open = [
+      await sync(pair[0], { throttleInterval: 5 }, sLoop),
+      await sync(pair[1], { throttleInterval: 5 }, sLoop),
+    ]
+    for (const text of ['a', 'ab', 'abc']) {
+      sLoop.text = text
+      await updates()
+      await tick(10)
+    }
+    let relayed = 0
+    for (; relayed < 40 && pair.some((it) => it.sent.length > 0); relayed++) {
+      const from = pair[0].sent.length > 0 ? 0 : 1
+      const batch = JSON.stringify(pair[from].sent.shift())
+      pair[1 - from].deliver(JSON.parse(batch))
+      await updates()
+      await tick(10)
+    }
+    expect(relayed).toBe(6) // each edit, once from each connection
+    expect(sLoop.text.value).toBe('abc')
+    open.forEach((it) => it.disconnect())
+  })
+
+  // --- Deleting ---
+
+  test('a deleted key is gone on the other side, not undefined there', async () => {
+    const { sDel } = tosi({
+      sDel: { cart: { a: 1, b: 2 } as Record<string, number>, list: [1, 2] },
+    })
+    await updates()
+    const { disconnect } = await sync(transport, { throttleInterval: 5 }, sDel)
+    delete sDel.cart.a
+    await updates()
+    await tick(10)
+    const wire = JSON.stringify(transport.sent.flat())
+    expect(wire).toBe('[{"path":"sDel.cart.a"}]')
+
+    // the peer, which still has it
+    ;(registry as any).sDel.cart.a = 1
+    transport.deliver(JSON.parse(wire))
+    await updates()
+    expect(getByPath(registry, 'sDel.cart')).toEqual({ b: 2 })
+    expect(Object.keys(getByPath(registry, 'sDel.cart'))).toEqual(['b'])
+
+    // nothing is created on the way to a key that was never there
+    transport.deliver([{ path: 'sDel.never.x' } as any])
+    // and a row without a value is not a row removed: that sends the list
+    transport.deliver([{ path: 'sDel.list[0]' } as any])
+    await updates()
+    expect('never' in getByPath(registry, 'sDel')).toBe(false)
+    expect(getByPath(registry, 'sDel.list')).toEqual([undefined, 2])
+    disconnect()
   })
 
   test('nothing is sent once an observer of the same change has disconnected', async () => {

@@ -345,11 +345,11 @@ Then it will trigger any observers looking for relevant changes. And each change
 and tell it the `path` that was changed. E.g. an observer watching `luhrman` will be fired if `luhrman`
 or one of `luhrman`'s properties is changed.
 
-**Deleting is a change too** (since 1.11.2). `delete luhrman.job` removes the
+**Deleting is a change too** (since 1.12.0). `delete luhrman.job` removes the
 key and notifies `foo.luhrman.job`, so anything bound to it clears, and
 `delete luhrman.value` deletes `foo.luhrman`, as `luhrman.value = x` writes it.
 Deleting a row of a list (`delete app.items[1]`) removes it, as `splice` does,
-rather than leaving a hole, and the list redraws. Before 1.11.2 a `delete`
+rather than leaving a hole, and the list redraws. Before 1.12.0 a `delete`
 changed the data and told no one, so the page kept showing what was gone.
 
 ## Scalars are boxed
