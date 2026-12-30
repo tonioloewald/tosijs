@@ -132,7 +132,7 @@ check.
   (`delete xin['app.user.name']`) means what it means to a read or a write,
   where it deleted nothing. `share()` and `sync()` pass it on: a message with
   no `value` deletes the key on the other side, where it used to set it to
-  `undefined`. `delete app.items[1]` removes the row, as
+  `undefined`. A computed property (a getter) there stays. `delete app.items[1]` removes the row, as
   `splice` does, where it left a hole (#5508).
 - **TypeScript agrees that a missing path is a box at every depth.** Since
   1.11.1 the runtime gives a box under a missing or `null` record (#5320),
@@ -166,6 +166,9 @@ check.
 - **A bound `class` or `style` compiles.** `class: app.name`,
   `class: item.done.tosi.as((v) => (v ? 'done' : ''))` and a box or a
   `.tosi.as()` in a `style` have always worked, and were type errors.
+- **`share()` saves a path shared inside another shared path.** With both
+  `app` and `app.settings` shared, a change in `app.settings` was saved for
+  `app` only, so the next start put the old settings back.
 - **State exported from a module that imports `tosijs/state` can have its
   declarations emitted.** `tsc --declaration` failed with TS2742, because the
   entry didn't export the types a box is made of (#5989).
@@ -252,7 +255,7 @@ check.
 gz bytes against v1.11.1. In `module.js` about 135 is the missing-record
 warning, about 120 the `idPath` guard (nearly all its message), about 87
 `delete` notifying, and about 70 rows of a list with no `idPath` following
-their item. The other fixes came to about 20 together, because each group of
+their item. The other fixes came to about 10 together, because each group of
 them came with a pass that took duplicated code out. Budgets, all
 owner-approved: `module.js` and `main.js` 50_050 → 50_500, `index.js` 32_550 →
 32_900, `core.js` 29_950 → 30_200, `state.js` 20_550 → 20_700; the reasons are
@@ -260,9 +263,9 @@ in [bin/bundles.ts](https://github.com/tonioloewald/tosijs/blob/main/bin/bundles
 
 | bundle | v1.11.1 | 1.12.0 | Δ |
 | --- | --- | --- | --- |
-| `index.js` | 31_419 | 31_765 | **+346** |
-| `module.js` | 48_717 | 49_147 | **+430** |
-| `main.js` | 49_002 | 49_458 | **+456** |
+| `index.js` | 31_419 | 31_769 | **+350** |
+| `module.js` | 48_717 | 49_138 | **+421** |
+| `main.js` | 49_002 | 49_468 | **+466** |
 | `core.js` | 28_727 | 29_057 | **+330** |
 | `state.js` | 19_224 | 19_666 | **+442** |
 

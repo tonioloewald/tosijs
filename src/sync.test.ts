@@ -1,5 +1,5 @@
 import { test, expect, describe, beforeEach } from 'bun:test'
-import { xin, updates } from './xin'
+import { xin, touch, updates } from './xin'
 import { tosi } from './xin-proxy'
 import { registry } from './registry'
 import { getByPath } from './by-path'
@@ -303,6 +303,101 @@ describe('sync', () => {
     transport.deliver([{ path: 'sDel.cart[=b]' }])
     await updates()
     expect(Object.keys(getByPath(registry, 'sDel.cart'))).toEqual([])
+    disconnect()
+  })
+
+  // the messages that carry a value have this test (above); one that carries
+  // none takes another way in, which reads inherited members on its way
+  test('a message without a value cannot delete from a built-in', async () => {
+    const { sHost } = tosi({
+      sHost: { list: [1], act: () => 1, name: 'x', own: { constructor: 1 } },
+    })
+    await sync(transport, {}, sHost)
+    const builtIns = [Object, Array, Function, String, Number].flatMap((it) => [
+      it,
+      it.prototype,
+      it.prototype.toString,
+    ])
+    const shape = () =>
+      builtIns.map((it) => Object.getOwnPropertyNames(it).join())
+    const before = shape()
+    const paths = ['', '.list', '.act', '.name', '.own', '.list[0]'].flatMap(
+      (base) =>
+        ['toString', 'constructor', '__proto__', 'prototype', 'push'].flatMap(
+          (key) =>
+            [`.${key}`, `[=${key}]`, `[${key}]`].flatMap((step) =>
+              ['', '.name', '.prototype', '.prototype.toString', '.length'].map(
+                (tail) => `sHost${base}${step}${tail}`
+              )
+            )
+        )
+    )
+    const quiet = console.error
+    console.error = () => {}
+    try {
+      transport.deliver(paths.map((path) => ({ path })))
+      await updates()
+    } finally {
+      console.error = quiet
+    }
+    expect(paths.length).toBe(450)
+    expect(shape()).toEqual(before)
+    // an app's own key with one of those names is data, and goes
+    expect(Object.keys(getByPath(registry, 'sHost.own'))).toEqual([])
+    expect(getByPath(registry, 'sHost.list')).toEqual([1])
+  })
+
+  // A touched getter that returns undefined sends what a deleted key sends,
+  // and the getter IS the property, so the peer lost it (1.12.0 re-review)
+  test('a message without a value leaves a computed property alone', async () => {
+    const { sGet } = tosi({
+      sGet: {
+        a: 1,
+        held: 0 as any,
+        get nothing() {
+          return undefined
+        },
+        get five() {
+          return 5
+        },
+        get both() {
+          return this.held
+        },
+        set both(value: any) {
+          this.held = value
+        },
+        set only(value: any) {
+          this.held = value
+        },
+      },
+    }) as any
+    await updates()
+    const { disconnect } = await sync(transport, { throttleInterval: 5 }, sGet)
+    touch('sGet.nothing')
+    await updates()
+    await tick(10)
+    const wire = JSON.stringify(transport.sent.flat())
+    expect(wire).toBe('[{"path":"sGet.nothing"}]')
+    transport.deliver([
+      ...JSON.parse(wire),
+      { path: 'sGet.a' },
+      { path: 'sGet.five' },
+      { path: 'sGet.both' },
+      { path: 'sGet.only' },
+    ])
+    await updates()
+    const raw = getByPath(registry, 'sGet')
+    expect(Object.keys(raw)).toEqual([
+      'held',
+      'nothing',
+      'five',
+      'both',
+      'only',
+    ])
+    expect(raw.held).toBe(0) // nor is a setter called
+    // the app's own delete still means it
+    delete sGet.nothing
+    expect('nothing' in raw).toBe(false)
     disconnect()
   })
 

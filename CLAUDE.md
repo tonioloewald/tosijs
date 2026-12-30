@@ -856,6 +856,10 @@ Authoritative: `../tosijs-coding-practices/practices/publishing-via-oidc.md`.
    and requires every shipped file unchanged, packs, verifies the tarball against the
    attestation, smoke-tests it, runs `release-doctor`, then **stages**. The dist-tag
    comes from the version (`-rc.N` → `rc`, …), never from a flag.
+   Then, in the background, `bun ../tosijs-coding-practices/tools/publish-watch.ts --tag vX.Y.Z
+   --project tosijs`: it files the owner's approval card when npm can take the approval, and
+   closes it when the run has verified the release. To replace a version that is staged and not
+   approved, the owner rejects it on npmjs.com first; then the number can be staged again.
    8b. **The owner approves** at npmjs.com → tosijs → Staged Packages (2FA; works from a
    phone). The run waits about 5½ hours, then verifies the published integrity, the
    dist-tags and a consumer smoke test **against the registry's copy**. Approved later?

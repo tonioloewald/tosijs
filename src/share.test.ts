@@ -396,7 +396,15 @@ describe('share', () => {
   })
 
   test('a deleted key is gone in the other tab, not undefined there', async () => {
-    const { tDel } = tosi({ tDel: { a: 1, b: 2 } as Record<string, number> })
+    const { tDel } = tosi({
+      tDel: {
+        a: 1,
+        b: 2,
+        get computed() {
+          return undefined
+        },
+      } as Record<string, any>,
+    })
     await updates()
     await share(tDel)
     const otherTab = new BroadcastChannel(CHANNEL_NAME)
@@ -411,10 +419,29 @@ describe('share', () => {
     // the other tab, which still has it
     ;(registry as any).tDel.a = 1
     otherTab.postMessage({ ...sent[0], origin: 'other-tab' })
+    // what a touched getter sends while it returns undefined
+    otherTab.postMessage({
+      ...sent[0],
+      path: 'tDel.computed',
+      origin: 'other-tab',
+    })
     await tick()
     await updates()
-    expect(Object.keys(getByPath(registry, 'tDel'))).toEqual(['b'])
+    expect(Object.keys(getByPath(registry, 'tDel'))).toEqual(['b', 'computed'])
     otherTab.close()
+  })
+
+  // Only the first root the path matched was saved, so the other's stored copy
+  // went stale, and replaced the newer value the next time the app started
+  test('a change under two shared roots is saved for both', async () => {
+    const { tNest } = tosi({ tNest: { inner: { a: 1 } } })
+    await share(tNest, 'tNest.inner')
+    await updates()
+    tNest.inner.a = 2
+    await updates()
+    await tick(600)
+    expect(memStore.data.get('tNest')).toEqual({ inner: { a: 2 } })
+    expect(memStore.data.get('tNest.inner')).toEqual({ a: 2 })
   })
 
   // --- Loop Prevention ---

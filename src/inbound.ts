@@ -2,9 +2,9 @@
 // arrived from elsewhere, and recognising its echo so it is not sent back.
 // Each channel keeps its OWN tracker: one shared set would let a sync delta
 // suppress a share broadcast.
-import { deleteByPath, setByPath, ROW_SUFFIX } from './by-path'
+import { deleteByPath, getByPath, pathParts, setByPath } from './by-path'
 import { registry } from './registry'
-import { tosiPath } from './metadata'
+import { nearestDescriptor, tosiPath } from './metadata'
 import { touch, updates, extendsPath, idPathTouchesFor } from './path-listener'
 
 export const findRoot = (
@@ -26,6 +26,21 @@ export const rootPath = (proxy: any, caller: string): string => {
   return path
 }
 
+// NO VALUE is what a deleted key looks like (JSON has no undefined). Set, it
+// stayed on this side as a key holding undefined. Two things look the same: a
+// row, which is set (removing one sends its list, see deleteProperty in
+// xin.ts), and a computed property, which sends what it returns when it is
+// touched. That one is left alone: deleting it took the getter with it
+const applyValue = (path: string, value: any): void => {
+  const holder = value === undefined ? pathParts(path) : []
+  const keys = holder.at(-1)
+  // the last key, which leaves the path to what holds it. A row has none
+  const key = Array.isArray(keys) ? keys.pop() : undefined
+  if (key === undefined) setByPath(registry, path, value)
+  else if (nearestDescriptor(getByPath(registry, holder), key)?.writable)
+    deleteByPath(registry, path)
+}
+
 export const inboundTracker = () => {
   const inbound = new Map<string, number>()
   const add = (p: string) => inbound.set(p, (inbound.get(p) ?? 0) + 1)
@@ -41,12 +56,7 @@ export const inboundTracker = () => {
       const tracked = [path]
       add(path)
       try {
-        // No value is what a deleted key looks like (JSON has no undefined).
-        // Set, it stayed on this side as a key holding undefined. A row is
-        // left in place: removing one sends its list (deleteProperty in xin.ts)
-        if (value === undefined && !ROW_SUFFIX.test(path))
-          deleteByPath(registry, path)
-        else setByPath(registry, path, value)
+        applyValue(path, value)
         // touch(path) also touches the id-paths of the item it names, and
         // outbound observers must recognise those as this delta's echo too.
         // Asked of the function touch() uses, not a copy of it (#5393).

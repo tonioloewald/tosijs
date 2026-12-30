@@ -49,7 +49,8 @@ throwing, or buffer inside the transport.
     }
 
 **A message with no `value` means the key was deleted** (`JSON.stringify`
-drops an `undefined` one). The receiving side deletes it too. A server that
+drops an `undefined` one). The receiving side deletes it too, unless it is a
+computed property there (a getter), which stays. A server that
 keeps the state as one tree should delete the key from it. One that keeps the
 last message for each path should keep this one as well, and send messages to a
 new client in the order they came: a copy of the parent from before still has

@@ -279,7 +279,7 @@ const arrayIndex = (part: string): number => {
  */
 function walk(
   root: TosiObject | TosiArray,
-  path: string,
+  path: string | PartArray,
   write: boolean,
   val?: any
 ): any {
@@ -410,7 +410,7 @@ function walk(
 }
 
 /** read a path */
-function getByPath(obj: TosiObject | TosiArray, path: string): any {
+function getByPath(obj: TosiObject | TosiArray, path: string | PartArray): any {
   return walk(obj, path, false)
 }
 

@@ -22,7 +22,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="../doc-system.css?v=24f1731f1f9f" data-tosi-doc-system />
+  <link rel="stylesheet" href="../doc-system.css?v=dc31ef090a0a" data-tosi-doc-system />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&amp;family=Spline+Sans+Mono:ital,wght@0,300..700;1,300..700&amp;display=swap" />
   <title>Network Sync — tosijs</title>
   <meta name="description" content="sync() synchronizes tosijs state across the network in real-time via a pluggable transport (websocket, fetch, or your own)." />
@@ -34,13 +34,13 @@
   <meta property="og:description" content="sync() synchronizes tosijs state across the network in real-time via a pluggable transport (websocket, fetch, or your own)." />
   <meta property="og:url" content="https://tosijs.net/sync/" />
   <meta name="twitter:card" content="summary" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Network Sync","description":"sync() synchronizes tosijs state across the network in real-time via a pluggable transport (websocket, fetch, or your own).","url":"https://tosijs.net/sync/","inLanguage":"en","dateModified":"2026-12-30T17:31:11+02:00","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Network Sync","description":"sync() synchronizes tosijs state across the network in real-time via a pluggable transport (websocket, fetch, or your own).","url":"https://tosijs.net/sync/","inLanguage":"en","dateModified":"2026-12-30T16:00:15.086Z","author":{"@type":"Person","name":"Tonio Loewald"},"isPartOf":{"@type":"WebSite","name":"tosijs","url":"https://tosijs.net/"}}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Managing State","item":"https://tosijs.net/managing-state/"},{"@type":"ListItem","position":2,"name":"Network Sync","item":"https://tosijs.net/sync/"}]}</script>
   <link rel="icon" href="../favicon.svg" />
 <script>globalThis.__TJS_LOCAL_BASE="/tjs/"</script>
 </head>
 <body>
-  <tosi-doc-system docs="../docs.json?v=201c0b3c522d" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
+  <tosi-doc-system docs="../docs.json?v=2ff63bcb4e59" config="{&quot;projectName&quot;:&quot;tosijs&quot;,&quot;projectLinks&quot;:{&quot;github&quot;:&quot;https://github.com/tonioloewald/tosijs&quot;},&quot;bookVolumes&quot;:&quot;/epub-volumes.json&quot;,&quot;ebooks&quot;:[{&quot;title&quot;:&quot;tosijs&quot;,&quot;url&quot;:&quot;/tosijs.epub&quot;}]}">
   <article class="doc-content" data-doc="sync.ts">
 <h1 id="network-sync-sync">Network Sync (sync)</h1>
 <p><code>sync()</code> synchronizes state across the network in real-time. Pass it a
@@ -86,7 +86,8 @@ throwing, or buffer inside the transport.</p>
 }
 </code></pre>
 <p><strong>A message with no <code>value</code> means the key was deleted</strong> (<code>JSON.stringify</code>
-drops an <code>undefined</code> one). The receiving side deletes it too. A server that
+drops an <code>undefined</code> one). The receiving side deletes it too, unless it is a
+computed property there (a getter), which stays. A server that
 keeps the state as one tree should delete the key from it. One that keeps the
 last message for each path should keep this one as well, and send messages to a
 new client in the order they came: a copy of the parent from before still has
@@ -271,6 +272,6 @@ Bun WebSocket relay server.</p>
     <li><a href="https://www.npmjs.com/package/tosijs" data-icon="npm">npmjs</a></li>
   </ul>
   </tosi-doc-system>
-  <script src="../iife.js?v=24f1731f1f9f"></script>
+  <script src="../iife.js?v=dc31ef090a0a"></script>
 </body>
 </html>

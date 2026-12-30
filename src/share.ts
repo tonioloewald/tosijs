@@ -248,12 +248,11 @@ function isShareMessage(data: any): data is ShareMessage {
 }
 
 function applyInbound(path: string, value: any): void {
+  const root = findRoot(sharedPaths, path)
+  if (root === undefined) return
   // a live delta landing while a path's snapshot is still being read is
   // fresher than that snapshot — flag it so restore won't overwrite it
-  const root = findRoot(sharedPaths, path)
-  if (root !== undefined && restoringPaths.has(root)) {
-    freshDuringRestore.add(root)
-  }
+  if (restoringPaths.has(root)) freshDuringRestore.add(root)
   tracker.apply(path, value)
 }
 
@@ -275,9 +274,6 @@ function initChannel(): BroadcastChannel {
     const msg = event.data
     if (!isShareMessage(msg)) return
     if (msg.origin === origin) return
-    // Check that the message path falls under a shared root
-    if (findRoot(sharedPaths, msg.path) === undefined) return
-
     applyInbound(msg.path, msg.value)
   }
 
@@ -331,19 +327,17 @@ export async function share(...proxies: any[]): Promise<{ restored: any[] }> {
 
     // Restore from store or seed it
     const stored = await s.get(path)
-    const gotFresh = freshDuringRestore.has(path)
     restoringPaths.delete(path)
-    freshDuringRestore.delete(path)
-    if (stored !== undefined && !gotFresh) {
+    const gotFresh = freshDuringRestore.delete(path)
+    if (stored === undefined) {
+      await s.set(path, getByPath(registry, path))
+    } else if (!gotFresh) {
       // Restore THROUGH applyInbound: it marks the path inbound so the
       // outbound observer (registered just below) treats the restore touch
       // as an echo and does NOT broadcast the stored — possibly up-to-500ms-
       // stale — snapshot back over any live tab's fresher state.
       applyInbound(path, stored)
       restored.push(proxy)
-    } else if (stored === undefined) {
-      const value = getByPath(registry, path)
-      await s.set(path, value)
     }
 
     // Outbound observer: sync local changes to other tabs
@@ -352,15 +346,14 @@ export async function share(...proxies: any[]): Promise<{ restored: any[] }> {
       (changedPath: string) => {
         if (tracker.isInbound(changedPath)) return
 
-        const rootPath = findRoot(sharedPaths, changedPath)
-        if (rootPath === undefined) return
-
         // Broadcast the delta at the changed path
         const value = getByPath(registry, changedPath)
         broadcast(changedPath, value)
 
-        // Debounced full root-path persist for cold start
-        schedulePersist(rootPath)
+        // Debounced full persist of this root, for cold start. (It asked which
+        // root the path was under, and always got the first, so one shared
+        // inside another was never saved again)
+        schedulePersist(path)
       }
     )
   }

@@ -56,7 +56,7 @@ export declare const builtOnWrite: () => boolean;
  */
 export declare function byIdSegment(array: any[], segment: string): any;
 /** read a path */
-declare function getByPath(obj: TosiObject | TosiArray, path: string): any;
+declare function getByPath(obj: TosiObject | TosiArray, path: string | PartArray): any;
 /** write a path; true if anything changed. Throws on a path it cannot write */
 declare function setByPath(orig: TosiObject | TosiArray, path: string, val: any): boolean;
 /**
