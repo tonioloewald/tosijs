@@ -54,6 +54,7 @@ export default defineConfig({
       PORT: String(E2E_PORT),
       HALTIJA_DEV: '0', // no haltija overlay during the Playwright run
       DEV_SKIP_PREFLIGHT: '1', // the machine-health guard would flake CI
+      DEV_NO_TUNNEL: '1', // a test run never puts this machine online
     },
     url: E2E_BASE_URL,
     reuseExistingServer: false,
