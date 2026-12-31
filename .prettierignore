@@ -38,7 +38,9 @@ demo/docs.json
 # mid-way — because `bun run format` had been quietly deepening it for months.
 #
 # Not configurable away: proseWrap preserve / never / always all oscillate.
-# Not fixed upstream: prettier 3.9.6 does it too, and faster than 2.8.8.
+# Half fixed upstream: 3.9.6 did it too; 3.10.3 (our pin, tried 2026-12-31)
+# leaves that case alone, but one of our 90 markdown files still shifts two
+# spaces on every pass.
 # Minimal repro is four lines (see UPSTREAM.md).
 #
 # And nothing is lost. Every one of the 110 non-markdown files in the repo is

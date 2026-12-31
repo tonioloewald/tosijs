@@ -49,9 +49,8 @@ test('change handler committing input:checked into this.value sticks (tosijs#21)
   await page.goto('/__tosi-test/blank.html')
 
   await page.evaluate(async () => {
-    const { Component, updates } = (await import(
-      '/__tosi-test/module.js'
-    )) as any
+    const { Component, updates } =
+      (await import('/__tosi-test/module.js')) as any
 
     class ValueEcho extends Component {
       static preferredTagName = 'value-echo'

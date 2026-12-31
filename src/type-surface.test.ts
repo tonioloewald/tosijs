@@ -688,9 +688,8 @@ test.skipIf(!existsSync('dist/index.d.ts'))(
  * package can name `./component` directly and never reproduces it.
  */
 const emitDeclarations = async (source: string) => {
-  const { mkdtempSync, mkdirSync, symlinkSync, rmSync } = await import(
-    'node:fs'
-  )
+  const { mkdtempSync, mkdirSync, symlinkSync, rmSync } =
+    await import('node:fs')
   const { tmpdir } = await import('node:os')
   const dir = mkdtempSync(`${tmpdir()}/tosijs-decl-`)
   try {

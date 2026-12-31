@@ -10,7 +10,7 @@ const map = (wiring: any[]): AgentDescription =>
     actions: [],
     exposure: 'all',
     wiring,
-  } as AgentDescription)
+  }) as AgentDescription
 
 const box = (extra: any = {}) => ({
   bounds: { x: 0, y: 0, width: 100, height: 40 },

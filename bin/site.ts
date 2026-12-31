@@ -397,11 +397,11 @@ async function buildLibrary(full = true) {
       probe === 'load'
         ? `await import('${DIST}/${naming}')`
         : probe === 'require'
-        ? `const { createRequire } = await import('node:module')
+          ? `const { createRequire } = await import('node:module')
        const require = createRequire('${DIST}/')
        const m = require('${DIST}/${naming}')
        ${ASSERT_EXPORTS}`
-        : `const m = await import('${DIST}/${naming}')
+          : `const m = await import('${DIST}/${naming}')
        ${ASSERT_EXPORTS}`
     const result = Bun.spawnSync(['bun', '-e', `${DOM_SHIM}\n       ${body}`], {
       stderr: 'pipe',

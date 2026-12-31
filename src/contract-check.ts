@@ -108,8 +108,8 @@ const nameValidator = (validator: ContractValidator | null): string =>
   validator == null
     ? 'none'
     : validator.name !== ''
-    ? `${validator.name}()`
-    : 'an anonymous function'
+      ? `${validator.name}()`
+      : 'an anonymous function'
 
 /**
  * Register the full-schema engine — or `null` to remove it.
@@ -212,14 +212,16 @@ export const contractViolation = (value: any, schema: any): string | null => {
     t === 'array'
       ? Array.isArray(value)
       : t === 'null'
-      ? value === null
-      : t === 'integer'
-      ? typeof value === 'number' && Number.isInteger(value)
-      : t === 'number'
-      ? typeof value === 'number' && Number.isFinite(value)
-      : t === 'object'
-      ? typeof value === 'object' && value !== null && !Array.isArray(value)
-      : typeof value === t
+        ? value === null
+        : t === 'integer'
+          ? typeof value === 'number' && Number.isInteger(value)
+          : t === 'number'
+            ? typeof value === 'number' && Number.isFinite(value)
+            : t === 'object'
+              ? typeof value === 'object' &&
+                value !== null &&
+                !Array.isArray(value)
+              : typeof value === t
 
   // NaN and ±Infinity are numbers to typeof, so name them: "expected type
   // number, got number" contradicted itself (1.11.1 review)
@@ -227,10 +229,10 @@ export const contractViolation = (value: any, schema: any): string | null => {
     value === null
       ? 'null'
       : Array.isArray(value)
-      ? 'array'
-      : typeof value === 'number' && !Number.isFinite(value)
-      ? String(value)
-      : typeof value
+        ? 'array'
+        : typeof value === 'number' && !Number.isFinite(value)
+          ? String(value)
+          : typeof value
 
   if (typeof schema.type === 'string') {
     if (!matchesType(schema.type)) {

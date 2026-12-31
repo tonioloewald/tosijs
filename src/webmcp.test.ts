@@ -584,8 +584,8 @@ describe('SEC-12: a name you did not get is a name someone else answers', () => 
         }
       },
     }
-    const { result: mcp, errors } = captured(
-      () => webmcpAdapter(agent, { modelContext: host })!
+    const { result: mcp, errors } = captured(() =>
+      webmcpAdapter(agent, { modelContext: host })!
     )
     expect(mcp.tools).not.toContain('tosi_read')
     expect(errors.some((e) => e.includes('tosi_read'))).toBe(true)
@@ -593,15 +593,15 @@ describe('SEC-12: a name you did not get is a name someone else answers', () => 
 
     // the escalation persists: a name lost to another script is not
     // re-attempted, and must never be reported as ours
-    const { result: again, errors: more } = captured(
-      () => webmcpAdapter(agent, { modelContext: host })!
+    const { result: again, errors: more } = captured(() =>
+      webmcpAdapter(agent, { modelContext: host })!
     )
     expect(again.tools).not.toContain('tosi_read')
     expect(more.some((e) => e.includes('tosi_read'))).toBe(true)
 
     // …and the documented way out lands cleanly
-    const { result: prefixed, errors: none } = captured(
-      () => webmcpAdapter(agent, { modelContext: host, prefix: 'myapp' })!
+    const { result: prefixed, errors: none } = captured(() =>
+      webmcpAdapter(agent, { modelContext: host, prefix: 'myapp' })!
     )
     expect(prefixed.tools).toContain('myapp_read')
     expect(none).toEqual([])

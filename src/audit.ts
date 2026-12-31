@@ -385,7 +385,7 @@ export const auditFlags = (
       kind: finding.rule,
       label:
         finding.rule === 'contrast'
-          ? finding.message.match(/is ([\d.]+:1)/)?.[1] ?? 'contrast'
+          ? (finding.message.match(/is ([\d.]+:1)/)?.[1] ?? 'contrast')
           : finding.rule,
       severity: finding.severity,
     })

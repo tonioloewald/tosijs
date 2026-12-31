@@ -164,8 +164,8 @@ const setValueInner = (element: Element, newValue: any): void => {
         option.selected = Array.isArray(newValue)
           ? newValue.map(String).includes(option.value)
           : newValue != null
-          ? !!newValue[option.value]
-          : false
+            ? !!newValue[option.value]
+            : false
       }
       break
     default:

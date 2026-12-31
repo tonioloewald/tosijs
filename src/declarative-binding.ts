@@ -179,8 +179,7 @@ import { kabobToCamel } from './string-case'
 import type { TosiBinding } from './xin-types'
 
 export type DeclarativeGrant =
-  | Array<string | { [key: string]: any }>
-  | ((path: string) => boolean)
+  Array<string | { [key: string]: any }> | ((path: string) => boolean)
 
 export interface DeclarativeBindingOptions {
   /** paths (or proxies) markup may show */

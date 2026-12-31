@@ -277,12 +277,12 @@ export const exerciseComponent = async (
             error: 'declared part not found in the instance',
           }
         : found.tagName.toLowerCase() !== tag
-        ? {
-            claim: `part "${name}" is <${tag}>`,
-            passed: false,
-            error: `found <${found.tagName.toLowerCase()}>`,
-          }
-        : { claim: `part "${name}" resolves as <${tag}>`, passed: true }
+          ? {
+              claim: `part "${name}" is <${tag}>`,
+              passed: false,
+              error: `found <${found.tagName.toLowerCase()}>`,
+            }
+          : { claim: `part "${name}" resolves as <${tag}>`, passed: true }
     )
   }
 

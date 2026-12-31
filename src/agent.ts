@@ -771,9 +771,7 @@ export type AgentPathRef = string | BoxedScalar<any> | TosiProps<any>
  * supported and which the map's own "redraw on any change" examples use.
  */
 export type AgentObserveRef =
-  | AgentPathRef
-  | RegExp
-  | ((path: string) => boolean)
+  AgentPathRef | RegExp | ((path: string) => boolean)
 
 /**
  * Resolve a path-or-proxy to a path, and REFUSE anything else.
@@ -793,10 +791,10 @@ const toPath = (ref: AgentPathRef, where: string): string => {
     ref === null
       ? 'null'
       : Array.isArray(ref)
-      ? 'a raw array'
-      : typeof ref === 'object'
-      ? 'a plain object'
-      : typeof ref
+        ? 'a raw array'
+        : typeof ref === 'object'
+          ? 'a plain object'
+          : typeof ref
   throw refuse(
     'path',
     `agent interface: ${where} takes a path string ("app.cart") or a tosijs ` +
@@ -1429,8 +1427,7 @@ export function enableAgentInterface(
     quiet = false,
   } = options
   let webmcpRegistration:
-    | { tools: string[]; unregister: () => void }
-    | undefined
+    { tools: string[]; unregister: () => void } | undefined
   // THE POSTURE (1.9.0). Three modes, and the default is EMPTY:
   //
   //   enableAgentInterface()                    nothing is exposed
@@ -1832,14 +1829,14 @@ export function enableAgentInterface(
             record.value !== undefined || record.checked !== undefined
               ? undefined
               : record.tag === 'input' ||
-                record.tag === 'textarea' ||
-                record.tag === 'select'
-              ? String((el as any).value ?? '')
-              : record.contentEditable === true
-              ? harvested
-                ? record.text ?? ''
-                : visibleText(el, 40).text
-              : undefined
+                  record.tag === 'textarea' ||
+                  record.tag === 'select'
+                ? String((el as any).value ?? '')
+                : record.contentEditable === true
+                  ? harvested
+                    ? (record.text ?? '')
+                    : visibleText(el, 40).text
+                  : undefined
           if (live !== undefined) {
             if (!valueWithheld()) {
               const shown = stripArrows(live).slice(0, 40)
@@ -2150,7 +2147,7 @@ export function enableAgentInterface(
       }
       const path = pattern
         ? (pathRef as unknown as string)
-        : resolved ?? toPath(pathRef as AgentPathRef, 'observe')
+        : (resolved ?? toPath(pathRef as AgentPathRef, 'observe'))
       if (!pattern) assertScope(path)
       const listener = observe(path, callback)
       subscriptions.add(listener)

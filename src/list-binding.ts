@@ -1321,8 +1321,8 @@ const getItemId = (item: any, idPath: string): string =>
     item == null
       ? undefined
       : idPath.includes('.')
-      ? getByPath(item, idPath)
-      : item[idPath]
+        ? getByPath(item, idPath)
+        : item[idPath]
   )
 
 export class ListBinding {
@@ -1492,7 +1492,7 @@ export class ListBinding {
       columns:
         width != null
           ? Math.max(1, Math.floor(el.offsetWidth / width))
-          : visibleColumns ?? 1,
+          : (visibleColumns ?? 1),
     }
   }
 
@@ -1871,8 +1871,8 @@ export class ListBinding {
           idPath != null
             ? `${idPath}=${id}`
             : slice.items === array
-            ? i
-            : array.indexOf(rawItem)
+              ? i
+              : array.indexOf(rawItem)
         const itemPath = `${arrayPath}[${at}]`
         if (was !== itemPath)
           for (const el of group) {

@@ -403,7 +403,7 @@ if (
 } else if (command === 'create') {
   const bare = flags.includes('--bare') || rawName === '--bare'
   const name =
-    rawName === '--bare' ? flags.find((f) => f !== '--bare') ?? '' : rawName
+    rawName === '--bare' ? (flags.find((f) => f !== '--bare') ?? '') : rawName
   if (kind === 'app') createApp(name)
   else if (kind === 'component') createComponent(name, bare)
   else if (kind === 'blueprint') createBlueprint(name)

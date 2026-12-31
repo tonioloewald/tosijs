@@ -564,8 +564,8 @@ const elementProp = (
     const entries: [any, any][] = Array.isArray(value)
       ? value.map((names) => [names, true])
       : value != null && typeof value === 'object'
-      ? Object.entries(value)
-      : [[value, true]]
+        ? Object.entries(value)
+        : [[value, true]]
     // classes this binding wants ON, and (boolean-map only) explicitly OFF
     const on = new Set<string>()
     const off = new Set<string>()
@@ -601,8 +601,7 @@ const elementProp = (
 
     // Check if declared in observedAttributes (works for third-party web components)
     const observedAttrs = (elt.constructor as any).observedAttributes as
-      | string[]
-      | undefined
+      string[] | undefined
     const isObservedAttr =
       observedAttrs?.includes(key) || observedAttrs?.includes(attr)
 
@@ -735,12 +734,7 @@ const renderableAsText = (item: any): boolean =>
  * copies.
  */
 export type PositionalKind =
-  | 'child'
-  | 'proxy'
-  | 'text'
-  | 'props'
-  | 'array'
-  | 'unusable'
+  'child' | 'proxy' | 'text' | 'props' | 'array' | 'unusable'
 
 export const classifyPositional = (item: any): PositionalKind => {
   const Node = (globalThis as any).Node

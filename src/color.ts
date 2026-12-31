@@ -276,8 +276,8 @@ const toHsl = (r: number, g: number, b: number): Hsl => {
     max === r
       ? (g - b) / chroma
       : max === g
-      ? 2 + (b - r) / chroma
-      : 4 + (r - g) / chroma
+        ? 2 + (b - r) / chroma
+        : 4 + (r - g) / chroma
   return {
     h: h < 0 ? 60 * h + 360 : 60 * h,
     // by the LIGHTNESS. It was split by whether the brightest channel was over

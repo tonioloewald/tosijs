@@ -5,24 +5,14 @@ type CSSBasicAlign = 'normal' | 'stretch'
 type CSSColor = 'transparent' | 'currentcolor' | CSSSystemColor
 type CSSPositionalAlign = 'center' | 'start' | 'end' | 'flex-start' | 'flex-end'
 type CSSDistributedAlign =
-  | 'space-between'
-  | 'space-around'
-  | 'space-evenly'
-  | 'stretch'
+  'space-between' | 'space-around' | 'space-evenly' | 'stretch'
 type CSSSelfAlign = 'self-start' | 'self-end'
 type CSSBaselineAlign = 'baseline' | 'first baseline' | 'last baseline'
 type CSSOverflowAlign = 'safe center' | 'unsafe center'
 type CSSGlobalValues =
-  | 'inherit'
-  | 'initial'
-  | 'revert'
-  | 'unset'
-  | 'revert-layer'
+  'inherit' | 'initial' | 'revert' | 'unset' | 'revert-layer'
 type CSSAnimationDirection =
-  | 'normal'
-  | 'reverse'
-  | 'alternate'
-  | 'aternate-reverse'
+  'normal' | 'reverse' | 'alternate' | 'aternate-reverse'
 type CSSAnimationFillMode = 'node' | 'forwards' | 'backwards' | 'both'
 type CSSAnimationPlayState = 'paused' | 'running'
 type CSSAnimationTimingFunction =
@@ -38,13 +28,7 @@ type CSSCursor = 'auto' | 'default' | 'none'
 type CSSCursorLink = 'context-menu' | 'help' | 'pointer' | 'progress' | 'wait'
 type CSSCursorSelection = 'cell' | 'crosshair' | 'text' | 'vertical-text'
 type CSSCursorDrag =
-  | 'alias'
-  | 'copy'
-  | 'move'
-  | 'no-drop'
-  | 'not-allowed'
-  | 'grap'
-  | 'grabbing'
+  'alias' | 'copy' | 'move' | 'no-drop' | 'not-allowed' | 'grap' | 'grabbing'
 type CSSCursorCompass =
   | 'n-resize'
   | 'e-resize'
@@ -99,12 +83,7 @@ type CSSSVGPointerEvents =
   | 'stroke'
   | 'all'
 type CSSOverflow =
-  | 'visible'
-  | 'hidden'
-  | 'clip'
-  | 'scroll'
-  | 'auto'
-  | 'hidden visible'
+  'visible' | 'hidden' | 'clip' | 'scroll' | 'auto' | 'hidden visible'
 type CSSPosition = 'static' | 'relative' | 'absolute' | 'fixed' | 'sticky'
 type CSSTouchAction =
   | 'auto'
@@ -119,12 +98,7 @@ type CSSTouchAction =
   | 'manipulation'
 type CSSVisibility = 'visible' | 'hidden'
 type CSSWhiteSpace =
-  | 'normal'
-  | 'nowrap'
-  | 'pre'
-  | 'pre-wrap'
-  | 'pre-line'
-  | 'break-spaces'
+  'normal' | 'nowrap' | 'pre' | 'pre-wrap' | 'pre-line' | 'break-spaces'
 type CSSWordBreak = 'normal' | 'break-all' | 'keep-all'
 
 export interface TosiStyleRule {
@@ -162,9 +136,7 @@ export interface TosiStyleRule {
   animationName?: string
   animationPlayState?: CSSAnimationPlayState | CSSGlobalValues | string
   animationTimingFunction?:
-    | CSSAnimationTimingFunction
-    | CSSGlobalValues
-    | string
+    CSSAnimationTimingFunction | CSSGlobalValues | string
   appearance?: CSSAppearance | CSSGlobalValues | string
   aspectRatio?: 'auto' | CSSGlobalValues | string
   backdropFilter?: 'none' | string | CSSGlobalValues | string
@@ -247,11 +219,7 @@ export interface TosiStyleRule {
     | string
   direction?: string | number
   display?:
-    | CSSDisplay
-    | CSSDisplayOther
-    | CSSDisplayMulti
-    | CSSGlobalValues
-    | string
+    CSSDisplay | CSSDisplayOther | CSSDisplayMulti | CSSGlobalValues | string
   emptyCells?: 'show' | 'hide' | CSSGlobalValues | string
   filter?: string | CSSGlobalValues | string
   flex?: string | number
@@ -331,10 +299,7 @@ export interface TosiStyleRule {
   perspective?: string | number
   perspectiveOrigin?: string | number
   pointerEvents?:
-    | CSSPointerEvents
-    | CSSSVGPointerEvents
-    | CSSGlobalValues
-    | string
+    CSSPointerEvents | CSSSVGPointerEvents | CSSGlobalValues | string
   position?: CSSPosition | CSSGlobalValues | string
   quotes?: string
   right?: string | number
@@ -373,12 +338,7 @@ export interface TosiStyleRule {
   writingMode?: string
   zIndex?: string | number
   [key: string]:
-    | Color
-    | CSSColor
-    | CSSGlobalValues
-    | string
-    | number
-    | undefined
+    Color | CSSColor | CSSGlobalValues | string | number | undefined
 }
 
 export interface TosiStyleMap {

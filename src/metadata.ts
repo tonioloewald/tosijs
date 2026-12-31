@@ -153,7 +153,7 @@ export const descriptorOwner = (
   key: PropertyKey,
   stop: object | null = null
 ): object | undefined => {
-  for (let proto = from; proto != null && proto !== stop; ) {
+  for (let proto = from; proto != null && proto !== stop;) {
     if (Object.prototype.hasOwnProperty.call(proto, key)) return proto
     proto = Object.getPrototypeOf(proto)
   }

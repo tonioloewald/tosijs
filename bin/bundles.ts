@@ -484,8 +484,8 @@ export async function sourceFingerprint(root = process.cwd()): Promise<string> {
 
   const files: string[] = []
   const walk = (dir: string): void => {
-    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
-      a.name < b.name ? -1 : 1
+    for (const entry of readdirSync(dir, { withFileTypes: true }).sort(
+      (a, b) => (a.name < b.name ? -1 : 1)
     )) {
       const full = join(dir, entry.name)
       if (entry.isDirectory()) {

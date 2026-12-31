@@ -1208,10 +1208,10 @@ export type PartsOf<T> = T extends {
 }
   ? { [K in keyof P]: TagToElement<P[K]> } & PartsMap
   : T extends Record<string, Element>
-  ? T // classic PartsMap, verbatim
-  : T extends ComponentMap
-  ? PartsMap // a contract with no parts declared — untyped parts
-  : T
+    ? T // classic PartsMap, verbatim
+    : T extends ComponentMap
+      ? PartsMap // a contract with no parts declared — untyped parts
+      : T
 
 function anonElementTag(): string {
   return `custom-elt${(anonymousElementCount++).toString(36)}`
@@ -1246,8 +1246,8 @@ const parseAttr = (def: any, text: string): any =>
   typeof def === 'boolean'
     ? true
     : typeof def === 'number'
-    ? parseFloat(text)
-    : text
+      ? parseFloat(text)
+      : text
 
 const reflectAttr = (
   el: any,
@@ -1271,8 +1271,8 @@ const reflectAttr = (
     bool
       ? Boolean(value)
       : value == null || typeof value === 'object'
-      ? null
-      : String(value)
+        ? null
+        : String(value)
   )
   el.queueRender()
   return true
@@ -1445,7 +1445,7 @@ export type DeclaredAttributes<A> = {
  * downstream author who needs an explicit annotation has something to write.
  */
 export type WithAttributes<A extends Record<string, any>> = (new <
-  T = PartsMap
+  T = PartsMap,
 >() => Component<T> & DeclaredAttributes<A>) &
   Omit<typeof Component, 'prototype' | 'initAttributes'> & {
     initAttributes: Record<string, any>
@@ -2161,7 +2161,7 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
       this._applyingComputedAttr.add(propName)
       try {
         ;(this as any)[propName] =
-          shape === 'boolean' ? _newValue !== null : _newValue ?? ''
+          shape === 'boolean' ? _newValue !== null : (_newValue ?? '')
       } finally {
         // re-entry guard: the author's setter may reflect back to the
         // attribute, which would re-enter this callback
@@ -2607,7 +2607,7 @@ export abstract class Component<T = PartsMap> extends HTMLElement {
         if (reflectAttr(this, attrKabob, defaultValue, value, current)) {
           this._attrValues!.set(
             attrName,
-            typeof defaultValue === 'boolean' ? value ?? false : value
+            typeof defaultValue === 'boolean' ? (value ?? false) : value
           )
         } else if (value !== current) {
           // the same text, and another value: `false`, then `'false'`

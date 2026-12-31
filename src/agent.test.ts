@@ -507,9 +507,9 @@ describe('the structural tier', () => {
     // happy-dom reports zero-size for everything; structural records
     // correctly skip sizeless elements, so give these real geometry
     ;(heading as any).getBoundingClientRect = () =>
-      ({ x: 10, y: 10, width: 300, height: 24 } as DOMRect)
+      ({ x: 10, y: 10, width: 300, height: 24 }) as DOMRect
     ;(box as any).getBoundingClientRect = () =>
-      ({ x: 10, y: 40, width: 300, height: 60 } as DOMRect)
+      ({ x: 10, y: 40, width: 300, height: 60 }) as DOMRect
     await updates()
     const agent = (current = enableAgentInterface({
       global: false,
@@ -541,9 +541,9 @@ describe("describe({ view: 'viewport' }) — the camera", () => {
     bind(onScreen, 'camApp.a', bindings.value)
     bind(offScreen, 'camApp.b', bindings.value)
     ;(onScreen as any).getBoundingClientRect = () =>
-      ({ x: 50, y: 100, width: 200, height: 30 } as DOMRect)
+      ({ x: 50, y: 100, width: 200, height: 30 }) as DOMRect
     ;(offScreen as any).getBoundingClientRect = () =>
-      ({ x: 50, y: 5000, width: 200, height: 30 } as DOMRect)
+      ({ x: 50, y: 5000, width: 200, height: 30 }) as DOMRect
     await updates()
     const agent = (current = enableAgentInterface({
       global: false,
@@ -929,9 +929,8 @@ describe('describe() — links are affordances (the href field)', () => {
 
 describe('surface identity — ask, do not assume (tosijs#23)', () => {
   test('agent.version and describe().version carry shape, library, capabilities', async () => {
-    const { AGENT_SURFACE_VERSION, AGENT_CAPABILITIES } = await import(
-      './agent'
-    )
+    const { AGENT_SURFACE_VERSION, AGENT_CAPABILITIES } =
+      await import('./agent')
     const { version: libVersion } = await import('./version')
     tosi({ verApp: { x: 1 } })
     const agent = (current = enableAgentInterface({
@@ -1990,9 +1989,8 @@ describe('security pass (1.8.0): secrecy, scope, and the path sink', () => {
 
 describe('inline-contract lookup does not scan when nobody declared one', () => {
   test('a page with no inline contracts answers without touching the DOM', async () => {
-    const { anyInlineContracts, setElementContract } = await import(
-      './metadata'
-    )
+    const { anyInlineContracts, setElementContract } =
+      await import('./metadata')
     // NB this is process-global and monotonic by design (a WeakMap cannot tell
     // us when an element is collected, and an undercount would skip a real
     // check) — so this test asserts the SHAPE, and tolerates other test files

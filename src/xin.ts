@@ -1162,8 +1162,8 @@ const accessorHandler = (path: string, target: any): ProxyHandler<any> => ({
           target === boxedScalarTarget
             ? getByPath(registry, path)
             : target.valueOf
-            ? target.valueOf()
-            : target
+              ? target.valueOf()
+              : target
         return (
           element: HTMLElement,
           eventType: keyof HTMLElementEventMap

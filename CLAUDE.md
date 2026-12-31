@@ -758,8 +758,10 @@ descriptions and the vendored schematic.
 - **Prettier does NOT touch markdown** (`*.md` is in `.prettierignore`). Its
   markdown printer is not idempotent — a list continuation gains four spaces of
   indentation per `--write` and never converges, which silently mangled
-  `TODO.md` over months. True in 2.8.8 and 3.9.6, and no `proseWrap` setting
-  avoids it; all 110 non-markdown files are idempotent. Repro in `UPSTREAM.md`.
+  `TODO.md` over months. True in 2.8.8 and 3.9.6; 3.10.3 fixes that case and
+  still shifts one of our 90 markdown files on every pass (2026-12-31). No
+  `proseWrap` setting avoids it; the non-markdown files are idempotent. Repro in
+  `UPSTREAM.md`.
   `bun run format:check` gates formatting in CI — verify idempotency before
   adding any file type back.
 - `src/xin-types.ts` is excluded from Prettier (via `.prettierignore`) to preserve its manually curated layout — do not reformat this file

@@ -2041,9 +2041,8 @@ test('the recommended list API emits NO deprecation warnings (tosijs#31)', async
    * It only failed when the file was run alone, which is the worst possible
    * property — it looked verified and was inert.
    */
-  const { _resetDeprecationWarnings, warnDeprecated } = await import(
-    './metadata'
-  )
+  const { _resetDeprecationWarnings, warnDeprecated } =
+    await import('./metadata')
   _resetDeprecationWarnings()
 
   const warnings: string[] = []

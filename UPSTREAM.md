@@ -77,7 +77,10 @@ say, not as we do".
 
 ### NOT FILED (third-party, outside this ecosystem): the markdown printer is not idempotent
 
-**Affects:** prettier **2.8.8** (our pin) and **3.9.6** (current) — both.
+**Affects:** prettier **2.8.8** and **3.9.6**. **3.10.3** (our pin since
+2026-12-31) leaves the repro below alone, but is still not idempotent: over our
+90 markdown files, `reviews/1.10.0-preminor-fold.md` changes on every pass, a
+continuation after an unclosed bold run losing two spaces each time.
 I have not searched prettier's issue tracker, so this may be known.
 
 A formatter that is not idempotent is broken by definition: `format(format(x))`
@@ -101,7 +104,7 @@ pass 1: indent=52   pass 2: indent=56   pass 3: indent=60
 ```
 
 **Not configurable away.** `proseWrap: preserve | never | always` all
-oscillate. **Not fixed upstream:** 3.9.6 does it too, and faster than 2.8.8.
+oscillate (measured on 2.8.8 and 3.9.6).
 
 **Scope, measured:** every one of the **110 non-markdown files** in this repo
 (`.ts`, `.js`, `.json`, `.css`, `.html`, `.yml`) is idempotent. It is a

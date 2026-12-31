@@ -24,9 +24,8 @@ test('settled() waits for real renders and returned work, and is honest about a 
   await page.goto('/')
 
   const out = await page.evaluate(async () => {
-    const { tosi, Component, updates, enableAgentInterface } = await import(
-      '/__tosi-test/module.js'
-    )
+    const { tosi, Component, updates, enableAgentInterface } =
+      await import('/__tosi-test/module.js')
     let renders = 0
     class SettledProbe extends Component {
       static preferredTagName = 'settled-probe'

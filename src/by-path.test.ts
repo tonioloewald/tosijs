@@ -740,8 +740,8 @@ test('a path means the same however its keys are spelled', () => {
           step.startsWith('[')
             ? step
             : respell && at > 0 && random(2)
-            ? `[=${step}]`
-            : (at > 0 ? '.' : '') + step
+              ? `[=${step}]`
+              : (at > 0 ? '.' : '') + step
         )
         .join('')
     const [dotted, other] = [spell(false), spell(true)]

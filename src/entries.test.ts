@@ -423,9 +423,8 @@ describe('entry points', () => {
 // rest report that something is wrong.
 describe('settings.quiet silences advice, never defect reports', () => {
   test('deprecation warnings honour it, and stay latched', async () => {
-    const { warnDeprecated, _resetDeprecationWarnings } = await import(
-      './metadata'
-    )
+    const { warnDeprecated, _resetDeprecationWarnings } =
+      await import('./metadata')
     const { settings } = await import('./settings')
     const warnings: string[] = []
     const original = console.warn
