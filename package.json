@@ -91,7 +91,7 @@
     "@happy-dom/global-registrator": "^21.0.4",
     "@playwright/test": "^1.66.1",
     "@resvg/resvg-js": "^2.6.2",
-    "@types/node": "^20.19.43",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "bun-types": "^1.5.0",
     "chokidar": "^4.0.3",
