@@ -934,13 +934,13 @@ constructor without |new|` — at _import_ time for static-field
       Asked whether tosijs has consumers outside this ecosystem, I ran
       `registry.npmjs.org/-/v1/search?text=depends:tosijs`, got `0`, and
       reported it as fact. The maintainer immediately named two the query
-      missed (**snowfox-app**, **nonono**). Checking why: the same query for
+      missed (**a closed-source app**, **nonono**). Checking why: the same query for
       `depends:tosijs-ui` returns **187,288** — the `depends:` qualifier does
       not filter, it fuzzy-matches text. So the number measured nothing.
       Two structural reasons no registry query can answer this:
       **an app is never a "dependent"** (nothing depends on an app, so it is
       invisible to the graph), and **private or unpublished repos do not
-      appear at all** — snowfox-app is not on npm.
+      appear at all** — the closed-source app is not on npm.
       **The only sources of truth are the maintainer's knowledge and grep over
       local checkouts.** Before the next release, get the real list from the
       maintainer and record it here, so consumer verification (E8) covers what

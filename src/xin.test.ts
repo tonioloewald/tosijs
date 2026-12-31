@@ -2306,7 +2306,7 @@ test('indexing a proxy with __proto__ refuses instead of handing out a prototype
     ['object proxy', () => ((protoTest.map as any)['__proto__'].polluted = 1)],
     ['boxed scalar', () => ((protoTest.name as any)['__proto__'].polluted = 1)],
     ['xin', () => (x.protoTest.map['__proto__'].polluted = 1)],
-    // a key from markup or JSON, the shape that bit (SNOW-8794)
+    // a key from markup or JSON, the shape that bit a closed-source app
     [
       'computed key',
       () => {

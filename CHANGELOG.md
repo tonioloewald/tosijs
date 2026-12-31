@@ -1014,7 +1014,7 @@ Three fixes reported by tosijs-ui 1.18.0.
 ### Security
 
 - **Indexing a proxy with `'__proto__'` handed out the raw prototype**
-  (GitHub #56, from snowfox). `proxy.map['__proto__'].x = v` wrote
+  (GitHub #56, from a closed-source app). `proxy.map['__proto__'].x = v` wrote
   `Object.prototype.x`, and a boxed string's `['__proto__']` reached
   `String.prototype` the same way. The bite was a computed key from data:
   `settings[storageKey].value = …` with `storage-key="__proto__"` in markup, or
@@ -1043,7 +1043,7 @@ Three fixes reported by tosijs-ui 1.18.0.
 ### Added
 
 - **`enableDeclarativeBinding()`: bindings declared in markup** (#3254, and
-  GitHub #54 from snowfox). Markup that can't carry a script (a model's
+  GitHub #54, from a closed-source app). Markup that can't carry a script (a model's
   output, a saved view, a server-rendered fragment, a doc page under a strict
   CSP) can be live: `data-tosi-text`, `data-tosi-value`,
   `data-tosi-bind-value`, `data-tosi-attr-*`, `data-tosi-prop-*` and
@@ -1070,7 +1070,7 @@ Three fixes reported by tosijs-ui 1.18.0.
 ### Fixed
 
 - **WebMCP on Chrome: an unhandled `AbortError` on every enable, and tools
-  that outlived `disable()`** (GitHub #57, from snowfox). Chrome's
+  that outlived `disable()`** (GitHub #57, from a closed-source app). Chrome's
   `registerTool(tool, { signal })` returns a promise that rejects with
   `AbortError` when the signal aborts, and its `getTools()` is async. The
   adapter left the promise unhandled, and its capability probe read the
@@ -1133,7 +1133,8 @@ keep the 1 kB floor (owner-approved): `module.js` and `main.js` 50_500 →
 
 ### Fixed
 
-- **`agent.call()` refused with plain `Error`s** (#53, reported by snowfox).
+- **`agent.call()` refused with plain `Error`s** (#53, reported from a
+  closed-source app).
   Calling an undeclared action, or a path that isn't a function, threw an
   error with no `tosiRefusal`, so `isAgentRefusal(e)` was false and a caller
   couldn't tell "the surface refused" from "the action threw". An action the
